@@ -3,7 +3,6 @@ import Link from "next/link";
 import { addTask, setEventDone, setGoogleDone } from "@/app/(app)/agenda/actions";
 import { setMealDone } from "@/app/(app)/corpo/actions";
 import type { Mission } from "./missions";
-import Image from "next/image";
 import { useEffect, useOptimistic, useState, useTransition } from "react";
 import { toggleCheck } from "@/app/(app)/home-actions";
 import { updateSettings } from "@/app/settings-actions";
@@ -14,6 +13,8 @@ import { QuestSection, RED } from "./quest";
 import { ChallengeToday } from "@/components/challenges/parts";
 import type { Active, ChallengeDef } from "@/lib/challenges";
 import { questToday, type QuestPrefs } from "@/lib/quest";
+import { status } from "@/lib/challenges";
+import { AnimatePresence, motion } from "motion/react";
 
 const GOLD = "#ffb21e";
 
@@ -109,40 +110,82 @@ export function Checklist({ date, items, done, streak = 0, best = 0, agenda = []
   const penalty = quest ? questToday(quest, date).penalty : false;
   const SYS = penalty ? RED : T.a;
 
+  // Progresso das duas frentes: treino/desafios (anel externo) e hábitos/rotina (anel interno).
+  const qt = quest ? questToday(quest, date) : null;
+  const chDone = challenges.filter((a) => status(a, date, custom).todayDone).length;
+  const trainParts = (qt ? 1 : 0) + challenges.length;
+  const trainPct = trainParts ? ((qt ? qt.pct : 0) + chDone) / trainParts : 0;
+  const agN = ag.length, agDone = ag.filter((m) => m.done).length;
+  const habitPct = (items.length + agN) ? (doneCount + agDone) / (items.length + agN) : 0;
+  const [tab, setTab] = useState<"treino" | "rotina">("treino");
+  useEffect(() => { try { const t = localStorage.getItem("missao-tab"); if (t === "rotina" || t === "treino") setTab(t); } catch { /* sem storage */ } }, []);
+  const pick = (t: "treino" | "rotina") => { setTab(t); try { localStorage.setItem("missao-tab", t); } catch { /* sem storage */ } };
+  const total = Math.round(((trainParts ? trainPct : 0) + habitPct) / (trainParts ? 2 : 1) * 100);
+  // Posição do "agora" na linha do tempo
+  const timed = agSorted.filter((m) => m.start_time).sort((a, b) => a.start_time!.localeCompare(b.start_time!)), untimed = agSorted.filter((m) => !m.start_time);
+  const nowIdx = timed.findIndex((m) => m.start_time!.slice(0, 5) > nowHm);
+
+  // Mostrador como JSX (não componente aninhado), para não reiniciar a animação a cada segundo do relógio.
+  const R1 = 44, R2 = 33, C1 = 2 * Math.PI * R1, C2 = 2 * Math.PI * R2;
+  const dial = (
+      <div className="relative h-[104px] w-[104px] shrink-0">
+        <svg viewBox="0 0 104 104" className="absolute inset-0 -rotate-90" aria-hidden>
+          <circle cx="52" cy="52" r={R1} fill="none" stroke="rgba(255,255,255,.07)" strokeWidth="7" />
+          <motion.circle cx="52" cy="52" r={R1} fill="none" stroke={SYS} strokeWidth="7" strokeLinecap="round" strokeDasharray={C1} initial={{ strokeDashoffset: C1 }} animate={{ strokeDashoffset: C1 * (1 - trainPct) }} transition={{ type: "spring", stiffness: 60, damping: 18 }} style={{ filter: `drop-shadow(0 0 6px ${SYS}99)` }} />
+          <circle cx="52" cy="52" r={R2} fill="none" stroke="rgba(255,255,255,.07)" strokeWidth="7" />
+          <motion.circle cx="52" cy="52" r={R2} fill="none" stroke="#9cc2ff" strokeWidth="7" strokeLinecap="round" strokeDasharray={C2} initial={{ strokeDashoffset: C2 }} animate={{ strokeDashoffset: C2 * (1 - habitPct) }} transition={{ type: "spring", stiffness: 60, damping: 18, delay: 0.1 }} style={{ filter: "drop-shadow(0 0 6px #9cc2ff88)" }} />
+        </svg>
+        <div className="absolute inset-0 grid place-items-center text-center"><p className="num text-[22px] leading-none">{total}<span className="text-[11px] text-white/45">%</span></p></div>
+      </div>);
+
   return (
-    <section className="rise relative min-w-0 w-full overflow-hidden rounded-[8px] border" style={{ ["--sys" as string]: SYS, borderColor: `${SYS}55`, background: `linear-gradient(180deg, ${SYS}14, #0b0b0d 32%)`, boxShadow: full ? `0 0 40px -18px ${SYS}` : undefined }}>
-      <span aria-hidden className="absolute left-0 top-0 bottom-0 w-[3px]" style={{ background: SYS, boxShadow: `0 0 18px ${SYS}` }} />
-      <div className="p-4 pl-5">
-        <div className="flex items-start gap-3">
-          <span className="relative grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-[#ffcf78]/30 bg-[#211a10]">
-            <Image src="/painel/missao.webp" width={46} height={46} alt="" unoptimized className="object-contain"
-              style={T.heat > 0 ? { filter: `drop-shadow(0 0 ${2 + T.heat}px ${SYS}70)` } : undefined} />
-            <span aria-hidden className="absolute -bottom-1 -right-1 rounded-full border border-[#ffcf78]/50 bg-[#14100b] px-1.5 text-[10px] font-semibold leading-4 text-[#ffe2a6]">{streak}</span>
-          </span>
-          <div className="flex-1 min-w-0">
-            <p className="text-[10px] font-bold tracking-[.35em]" style={{ color: SYS }}>{penalty ? "PENALIDADE ATIVA" : full ? "MISSÃO CONCLUÍDA" : "MISSÃO DIÁRIA"} · {T.n}</p>
-            <p className="font-display text-3xl mt-1 uppercase">{full ? "Alvo abatido." : penalty ? "Recupere o ritmo." : "Olho no alvo."}</p>
+    <section className="rise relative min-w-0 w-full overflow-hidden rounded-[14px] border" style={{ ["--sys" as string]: SYS, borderColor: `${SYS}40`, background: `radial-gradient(120% 70% at 100% 0%, ${SYS}22, transparent 55%), linear-gradient(180deg, #0e0e10, #070708)`, boxShadow: full ? `0 0 50px -20px ${SYS}` : undefined }}>
+      <span aria-hidden className="pointer-events-none absolute inset-0 film-grain" style={{ opacity: 0.08 }} />
+      <div className="relative p-4 pl-5">
+        {/* Cabeçalho: título + mostrador duplo */}
+        <div className="flex items-center gap-4">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[10px] font-bold tracking-[.35em] truncate" style={{ color: SYS }}>{penalty ? "PENALIDADE ATIVA" : full ? "MISSÃO CONCLUÍDA" : "MISSÃO DIÁRIA"}</p>
+              <button onClick={() => setEditing(true)} className="label !text-[10px] underline underline-offset-4 shrink-0 min-h-9">editar</button>
+            </div>
+            <p className="poster-title text-[34px] mt-1">{full ? "Alvo abatido." : penalty ? "Recupere o ritmo." : "Olho no alvo."}</p>
+            <div className="mt-2 flex items-center gap-3 text-[11px] text-white/55">
+              <span><b className="num text-[13px]" style={{ color: SYS }}>{streak}</b> {streak === 1 ? "dia" : "dias"} 100% · {T.n.toLowerCase()}</span>
+              <span>recorde <b className="num text-white/80">{best}</b></span>
+            </div>
+            <p className="num text-[20px] mt-1 tabular-nums">{full ? "CUMPRIDA" : left}<span className="ml-1.5 text-[10px] tracking-[.2em] text-white/40">{full ? "" : "ATÉ MEIA-NOITE"}</span></p>
           </div>
-          <button onClick={() => setEditing(true)} className="label !text-[10px] underline underline-offset-4 shrink-0 mt-1 min-h-11">editar</button>
+          {dial}
         </div>
 
-        <div className="grid grid-cols-3 mt-4 border-y border-white/[.08] divide-x divide-white/[.08]">
-          {[[streak, streak === 1 ? "dia 100%" : "dias 100%"], [best, "recorde"], [`${doneCount}/${items.length}`, "hoje"]].map(([v, l], i) => (
-            <div key={String(l)} className="py-3 text-center">
-              <p className="num text-3xl leading-none" style={{ color: i === 0 ? SYS : i === 1 ? "#ffb21e" : "#f5f5f7" }}>{v}</p>
-              <p className="label !text-[9px] mt-1.5">{l}</p>
-            </div>))}
+        {/* Abas: treino/desafios × hábitos/rotina */}
+        <div className="mt-4 grid grid-cols-2 gap-1 rounded-[12px] bg-white/[.05] p-1" role="tablist">
+          {([["treino", "Treino & Desafios", trainParts ? `${Math.round(trainPct * 100)}%` : "—", SYS], ["rotina", "Hábitos & Rotina", `${doneCount + agDone}/${items.length + agN}`, "#9cc2ff"]] as const).map(([k, l, v, col]) => (
+            <button key={k} role="tab" aria-selected={tab === k} onClick={() => pick(k)} className="relative min-h-12 rounded-[9px] px-2 text-left">
+              {tab === k && <motion.span layoutId="missao-tab" className="absolute inset-0 rounded-[9px] bg-white/[.1] border border-white/10" transition={{ type: "spring", stiffness: 380, damping: 32 }} />}
+              <span className="relative block">
+                <span className="flex items-center gap-1.5 whitespace-nowrap text-[12px] font-semibold"><i className="h-2 w-2 shrink-0 rounded-full" style={{ background: col, boxShadow: `0 0 8px ${col}` }} />{l}</span>
+                <span className="num mt-0.5 block pl-3.5 text-[11px]" style={{ color: tab === k ? col : "rgba(255,255,255,.45)" }}>{v}</span>
+              </span>
+            </button>))}
         </div>
 
-        <div className="flex items-end justify-between mt-4">
-          <div><p className="label !text-[9px]">{full ? "Status" : "Tempo restante"}</p><p className="num text-2xl tabular-nums mt-0.5">{full ? "CUMPRIDA" : left}</p></div>
-          <p className="num text-2xl" style={{ color: SYS }}>{Math.round(pct * 100)}%</p>
-        </div>
-        <div className="flex gap-[3px] mt-2" aria-hidden>
-          {items.map((it, i) => <i key={it.key} className="h-1.5 flex-1 transition-colors duration-500" style={{ background: i < doneCount ? SYS : "rgba(255,255,255,.08)" }} />)}
-        </div>
-
-        <p className="label !text-[9px] mt-5 mb-2">Objetivos</p>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div key={tab} initial={{ opacity: 0, x: tab === "treino" ? -14 : 14 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: tab === "treino" ? 14 : -14 }} transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}>
+            {tab === "treino" ? (
+              <div>
+                {quest && <QuestSection today={date} data={quest} color={SYS} />}
+                {challenges.length > 0 ? <>
+                  <div className="flex items-baseline justify-between mt-5 mb-2"><p className="label !text-[9px]">Desafios de hoje · {chDone}/{challenges.length}</p><Link href="/desafios" className="label !text-[9px] underline underline-offset-4">desafios</Link></div>
+                  <div className="grid gap-2">{challenges.map((a) => <ChallengeToday key={a.id} a={a} today={date} compact custom={custom} />)}</div>
+                </> : (
+                  <Link href="/desafios" className="mt-4 flex items-center justify-between rounded-[10px] border border-dashed border-white/15 px-4 py-3 text-[13px] text-white/65">Nenhum desafio ativo. Escolha um de 7 a 90 dias <span className="text-white/40">›</span></Link>
+                )}
+              </div>
+            ) : (
+              <div className="mt-4">
+        <p className="label !text-[9px] mb-2">Hábitos do dia</p>
         <ul className="grid gap-px bg-white/[.06] border border-white/[.06]">
           {ordered.map((it) => {
             const on = opt.has(it.key), m = missionStyle(it.label), main = it === primary;
@@ -166,27 +209,32 @@ export function Checklist({ date, items, done, streak = 0, best = 0, agenda = []
           })}
         </ul>
 
-        {quest && <QuestSection today={date} data={quest} color={SYS} />}
-
-        {challenges.length > 0 && <>
-          <div className="flex items-baseline justify-between mt-5 mb-2"><p className="label !text-[9px]">Desafios de hoje</p><Link href="/desafios" className="label !text-[9px] underline underline-offset-4">desafios</Link></div>
-          <div className="grid gap-2">{challenges.map((a) => <ChallengeToday key={a.id} a={a} today={date} compact custom={custom} />)}</div>
-        </>}
-
-        <div className="flex items-baseline justify-between mt-5 mb-2"><p className="label !text-[9px] min-w-0">Agenda de hoje{google ? " · Google Agenda" : ""}</p><Link href="/agenda" className="label !text-[9px] underline underline-offset-4">agenda</Link></div>
-        <ul className="grid grid-cols-1 min-w-0 gap-px bg-white/[.06] border border-white/[.06]">
-          {agSorted.map((m) => { const late = !m.done && m.start_time && m.start_time.slice(0, 5) < nowHm; return (
-            <li key={m.id} className="bg-[#080808]">
-              <button onClick={() => startAg(async () => { toggleAg({ id: m.id, done: !m.done }); if (m.source !== "refeicao") { const n = agenda.filter((x) => x.source !== "refeicao" && x.done).length; if (!m.done && n < 8) gain(10, m.title.slice(0, 40)); else if (m.done && n <= 8) gain(-10); } const e = m.source === "google" ? await setGoogleDone(m.id.slice(2), date, !m.done) : m.source === "refeicao" ? (await setMealDone(date, m.slot!, !m.done), null) : await setEventDone(m.id, !m.done); if (e) setAgErr(e); })} aria-pressed={m.done}
-                className="press w-full flex items-center gap-3 text-left px-3 min-h-[54px] py-2 transition-colors" style={{ background: m.done ? `linear-gradient(90deg, ${SYS}1f, transparent 70%)` : undefined }}>
-                <span className="grid place-items-center h-6 w-6 shrink-0 border" style={{ borderColor: m.done ? SYS : "rgba(255,255,255,.25)", background: m.done ? SYS : "transparent" }}>
-                  {m.done && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="3" aria-hidden><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}</span>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={m.done ? "#6b6b70" : "#a1a1a6"} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="shrink-0"><path d={m.source === "refeicao" ? "M7 3v8a3 3 0 0 0 6 0V3M10 3v18M17 3c-2 2-2 6 0 8v10" : "M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 10h16M9 3v4M15 3v4"} /></svg>
-                <span className={`flex-1 min-w-0 text-[14px] leading-snug ${m.done ? "text-[#6b6b70] line-through decoration-1" : "text-[#f5f5f7]"}`}>{m.source === "google" && <b className="mr-1 text-[10px] font-bold text-[#8ab4f8]">G</b>}{m.title}</span>
-                {m.start_time && <span className="font-mono text-[11px] shrink-0 tabular-nums" style={{ color: late ? "#ff8a80" : "#6b6b70" }}>{m.start_time.slice(0, 5)}</span>}
-              </button>
-            </li>); })}
-          <li className="bg-[#080808]">
+                {/* Rotina: linha do tempo do dia com o marcador de agora */}
+                <div className="flex items-baseline justify-between mt-5 mb-2"><p className="label !text-[9px] min-w-0">Rotina de hoje{google ? " · Google Agenda" : ""}</p><Link href="/agenda" className="label !text-[9px] underline underline-offset-4">agenda</Link></div>
+                <ol className="relative ml-[56px] border-l border-white/[.08]">
+                  {timed.map((m, i) => { const late = !m.done && m.start_time!.slice(0, 5) < nowHm; return (
+                    <li key={m.id} className="relative">
+                      {i === nowIdx && <div aria-label={`Agora, ${nowHm}`} className="relative -ml-px flex items-center gap-2 py-1.5"><span className="absolute -left-[56px] w-[44px] text-right num text-[10px] font-bold text-[#ff453a]">{nowHm}</span><i className="h-2.5 w-2.5 -translate-x-[5px] rounded-full bg-[#ff453a] shadow-[0_0_10px_#ff453a]" /><i className="h-px flex-1 bg-[#ff453a]/60" /></div>}
+                      <span className="absolute -left-[56px] top-3.5 w-[44px] text-right font-mono text-[11px] tabular-nums" style={{ color: late ? "#ff8a80" : m.done ? "#6b6b70" : "#a1a1a6" }}>{m.start_time!.slice(0, 5)}</span>
+                      <button onClick={() => startAg(async () => { toggleAg({ id: m.id, done: !m.done }); if (m.source !== "refeicao") { const n = agenda.filter((x) => x.source !== "refeicao" && x.done).length; if (!m.done && n < 8) gain(10, m.title.slice(0, 40)); else if (m.done && n <= 8) gain(-10); } const e = m.source === "google" ? await setGoogleDone(m.id.slice(2), date, !m.done) : m.source === "refeicao" ? (await setMealDone(date, m.slot!, !m.done), null) : await setEventDone(m.id, !m.done); if (e) setAgErr(e); })} aria-pressed={m.done} className="press flex w-full items-center gap-3 py-2.5 pl-4 pr-1 text-left">
+                        <i className="absolute -left-[5px] top-4 h-2.5 w-2.5 rounded-full border-2" style={{ borderColor: m.done ? "#9cc2ff" : late ? "#ff8a80" : "rgba(255,255,255,.35)", background: m.done ? "#9cc2ff" : "#070708" }} />
+                        <span className={`min-w-0 flex-1 text-[14px] leading-snug ${m.done ? "text-[#6b6b70] line-through decoration-1" : "text-[#f5f5f7]"}`}>{m.source === "google" && <b className="mr-1 text-[10px] font-bold text-[#8ab4f8]">G</b>}{m.source === "refeicao" && <span className="mr-1">🍽</span>}{m.title}</span>
+                        <span className="grid h-6 w-6 shrink-0 place-items-center border" style={{ borderColor: m.done ? "#9cc2ff" : "rgba(255,255,255,.2)", background: m.done ? "#9cc2ff" : "transparent" }}>{m.done && <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="3" aria-hidden><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}</span>
+                      </button>
+                    </li>); })}
+                  {nowIdx === -1 && timed.length > 0 && <li className="relative -ml-px flex items-center gap-2 py-1.5" aria-label={`Agora, ${nowHm}`}><span className="absolute -left-[56px] w-[44px] text-right num text-[10px] font-bold text-[#ff453a]">{nowHm}</span><i className="h-2.5 w-2.5 -translate-x-[5px] rounded-full bg-[#ff453a] shadow-[0_0_10px_#ff453a]" /><i className="h-px flex-1 bg-[#ff453a]/60" /></li>}
+                  {untimed.map((m) => (
+                    <li key={m.id} className="relative">
+                      <span className="absolute -left-[56px] top-3.5 w-[44px] text-right font-mono text-[10px] text-white/30">dia</span>
+                      <button onClick={() => startAg(async () => { toggleAg({ id: m.id, done: !m.done }); if (m.source !== "refeicao") { const n = agenda.filter((x) => x.source !== "refeicao" && x.done).length; if (!m.done && n < 8) gain(10, m.title.slice(0, 40)); else if (m.done && n <= 8) gain(-10); } const e = m.source === "google" ? await setGoogleDone(m.id.slice(2), date, !m.done) : m.source === "refeicao" ? (await setMealDone(date, m.slot!, !m.done), null) : await setEventDone(m.id, !m.done); if (e) setAgErr(e); })} aria-pressed={m.done} className="press flex w-full items-center gap-3 py-2.5 pl-4 pr-1 text-left">
+                        <i className="absolute -left-[5px] top-4 h-2.5 w-2.5 rounded-full border-2" style={{ borderColor: m.done ? "#9cc2ff" : "rgba(255,255,255,.35)", background: m.done ? "#9cc2ff" : "#070708" }} />
+                        <span className={`min-w-0 flex-1 text-[14px] leading-snug ${m.done ? "text-[#6b6b70] line-through decoration-1" : "text-[#f5f5f7]"}`}>{m.source === "google" && <b className="mr-1 text-[10px] font-bold text-[#8ab4f8]">G</b>}{m.title}</span>
+                        <span className="grid h-6 w-6 shrink-0 place-items-center border" style={{ borderColor: m.done ? "#9cc2ff" : "rgba(255,255,255,.2)", background: m.done ? "#9cc2ff" : "transparent" }}>{m.done && <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="3" aria-hidden><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}</span>
+                      </button>
+                    </li>))}
+                </ol>
+                <ul className="mt-2 grid grid-cols-1 min-w-0 border border-dashed border-white/[.12] rounded-[10px] overflow-hidden">
+          <li>
             <form className="flex min-w-0 items-center gap-2 px-3 min-h-[54px]" onSubmit={(e) => { e.preventDefault(); const t = nt.trim(); if (!t) return; startAg(async () => { const x = await addTask(t, date, tm || null); if (x) setAgErr(x); else { setNt(""); setTm(""); setAgErr(""); } }); }}>
               <span aria-hidden className="grid place-items-center h-6 w-6 shrink-0 border border-dashed border-white/25 text-white/40">+</span>
               <input size={1} className="flex-1 min-w-0 bg-transparent text-[14px] outline-none placeholder:text-white/35" placeholder="Nova missão…" value={nt} onChange={(e) => setNt(e.target.value)} maxLength={120} aria-label="Nova missão" />
@@ -194,11 +242,15 @@ export function Checklist({ date, items, done, streak = 0, best = 0, agenda = []
               <button className="label !text-[10px] shrink-0 disabled:opacity-30" disabled={agBusy || !nt.trim()} style={{ color: SYS }}>OK</button>
             </form>
           </li>
-        </ul>
-        {agErr && <p className="text-[12px] mt-1.5" style={{ color: "#ffb21e" }}>{agErr}</p>}
+                </ul>
+                {agErr && <p className="text-[12px] mt-1.5" style={{ color: "#ffb21e" }}>{agErr}</p>}
+              </div>
+            )}
+          </motion.div>
+        </AnimatePresence>
 
         <div className="flex items-start justify-between gap-3 mt-4 text-[12px]">
-          <p className="text-white/60 leading-snug">{full ? `${streak} ${streak === 1 ? "dia" : "dias"} 100% seguidos · recorde ${best}` : `Incompleta à meia-noite, a sequência de ${streak} ${streak === 1 ? "dia" : "dias"} zera.`}</p>
+          <p className="text-white/60 leading-snug">{full ? `${streak} ${streak === 1 ? "dia" : "dias"} 100% seguidos · recorde ${best}` : `Hábitos incompletos à meia-noite zeram a sequência de ${streak} ${streak === 1 ? "dia" : "dias"}.`}</p>
           {!full && <p className="font-mono shrink-0" style={{ color: "#ffb21e" }}>+{(items.length - doneCount) * 10 + 50} XP</p>}
         </div>
       </div>
