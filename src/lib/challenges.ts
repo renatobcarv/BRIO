@@ -122,8 +122,7 @@ export const DAY_XP = 15, MAX_ACTIVE = 3;
 /** Escudos: dias que podem falhar sem perder o desafio (como o "congelar sequência"). */
 export const shieldsFor = (days: number) => (days >= 90 ? 4 : days >= 60 ? 3 : days >= 30 ? 2 : days >= 14 ? 1 : 0);
 
-/** rest: 1 folga a cada N dias (cota); restDays: folgas marcadas por você; restDow: dias fixos da semana (0 = domingo). */
-export type Active = { id: string; days: TierDays; start: string; log: Record<string, Record<string, number>>; rest?: number; restDays?: string[]; restDow?: number[] };
+export type Active = { id: string; days: TierDays; start: string; log: Record<string, Record<string, number>>; rest?: number };
 export type Finished = Active & { end: string; ok: boolean };
 export type ChallengesPrefs = { active?: Active[]; history?: Finished[]; custom?: ChallengeDef[]; remind?: string | null };
 
@@ -327,19 +326,10 @@ export const GOALS: Record<string, string> = {
 };
 export const goalOf = (c: ChallengeDef) => GOALS[c.id] ?? c.goal ?? c.desc;
 
-/** Descanso: cota de folgas (1 a cada N dias) que você marca nos dias que quiser, ou dias fixos da semana. Folga conta como cumprida. */
+/** Descanso: 1 dia de folga a cada N dias (0 = sem descanso). Dia de descanso conta como cumprido. */
 export const REST_OPTIONS = [{ v: 0, l: "Sem descanso" }, { v: 3, l: "1 a cada 3" }, { v: 4, l: "1 a cada 4" }, { v: 7, l: "1 por semana" }] as const;
-export const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
-const dow = (d: string) => new Date(d + "T12:00:00Z").getUTCDay();
-export const isRest = (a: { restDays?: string[]; restDow?: number[] }, date: string) => (a.restDays ?? []).includes(date) || (a.restDow ?? []).includes(dow(date));
-/** Quantas folgas marcáveis o desafio tem e quantas já foram usadas. */
-export function restBudget(a: { days: number; rest?: number; restDays?: string[] }) {
-  const total = a.rest ? Math.floor(a.days / a.rest) : 0, used = (a.restDays ?? []).length;
-  return { total, used, left: Math.max(0, total - used) };
-}
-/** Pode marcar/desmarcar folga neste dia? Só hoje ou adiante (sem folga retroativa), dentro do desafio e da cota. */
-export function canToggleRest(a: Active, date: string, today: string) {
-  const end = new Date(Date.parse(a.start + "T12:00:00Z") + (a.days - 1) * 864e5).toISOString().slice(0, 10);
-  if (date < today || date < a.start || date > end || (a.restDow ?? []).includes(dow(date))) return false;
-  return (a.restDays ?? []).includes(date) || restBudget(a).left > 0;
-}
+export const isRest = (a: { start: string; rest?: number }, date: string) => {
+  if (!a.rest) return false;
+  const i = Math.round((Date.parse(date + "T12:00:00Z") - Date.parse(a.start + "T12:00:00Z")) / 864e5);
+  return i >= 0 && (i + 1) % a.rest === 0;
+};
