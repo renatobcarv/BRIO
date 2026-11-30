@@ -104,7 +104,7 @@ export function RelapseSheet({ open, onClose, onDone }: { open: boolean; onClose
 }
 
 /** Desafio: meta com prazo, compromisso diário, botão de emergência e o seu padrão de recaídas. */
-export function CleanChallenge({ count, today, data }: { count: number; today: string; data: CleanPrefs }) {
+export function CleanChallenge({ count, today, data, embedded = false }: { count: number; today: string; data: CleanPrefs; embedded?: boolean }) {
   const { gain } = useXp();
   const [c, setC] = useState(data);
   const [setup, setSetup] = useState(false);
@@ -121,7 +121,7 @@ export function CleanChallenge({ count, today, data }: { count: number; today: s
   const save = () => { setC((x) => ({ ...x, ...f })); setSetup(false); start(async () => { await saveChallenge(f); }); };
 
   return (
-    <section className="glass rise mt-4 p-5 overflow-hidden" aria-label="Desafio de dias limpos">
+    <section className={embedded ? "px-5 pb-4 pt-1" : "glass rise mt-4 p-5 overflow-hidden"} aria-label="Desafio de dias limpos">
       <div className="flex items-center justify-between">
         <p className="label" style={{ color: A }}>Desafio · {c.goal ? `${c.goal} dias` : "sem meta"}</p>
         <button className="text-[11px] text-white/45 underline underline-offset-4 min-h-9" onClick={() => setSetup(true)}>{c.goal ? "ajustar" : "definir"}</button>

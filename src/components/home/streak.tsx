@@ -1,7 +1,9 @@
 "use client";
 import { useState, useTransition } from "react";
 import { startClean } from "@/app/(app)/home-actions";
-import { RelapseSheet } from "./challenge";
+import { CleanChallenge, RelapseSheet } from "./challenge";
+import { CleanCalendar } from "./clean-calendar";
+import type { CleanPrefs } from "@/lib/challenge";
 import { useXp } from "@/components/game/xp";
 import { MILESTONES, cleanXp, fireTier, nextFire } from "@/lib/clean";
 import { CountUp } from "@/components/count-up";
@@ -32,7 +34,8 @@ function Fire({ n }: { n: number }) {
 }
 
 /** Dias limpos: +1 por dia vencido, recomeço honesto em caso de queda. */
-export function Streak({ count: initial, best, todayDone: done0, week: week0, next, ready = true, started = true, nextAt = null }: { nextAt?: number | null; count: number; best: number; todayDone: boolean; week: DayState[]; next: number; ready?: boolean; started?: boolean }) {
+export function Streak({ count: initial, best, todayDone: done0, week: week0, next, ready = true, started = true, nextAt = null, challenge, history }: { nextAt?: number | null; count: number; best: number; todayDone: boolean; week: DayState[]; next: number; ready?: boolean; started?: boolean; challenge?: CleanPrefs; history?: { clean: string[]; relapses: string[] } }) {
+  const [cal, setCal] = useState(false);
   const [pending, start] = useTransition();
   const { gain, celebrate } = useXp();
   const [count, setCount] = useState(initial);
@@ -84,6 +87,15 @@ export function Streak({ count: initial, best, todayDone: done0, week: week0, ne
           </div>
         ))}
       </div>
+
+      <div className="px-5 pb-3">
+        <button className="w-full min-h-10 rounded-[10px] border border-white/[.08] text-[12.5px] text-white/65 flex items-center justify-center gap-2" onClick={() => setCal((v) => !v)} aria-expanded={cal}>
+          {cal ? "Esconder calendário" : "Ver calendário da evolução"} <span aria-hidden className={`transition-transform ${cal ? "rotate-180" : ""}`}>⌄</span>
+        </button>
+        {cal && history && <div className="mt-3"><CleanCalendar clean={history.clean} relapses={history.relapses} today={todayIso} color={fireTier(Math.max(1, count)).color} /></div>}
+      </div>
+
+      {challenge && ready && <div className="border-t border-white/[.06] pt-3"><CleanChallenge embedded count={count} today={todayIso} data={challenge} /></div>}
 
       {err && <p role="alert" className="mx-5 mb-3 rounded-xl p-3 text-sm text-[#ff453a] bg-[#ff453a]/10 border border-[#ff453a]/30">{err}</p>}
       <div className="px-5 pb-5 grid gap-2">
