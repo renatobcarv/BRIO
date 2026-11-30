@@ -11,6 +11,7 @@ import { Greeting } from "@/components/home/greeting";
 import { Partner } from "@/components/home/partner";
 import { Streak } from "@/components/home/streak";
 import type { QuestPrefs } from "@/lib/quest";
+import { settle, type ChallengesPrefs } from "@/lib/challenges";
 import type { CleanPrefs } from "@/lib/challenge";
 import { addDays, brl, monthLabel, monthStart, todayISO, toHMM } from "@/lib/date";
 import { getSettings } from "@/lib/settings";
@@ -164,7 +165,8 @@ export default async function Hoje() {
       <HeroPlayer attrs={(Object.keys(ATTRS) as Attr[]).map((k) => ({ key: k, label: ATTRS[k].label, color: ATTRS[k].color, value: game.attrs[k] }))} />
       {full && (() => { const ev = game.events.find((e) => e.stage === "ativo" || e.stage === "contagem"); return ev ? <Link href="/eventos" className="block mt-4"><EventCard e={ev} compact /></Link> : null; })()}
       <div className="mt-4"><QuickActions today={today} contacts={contactsQ.error ? [] : contactsQ.data ?? []} waterMl={ml} waterGoal={s.water_goal_ml} /></div>
-      <div className="mt-4"><Checklist date={today} items={s.checklist} done={[...(byDay.get(today) ?? [])]} streak={count} best={best} agenda={agendaAll} google={googleOn} quest={((s.prefs as { quest?: QuestPrefs } | undefined)?.quest) ?? {}} /></div>
+      <div className="mt-4"><Checklist date={today} items={s.checklist} done={[...(byDay.get(today) ?? [])]} streak={count} best={best} agenda={agendaAll} google={googleOn} quest={((s.prefs as { quest?: QuestPrefs } | undefined)?.quest) ?? {}}
+        challenges={settle(((s.prefs as { challenges?: ChallengesPrefs } | undefined)?.challenges) ?? {}, today).p.active ?? []} /></div>
       </div>
       <div className="dash-side min-w-0">
       {full && game.petReady && <PetCard p={(game.pet as PetView | null) ?? null} />}

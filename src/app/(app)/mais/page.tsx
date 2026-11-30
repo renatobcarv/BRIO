@@ -5,8 +5,9 @@ import { createClient } from "@/lib/supabase/server";
 import { isFutureRoute, isOwner } from "@/lib/edition";
 
 // Tudo que não cabe na barra de baixo do celular (mesma ordem do menu lateral).
-const MENU: [string, string][] = [["/metas", "Metas"], ["/espiritual", "Espiritual"], ["/pioneiro", "Pioneiro"], ["/status", "Status"], ["/mascote", "Mascote"], ["/agenda", "Agenda"], ["/sonhos", "Sonhos"], ["/estudos", "Estudos"], ["/eventos", "Eventos"], ["/financas", "Finanças"], ["/livros", "Livros"], ["/configuracoes", "Configurações"]];
+const MENU: [string, string][] = [["/desafios", "Desafios"], ["/metas", "Metas"], ["/espiritual", "Espiritual"], ["/pioneiro", "Pioneiro"], ["/status", "Status"], ["/mascote", "Mascote"], ["/agenda", "Agenda"], ["/sonhos", "Sonhos"], ["/estudos", "Estudos"], ["/eventos", "Eventos"], ["/financas", "Finanças"], ["/livros", "Livros"], ["/configuracoes", "Configurações"]];
 const INFO: Record<string, { sub: string; art?: CardArtName }> = {
+  "/desafios": { sub: "80 desafios de 7 a 90 dias, com medalhas e XP", art: "conquistas" },
   "/metas": { sub: "Objetivos com progresso automático e a sua plantação", art: "metas" },
   "/espiritual": { sub: "Leitura da Bíblia, estudo pessoal e diário" },
   "/pioneiro": { sub: "Horas de campo, revisitas e metas do mês", art: "pioneiro" },

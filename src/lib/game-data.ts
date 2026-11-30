@@ -1,3 +1,4 @@
+import { challengesXp, type ChallengesPrefs } from "./challenges.ts";
 import { questXp, type QuestPrefs } from "./quest.ts";
 import { challengeXp, type CleanPrefs } from "./challenge.ts";
 import { cleanDays as implicitClean, type Mark } from "./clean.ts";
@@ -85,6 +86,8 @@ export async function loadGame(sb: SupabaseClient, s: Settings, today: string) {
   input.eventBonus = [...(input.eventBonus ?? []), ...challengeXp(((s as { prefs?: { clean?: CleanPrefs } }).prefs?.clean) ?? {}).map((x) => ({ ...x, attr: "disciplina" as const, label: "Desafio: compromisso e vontades vencidas" }))];
   // Missão diária de treino (com penalidade).
   input.eventBonus = [...(input.eventBonus ?? []), ...questXp(((s as { prefs?: { quest?: QuestPrefs } }).prefs?.quest) ?? {}).map((x) => ({ ...x, attr: "forca" as const }))];
+  // Desafios: dias cumpridos (com recompensa-surpresa) e medalhas ao concluir cada nível.
+  input.eventBonus = [...(input.eventBonus ?? []), ...challengesXp(((s as { prefs?: { challenges?: ChallengesPrefs } }).prefs?.challenges) ?? {}).map((x) => ({ ...x, attr: "disciplina" as const }))];
   // Agenda: cada compromisso concluído (BRIO ou Google) vale 10 XP de Disciplina, até 8 por dia.
   const aq = await sb.from("calendar_events").select("date").eq("done", true).limit(5000);
   const agDays = new Map<string, number>();
