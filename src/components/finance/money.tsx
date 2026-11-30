@@ -1,4 +1,5 @@
 "use client";
+import { OpenFinance } from "./open-finance";
 import { useMemo, useState, useTransition } from "react";
 import { deleteInstallmentsFrom, deleteRow, generateRecurring, saveInstallments, saveTx, setPaid } from "@/app/(app)/financas/actions";
 import { plan as planInst } from "@/lib/installments";
@@ -152,6 +153,7 @@ export function Overview({ month, txs, prevTxs, history, cats, onAdd, onOpen }: 
         </div>
         <button className="btn btn-accent w-full mt-4" onClick={onAdd}>+ Novo lançamento</button>
         <ImportStatement cats={cats} />
+        <OpenFinance />
       </section>
 
       <section className="glass rise p-5 mt-4">
