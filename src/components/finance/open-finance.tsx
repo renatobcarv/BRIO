@@ -11,7 +11,7 @@ const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", curren
 const ago = (iso: string | null) => { if (!iso) return "nunca"; const m = Math.round((Date.now() - Date.parse(iso)) / 6e4); return m < 1 ? "agora" : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} d`; };
 
 /** Open Finance via Pluggy: conecta o banco, importa 90 dias e mantém sincronizado. */
-export function OpenFinance() {
+export function OpenFinance({ bare = false }: { bare?: boolean }) {
   const [items, setItems] = useState<Item[] | null>(null);
   const [missing, setMissing] = useState(false);
   const [token, setToken] = useState<string | null>(null);
@@ -38,7 +38,7 @@ export function OpenFinance() {
   };
 
   return (
-    <div className="mt-3 rounded-[12px] border border-white/[.08] bg-white/[.02] p-4">
+    <div className={bare ? "" : "mt-3 rounded-[12px] border border-white/[.08] bg-white/[.02] p-4"}>
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-[14px] font-semibold">Contas bancárias</p>

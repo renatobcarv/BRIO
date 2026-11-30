@@ -150,29 +150,38 @@ export function Overview({ month, txs, prevTxs, history, cats, onAdd, onOpen }: 
   const fixed = txs.filter((t) => t.kind === "fixo").reduce((a, t) => a + t.amount, 0);
   const maxH = Math.max(1, ...history.flatMap((h) => [h.income, h.expense]));
   const upcoming = txs.filter((t) => !t.paid).sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "")).slice(0, 6);
-  const biggest = txs.filter(isOut).sort((a, b) => b.amount - a.amount).slice(0, 5);
+
+  const recent = [...txs].sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "")).slice(0, 8);
+  const budgets = cats.filter((c) => c.kind !== "receita" && c.budget > 0).map((c) => ({ c, spent: byCat.get(c.key) ?? 0 })).sort((a, b) => b.spent / b.c.budget - a.spent / a.c.budget).slice(0, 6);
+  const [more, setMore] = useState(false);
 
   return (
     <>
-      <section className="glass rise p-5">
-        <p className="label">Saldo do mês</p>
+      {/* Contas conectadas: o painel começa pelo dinheiro real nos bancos */}
+      <section className="span-all glass rise p-5 mb-4">
+        <OpenFinance bare />
+      </section>
+
+      <section className="glass rise p-5 mb-4">
+        <div className="flex items-baseline justify-between"><p className="label">Fluxo de {monthLabel(month)}</p><span className="text-[11px] text-muted">{inc ? `${Math.round((left / inc) * 100)}% poupado` : ""}</span></div>
         <p className="num text-[44px] md:text-5xl mt-1 leading-none" style={{ color: left >= 0 ? "#f5f5f7" : OUT }}>{brl(left)}</p>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-4 mt-4">
+        <div className="grid grid-cols-2 gap-3 mt-4">
           <Stat label="Receitas" value={brl(inc)} color={IN} sub={pendIn ? `${brl(pendIn)} a receber` : "tudo recebido"} />
           <Stat label="Despesas" value={brl(out)} sub={delta == null ? "—" : `${delta > 0 ? "▲" : "▼"} ${Math.abs(Math.round(delta * 100))}% vs mês ant.`} />
-          <Stat label="Poupança" value={`${inc ? Math.round((left / inc) * 100) : 0}%`} sub="da renda" />
         </div>
         <div className="mt-4">
           <div className="flex justify-between text-xs text-muted mb-1"><span>Pago {brl(paidOut)}</span><span>A pagar {brl(pendOut)}</span></div>
           <div className="bar" style={{ height: 8 }}><i style={{ width: `${out ? (paidOut / out) * 100 : 0}%`, background: A }} /></div>
           <p className="text-xs text-muted mt-1.5">Custos fixos: {brl(fixed)} ({inc ? Math.round((fixed / inc) * 100) : 0}% da renda)</p>
         </div>
-        <button className="btn btn-accent w-full mt-4" onClick={onAdd}>+ Novo lançamento</button>
-        <ImportStatement cats={cats} />
-        <OpenFinance />
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <button className="btn btn-accent" onClick={onAdd}>+ Lançamento</button>
+          <button className="btn" onClick={() => setMore(!more)} aria-expanded={more}>Importar extrato</button>
+        </div>
+        {more && <ImportStatement cats={cats} />}
       </section>
 
-      <section className="glass rise p-5 mt-4">
+      <section className="glass rise p-5 mb-4">
         <SectionTitle>Para onde foi o dinheiro</SectionTitle>
         {parts.length === 0 ? <Empty>Nenhuma despesa neste mês.</Empty> : (
           <div className="flex flex-col sm:flex-row items-center gap-6">
@@ -191,9 +200,36 @@ export function Overview({ month, txs, prevTxs, history, cats, onAdd, onOpen }: 
         )}
       </section>
 
-      <section className="glass rise p-5 mt-4">
-        <SectionTitle>Últimos 6 meses</SectionTitle>
-        <div className="flex items-end gap-3 h-40">
+      <section className="glass rise p-5 mb-4">
+        <div className="flex items-baseline justify-between"><SectionTitle>Últimas transações</SectionTitle><a href="?aba=lancamentos" className="text-xs text-muted underline underline-offset-4">ver todas</a></div>
+        {recent.length === 0 ? <Empty>Nenhum lançamento neste mês. Conecte o banco ou importe o extrato.</Empty>
+          : <ul>{recent.map((t) => <TxRow key={t.id} t={t} catOf={catOf} onOpen={onOpen} />)}</ul>}
+      </section>
+
+      {budgets.length > 0 && (
+        <section className="glass rise p-5 mb-4">
+          <div className="flex items-baseline justify-between"><SectionTitle>Orçamento</SectionTitle><a href="?aba=orcamento" className="text-xs text-muted underline underline-offset-4">ajustar</a></div>
+          <ul className="grid gap-3">
+            {budgets.map(({ c, spent }) => { const pct = spent / c.budget; return (
+              <li key={c.key}>
+                <div className="flex justify-between gap-3 text-sm"><span className="flex items-center gap-2 truncate"><i className="h-2 w-2 rounded-full" style={{ background: c.color }} />{c.label}</span><span className="num shrink-0">{brl(spent)} <span className="text-muted">/ {brl(c.budget)}</span></span></div>
+                <div className="bar mt-1.5" style={{ height: 6 }}><i style={{ width: `${Math.min(100, pct * 100)}%`, background: pct > 1 ? OUT : pct > 0.85 ? A : c.color }} /></div>
+                {pct > 1 && <p className="text-[11px] mt-1" style={{ color: OUT }}>Estourou em {brl(spent - c.budget)}</p>}
+              </li>); })}
+          </ul>
+        </section>
+      )}
+
+      {upcoming.length > 0 && (
+        <section className="glass rise p-5 mb-4">
+          <SectionTitle>Pendentes</SectionTitle>
+          <ul>{upcoming.map((t) => <TxRow key={t.id} t={t} catOf={catOf} onOpen={onOpen} />)}</ul>
+        </section>
+      )}
+
+      <section className="glass rise p-5 mb-4">
+        <div className="flex items-baseline justify-between"><SectionTitle>Últimos 6 meses</SectionTitle><a href="?aba=relatorios" className="text-xs text-muted underline underline-offset-4">relatórios</a></div>
+        <div className="flex items-end gap-3 h-36">
           {history.map((h) => (
             <div key={h.month} className="flex-1 flex flex-col items-center gap-1 h-full justify-end" title={`Receitas ${brl(h.income)} · Despesas ${brl(h.expense)}`}>
               <div className="flex items-end gap-1 w-full h-full">
@@ -204,21 +240,7 @@ export function Overview({ month, txs, prevTxs, history, cats, onAdd, onOpen }: 
             </div>
           ))}
         </div>
-        <div className="flex gap-4 text-xs text-muted mt-2"><span><i className="inline-block h-2 w-2 rounded-full mr-1" style={{ background: IN }} />Receitas</span><span><i className="inline-block h-2 w-2 rounded-full mr-1" style={{ background: "#e5e5ea" }} />Despesas</span></div>
       </section>
-
-      {upcoming.length > 0 && (
-        <section className="glass rise p-5 mt-4">
-          <SectionTitle>Pendentes</SectionTitle>
-          <ul>{upcoming.map((t) => <TxRow key={t.id} t={t} catOf={catOf} onOpen={onOpen} />)}</ul>
-        </section>
-      )}
-      {biggest.length > 0 && (
-        <section className="glass rise p-5 mt-4">
-          <SectionTitle>Maiores gastos</SectionTitle>
-          <ul>{biggest.map((t) => <TxRow key={t.id} t={t} catOf={catOf} onOpen={onOpen} />)}</ul>
-        </section>
-      )}
     </>
   );
 }
@@ -392,7 +414,7 @@ export function MoneyShell({ view, month, txs, prevTxs, history, cats, hasRecurr
   const [sheet, setSheet] = useState<null | "new" | Tx>(null);
   const close = () => setSheet(null);
   return (
-    <div style={{ ["--accent" as string]: A }}>
+    <div className="contents" style={{ ["--accent" as string]: A }}>
       {view === "resumo"
         ? <Overview month={month} txs={txs} prevTxs={prevTxs} history={history} cats={cats} onAdd={() => setSheet("new")} onOpen={setSheet} />
         : <Transactions month={month} txs={txs} cats={cats} hasRecurringPrev={hasRecurringPrev} onAdd={() => setSheet("new")} onOpen={setSheet} />}

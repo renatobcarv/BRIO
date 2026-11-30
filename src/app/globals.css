@@ -522,8 +522,8 @@ h1.font-display, h2.font-display { font-weight: 700; }
 }
 @media (min-width: 1536px) { .app-shell { max-width: 80rem !important; } }
 @media (min-width: 1280px) {
-  .dash-auto > .contents > * { break-inside: avoid; margin-top: 0 !important; margin-bottom: 16px; }
-  .dash-auto > .contents > header, .dash-auto > .contents > nav, .dash-auto > .contents > .span-all { column-span: all; }
+  .dash-auto .contents > *:not(.contents) { break-inside: avoid; margin-top: 0 !important; margin-bottom: 16px; }
+  .dash-auto .contents > header, .dash-auto .contents > nav, .dash-auto .contents > .span-all { column-span: all; }
 }
 @media print {
   @page { size: A4 landscape; margin: 0; }

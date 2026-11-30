@@ -8,12 +8,15 @@ import { todayISO } from "@/lib/date";
 import { Budget, MoneyShell, type Tx } from "@/components/finance/money";
 import { FinanceChat } from "@/components/finance/chat";
 import { Reports } from "@/components/finance/reports";
+import { OpenFinance } from "@/components/finance/open-finance";
+import { RulesManager } from "@/components/finance/rules";
+import { ImportStatement } from "@/components/finance/import";
 import { addMonths, isoMonthParam, monthLabel } from "@/lib/date";
 import { getSettings } from "@/lib/settings";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
-const TABS = [["conversar", "Conversar"], ["resumo", "Resumo"], ["lancamentos", "Lançamentos"], ["orcamento", "Orçamento"], ["relatorios", "Relatórios"], ["caixinhas", "Caixinhas"], ["investimentos", "Investimentos"], ["patrimonio", "Patrimônio"]] as const;
+const TABS = [["conversar", "Conversar"], ["resumo", "Resumo"], ["contas", "Contas"], ["lancamentos", "Lançamentos"], ["orcamento", "Orçamento"], ["relatorios", "Relatórios"], ["caixinhas", "Caixinhas"], ["investimentos", "Investimentos"], ["patrimonio", "Patrimônio"]] as const;
 const num = <T extends Record<string, unknown>>(r: T, ...keys: string[]) => ({ ...r, ...Object.fromEntries(keys.map((k) => [k, Number(r[k])])) });
 const TX = "id,kind,name,amount,category,date,paid,recurring,note,month";
 
@@ -64,6 +67,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
     const prevTxs = all.filter((r) => r.month === addMonths(month, -1)) as unknown as Tx[];
     content = tab === "orcamento" ? <Budget txs={txs} cats={s.finance_categories} />
       : <MoneyShell view={tab} month={month} txs={txs} prevTxs={prevTxs} history={history} cats={s.finance_categories} hasRecurringPrev={(prevRec.data ?? []).length > 0} installments={installments} />;
+  } else if (tab === "contas") {
+    content = <>
+      <section className="span-all glass rise p-5 mb-4"><OpenFinance bare /></section>
+      <section className="glass rise p-5 mb-4"><p className="label">Regras de categorização</p><div className="mt-3"><RulesManager cats={s.finance_categories} /></div></section>
+      <section className="glass rise p-5 mb-4"><p className="label">Importar extrato (OFX/CSV)</p><p className="text-[13px] text-white/55 mt-1">Para bancos fora do Open Finance: baixe o extrato no app do banco e importe aqui.</p><ImportStatement cats={s.finance_categories} /></section>
+    </>;
   } else if (tab === "relatorios") {
     const from = addMonths(month, -11);
     const { data } = await sb.from("finance_items").select("month,kind,amount,category").gte("month", from).lte("month", month).limit(20000);
