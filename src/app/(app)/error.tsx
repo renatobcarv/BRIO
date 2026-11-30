@@ -15,6 +15,11 @@ export default function AppError({ error, reset }: { error: Error & { digest?: s
           : "Pode ter sido a conexão ou um dado inesperado. Tentar de novo resolve na maioria das vezes."}
       </p>
       {error.digest && <p className="text-xs text-muted mt-3 num">Código: {error.digest}</p>}
+      {!error.digest && error.message && (
+        <details className="mt-3 text-xs text-muted">
+          <summary className="cursor-pointer min-h-9">Detalhe técnico (mande um print disto)</summary>
+          <p className="mt-1 break-words font-mono text-[11px] text-white/60">{error.message.slice(0, 300)}</p>
+        </details>)}
       <div className="flex gap-2 mt-5">
         <button type="button" className="btn btn-accent flex-1" onClick={reset}>Tentar de novo</button>
         <Link href="/" className="btn flex-1">Ir para o início</Link>

@@ -57,3 +57,9 @@ test("objetivos e descanso marcado", () => {
   assert.equal(canToggleRest({ ...a, restDays: ["2026-11-03", "2026-11-04"] }, "2026-11-05", "2026-11-03"), false); // cota esgotada
   assert.equal(isRest({ restDow: [0] }, "2026-11-01"), true); // domingo
 });
+test("dados antigos não quebram", () => {
+  const r = settle({ active: [{ id: "u-apagado", days: 7, start: "2026-11-01", log: {} }, { id: "c13", days: 7, start: "2026-11-30" } as never], history: [{ id: "c13", days: 7, start: "x", end: "x", ok: true } as never] }, "2026-11-30");
+  assert.equal(r.p.active!.length, 1);
+  assert.deepEqual(r.p.active![0].log, {});
+  assert.ok(challengesXp(r.p).length >= 1);
+});

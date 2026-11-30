@@ -174,8 +174,19 @@ export function surprise(id: string, date: string) {
   return [5, 5, 10, 10, 10, 15, 20, 30][h % 8];
 }
 
+/** Corrige dados antigos ou incompletos: garante log/listas e descarta desafios sem definição (ex.: personalizado apagado). */
+export function sanitize(p: ChallengesPrefs): ChallengesPrefs {
+  const custom = (p.custom ?? []).filter((c) => c && c.id && Array.isArray(c.items) && c.items.length > 0 && CATS[c.cat]);
+  const okDays = (d: unknown) => TIERS.some((t) => t.days === d);
+  const fix = <T extends Active>(a: T): T => ({ ...a, log: a.log && typeof a.log === "object" ? a.log : {}, restDays: Array.isArray(a.restDays) ? a.restDays : [], restDow: Array.isArray(a.restDow) ? a.restDow : [] });
+  const active = (p.active ?? []).filter((a) => a && def(a.id, custom) && okDays(a.days) && /^\d{4}-\d{2}-\d{2}$/.test(a.start ?? "")).map(fix);
+  const history = (p.history ?? []).filter((h) => h && h.id && okDays(h.days)).map(fix);
+  return { ...p, custom, active, history };
+}
+
 /** Fecha desafios encerrados: concluídos viram medalha; os que estouraram os escudos vão para o histórico como não concluídos. */
-export function settle(p: ChallengesPrefs, today: string): { p: ChallengesPrefs; changed: boolean; earned: Finished[]; failed: string[] } {
+export function settle(p0: ChallengesPrefs, today: string): { p: ChallengesPrefs; changed: boolean; earned: Finished[]; failed: string[] } {
+  const p = sanitize(p0 ?? {});
   const keep: Active[] = [], hist = [...(p.history ?? [])], earned: Finished[] = [], failed: string[] = [];
   for (const a of p.active ?? []) {
     const s = status(a, today, p.custom);
