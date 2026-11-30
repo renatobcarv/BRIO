@@ -4,6 +4,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { todayISO } from "@/lib/date";
 import { PLACES, TRIGGERS, keep, type CleanPrefs } from "@/lib/challenge";
+import { trimLog, type QuestPrefs } from "@/lib/quest";
 
 const Iso = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
@@ -119,4 +120,27 @@ export async function startClean(date: string): Promise<string | null> {
   if (error) return /relation|does not exist|schema cache/i.test(error.message) ? CLEAN_MISSING : error.message;
   revalidatePath("/"); revalidatePath("/status");
   return null;
+}
+
+// ── Missão diária de treino (settings.prefs.quest) ──
+async function editQuest(fn: (q: QuestPrefs) => QuestPrefs): Promise<string | null> {
+  const sb = await createClient();
+  const { data, error } = await sb.from("settings").select("prefs").maybeSingle();
+  if (error) return error.message;
+  const prefs = (data?.prefs ?? {}) as Record<string, unknown>;
+  const { error: e2 } = await sb.from("settings").update({ prefs: { ...prefs, quest: fn((prefs.quest ?? {}) as QuestPrefs) } }).not("id", "is", null);
+  revalidatePath("/");
+  return e2?.message ?? null;
+}
+/** Registra quanto já fez hoje de um exercício da missão. */
+export async function setQuestCount(key: string, value: number) {
+  const k = z.string().min(1).max(40).parse(key), v = z.number().min(0).max(100000).parse(value), d = todayISO();
+  return editQuest((q) => ({ ...q, since: q.since ?? d, log: trimLog({ ...(q.log ?? {}), [d]: { ...(q.log?.[d] ?? {}), [k]: v } }) }));
+}
+const QuestItemIn = z.object({ key: z.string().min(1).max(40), label: z.string().trim().min(1).max(40), target: z.number().positive().max(100000), unit: z.string().trim().min(1).max(10), step: z.number().positive().max(1000) });
+/** Define os exercícios e metas da missão. */
+export async function saveQuest(items: z.input<typeof QuestItemIn>[]) {
+  const p = z.array(QuestItemIn).min(1).max(8).safeParse(items);
+  if (!p.success) return "Revise os exercícios.";
+  return editQuest((q) => ({ ...q, items: p.data, since: q.since ?? todayISO() }));
 }

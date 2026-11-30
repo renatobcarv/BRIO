@@ -11,6 +11,8 @@ import { Greeting } from "@/components/home/greeting";
 import { Partner } from "@/components/home/partner";
 import { Streak } from "@/components/home/streak";
 import { CleanChallenge } from "@/components/home/challenge";
+import { DailyQuest } from "@/components/home/quest";
+import type { QuestPrefs } from "@/lib/quest";
 import type { CleanPrefs } from "@/lib/challenge";
 import { addDays, brl, monthLabel, monthStart, todayISO, toHMM } from "@/lib/date";
 import { getSettings } from "@/lib/settings";
@@ -165,6 +167,7 @@ export default async function Hoje() {
       {full && (() => { const ev = game.events.find((e) => e.stage === "ativo" || e.stage === "contagem"); return ev ? <Link href="/eventos" className="block mt-4"><EventCard e={ev} compact /></Link> : null; })()}
       <div className="mt-4"><QuickActions today={today} contacts={contactsQ.error ? [] : contactsQ.data ?? []} waterMl={ml} waterGoal={s.water_goal_ml} /></div>
       <div className="mt-4"><Checklist date={today} items={s.checklist} done={[...(byDay.get(today) ?? [])]} streak={count} best={best} agenda={agendaAll} google={googleOn} /></div>
+      <DailyQuest today={today} data={((s.prefs as { quest?: QuestPrefs } | undefined)?.quest) ?? {}} />
       </div>
       <div className="dash-side min-w-0">
       {full && game.petReady && <PetCard p={(game.pet as PetView | null) ?? null} />}

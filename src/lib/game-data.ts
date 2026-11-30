@@ -1,3 +1,4 @@
+import { questXp, type QuestPrefs } from "./quest.ts";
 import { challengeXp, type CleanPrefs } from "./challenge.ts";
 import { cleanDays as implicitClean, type Mark } from "./clean.ts";
 import { petState } from "./pet.ts";
@@ -82,6 +83,8 @@ export async function loadGame(sb: SupabaseClient, s: Settings, today: string) {
   if (!mq.error) input.eventBonus = [...(input.eventBonus ?? []), ...(mq.data ?? []).map((m) => ({ date: m.date as string, attr: "sabedoria" as const, xp: mindXp(m.kind as "teste" | "treino", m.correct as number, m.total as number), label: m.kind === "teste" ? "Teste cognitivo completo" : "Treino da Mente" }))];
   // Desafio de dias limpos: compromisso da manhã e ondas vencidas no botão de emergência.
   input.eventBonus = [...(input.eventBonus ?? []), ...challengeXp(((s as { prefs?: { clean?: CleanPrefs } }).prefs?.clean) ?? {}).map((x) => ({ ...x, attr: "disciplina" as const, label: "Desafio: compromisso e vontades vencidas" }))];
+  // Missão diária de treino (com penalidade).
+  input.eventBonus = [...(input.eventBonus ?? []), ...questXp(((s as { prefs?: { quest?: QuestPrefs } }).prefs?.quest) ?? {}).map((x) => ({ ...x, attr: "forca" as const }))];
   // Agenda: cada compromisso concluído (BRIO ou Google) vale 10 XP de Disciplina, até 8 por dia.
   const aq = await sb.from("calendar_events").select("date").eq("done", true).limit(5000);
   const agDays = new Map<string, number>();
