@@ -65,12 +65,12 @@ function Editor({ items, onClose }: { items: ChecklistItem[]; onClose: () => voi
         ))}
       </ul>
       <div className="flex gap-2">
-        <input className="field flex-1" placeholder="Novo item (ex.: Ler 10 páginas)" value={label} onChange={(e) => setLabel(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} />
+        <input className="field flex-1" placeholder="Novo hábito (ex.: Ler 10 páginas)" value={label} onChange={(e) => setLabel(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} />
         <button className="btn" onClick={add}>Adicionar</button>
       </div>
       <p className="text-xs text-faint">★ define a prioridade do dia, que aparece em destaque no topo.</p>
       <button className="btn btn-accent" disabled={pending} onClick={() => start(async () => { await updateSettings({ checklist: list }); onClose(); })}>
-        {pending ? "Salvando…" : "Salvar checklist"}</button>
+        {pending ? "Salvando…" : "Salvar hábitos"}</button>
     </div>
   );
 }
@@ -78,6 +78,7 @@ function Editor({ items, onClose }: { items: ChecklistItem[]; onClose: () => voi
 export function Checklist({ date, items, done, streak = 0, best = 0, agenda = [], google = false, quest, challenges = [], custom = [], training }: { date: string; items: ChecklistItem[]; done: string[]; streak?: number; best?: number; agenda?: Mission[]; google?: boolean; quest?: QuestPrefs; challenges?: Active[]; custom?: ChallengeDef[]; training?: { plan: WorkoutPlan; program: Program | null; workouts: Workout[] } }) {
   // Agenda do dia na mesma lista (to-do): marcar aqui marca na agenda; adicionar cria na agenda (e no Google, se conectado).
   const [ag, toggleAg] = useOptimistic(agenda, (l: Mission[], x: { id: string; done: boolean }) => l.map((m) => (m.id === x.id ? { ...m, done: x.done } : m)));
+  const [nh, setNh] = useState("");
   const [nt, setNt] = useState(""), [tm, setTm] = useState(""), [agErr, setAgErr] = useState(""), [agBusy, startAg] = useTransition();
   const nowHm = new Date(Date.now() - 3 * 36e5).toISOString().slice(11, 16);
   const agSorted = [...ag].sort((a, b) => Number(a.done) - Number(b.done) || (a.start_time ?? "99").localeCompare(b.start_time ?? "99"));
@@ -192,7 +193,7 @@ export function Checklist({ date, items, done, streak = 0, best = 0, agenda = []
               </div>
             ) : (
               <div className="mt-4">
-        <p className="label !text-[9px] mb-2">Hábitos do dia</p>
+        <div className="flex items-baseline justify-between mb-2"><p className="label !text-[9px]">Hábitos do dia · {doneCount}/{items.length}</p><button onClick={() => setEditing(true)} className="label !text-[9px] underline underline-offset-4 min-h-8">editar hábitos</button></div>
         <ul className="grid gap-px bg-white/[.06] border border-white/[.06]">
           {ordered.map((it) => {
             const on = opt.has(it.key), m = missionStyle(it.label), main = it === primary;
@@ -215,6 +216,11 @@ export function Checklist({ date, items, done, streak = 0, best = 0, agenda = []
             );
           })}
         </ul>
+        <form className="mt-1.5 flex items-center gap-2 rounded-[10px] border border-dashed border-white/[.12] px-3 min-h-[48px]" onSubmit={(e) => { e.preventDefault(); const t = nh.trim(); if (!t) return; let key = slug(t); while (items.some((x) => x.key === key)) key += "_"; setNh(""); startAg(async () => { await updateSettings({ checklist: [...items, { key, label: t }] }); }); }}>
+          <span aria-hidden className="grid place-items-center h-6 w-6 shrink-0 border border-dashed border-white/25 text-white/40">+</span>
+          <input size={1} className="flex-1 min-w-0 bg-transparent text-[14px] outline-none placeholder:text-white/35" placeholder="Novo hábito (ex.: Ler 10 páginas)" value={nh} onChange={(e) => setNh(e.target.value)} maxLength={60} aria-label="Novo hábito" />
+          <button className="label !text-[10px] shrink-0 disabled:opacity-30" disabled={agBusy || !nh.trim()} style={{ color: SYS }}>ADICIONAR</button>
+        </form>
 
                 {/* Rotina: linha do tempo do dia com o marcador de agora */}
                 <div className="flex items-baseline justify-between mt-5 mb-2"><p className="label !text-[9px] min-w-0">Rotina de hoje{google ? " · Google Agenda" : ""}</p><Link href="/agenda" className="label !text-[9px] underline underline-offset-4">agenda</Link></div>
@@ -261,7 +267,7 @@ export function Checklist({ date, items, done, streak = 0, best = 0, agenda = []
           {!full && <p className="font-mono shrink-0" style={{ color: "#ffb21e" }}>+{(items.length - doneCount) * 10 + 50} XP</p>}
         </div>
       </div>
-      <Sheet open={editing} onClose={() => setEditing(false)} title="Editar missões"><Editor items={items} onClose={() => setEditing(false)} /></Sheet>
+      <Sheet open={editing} onClose={() => setEditing(false)} title="Editar hábitos do dia"><Editor items={items} onClose={() => setEditing(false)} /></Sheet>
     </section>
   );
 }
