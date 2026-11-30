@@ -68,7 +68,7 @@ export function FinanceChat({ initial, pending }: { initial: Msg[]; pending: Pro
   });
 
   return (
-    <div style={{ ["--accent" as string]: A }} className="flex flex-col">
+    <div style={{ ["--accent" as string]: A }} className="span-all flex flex-col">
       <div className="sticky top-0 z-20 -mx-4 px-4 pt-1 pb-3 mb-3 bg-gradient-to-b from-base via-base/95 to-transparent">
         <div className="flex items-center justify-between rounded-[8px] p-3 border border-white/10" style={{ background: "radial-gradient(120% 120% at 0% 0%, rgba(255,178,30,.16), transparent 60%), radial-gradient(90% 90% at 100% 100%, rgba(255,178,30,.12), transparent 60%), #0b0d0d" }}>
           <div className="flex items-center gap-3">

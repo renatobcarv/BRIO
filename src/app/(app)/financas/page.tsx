@@ -129,7 +129,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
         </nav>
       )}
       <div key={tab + month} className="contents">{content}</div>
-      <Verse area="financas" />
+      {tab !== "conversar" && <Verse area="financas" />}
     </div>
   );
 }
