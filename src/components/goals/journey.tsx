@@ -65,8 +65,8 @@ export function JourneyHero({ goals, today, onCreate }: { goals: GoalRow[]; toda
   );
 }
 
-export function JourneyCard({ goal, today, onEdit, onProgress }: {
-  goal: GoalRow; today: string; onEdit: () => void; onProgress: () => void;
+export function JourneyCard({ goal, today, onEdit, onProgress, onPlan }: {
+  goal: GoalRow; today: string; onEdit: () => void; onProgress: () => void; onPlan?: () => void;
 }) {
   const s = goalStats(goal, today);
   const milestones = goalMilestones(goal, today);
@@ -119,9 +119,11 @@ export function JourneyCard({ goal, today, onEdit, onProgress }: {
         )}
       </div>
       {!goal.auto_source && (
-        <div className="mt-auto pt-4"><button type="button" className="btn w-full" onClick={onProgress}>
-          <Ico d={HI.chart} size={16} /> Registrar progresso
-        </button></div>
+        <div className="mt-auto grid gap-2 pt-4">
+          {onPlan && <button type="button" className="btn w-full" onClick={onPlan} style={goal.plan ? { borderColor: `${color}66`, color } : undefined}>
+            {goal.plan ? `Plano de aportes${goal.docs?.length ? ` · ${goal.docs.length} doc` : ""}` : "Plano e documentos"}</button>}
+          {!goal.plan && <button type="button" className="btn w-full" onClick={onProgress}><Ico d={HI.chart} size={16} /> Registrar progresso</button>}
+        </div>
       )}
     </article>
   );

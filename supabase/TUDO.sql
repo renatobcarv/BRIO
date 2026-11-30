@@ -920,3 +920,8 @@ create unique index if not exists finance_items_ext on finance_items (user_id, e
 
 -- Saldos das contas conectadas (atualizados a cada sincronização)
 alter table pluggy_items add column if not exists accounts jsonb not null default '[]';
+
+-- 20261206000000_meta_plano
+-- Plano de aportes e documentos anexados dentro de uma meta.
+alter table goals add column if not exists plan jsonb;
+alter table goals add column if not exists docs jsonb not null default '[]';

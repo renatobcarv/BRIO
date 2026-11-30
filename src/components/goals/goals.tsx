@@ -1,4 +1,5 @@
 "use client";
+import { GoalPlanView } from "./plan";
 import { useXp } from "@/components/game/xp";
 import { Sheet } from "@/components/kit";
 import { JourneyCard, JourneyHero, JourneyRewards, goalInput, goalNumber, goalPercent } from "./journey";
@@ -147,7 +148,8 @@ function ObjectiveForm({ obj, onDone }: { obj?: Objective; onDone: () => void })
 type Editor =
   | { kind: "goal"; goal?: GoalRow }
   | { kind: "objective"; objective?: Objective }
-  | { kind: "progress"; goal: GoalRow };
+  | { kind: "progress"; goal: GoalRow }
+  | { kind: "plan"; goal: GoalRow };
 
 export function Goals({ today, objectives, goals, boxes }: { today: string; objectives: Objective[]; goals: GoalRow[]; boxes: Box[] }) {
   const [area, setArea] = useState<AreaKey | "">("");
@@ -166,7 +168,7 @@ export function Goals({ today, objectives, goals, boxes }: { today: string; obje
     { objective: null, list: visible.filter((goal) => !objectives.some((o) => o.id === goal.objective_id)) },
   ];
   const close = () => setEditor(null);
-  const title = editor?.kind === "progress" ? `Progresso · ${editor.goal.title}`
+  const title = editor?.kind === "plan" ? editor.goal.title : editor?.kind === "progress" ? `Progresso · ${editor.goal.title}`
     : editor?.kind === "goal" ? (editor.goal ? "Editar meta" : "Nova meta")
     : editor?.objective ? "Editar objetivo" : "Novo objetivo";
 
@@ -206,7 +208,7 @@ export function Goals({ today, objectives, goals, boxes }: { today: string; obje
               {list.length ? (
                 <div className="grid gap-3 lg:grid-cols-2">
                   {list.map((goal) => <JourneyCard key={goal.id} goal={goal} today={today}
-                    onEdit={() => setEditor({ kind: "goal", goal })} onProgress={() => setEditor({ kind: "progress", goal })} />)}
+                    onEdit={() => setEditor({ kind: "goal", goal })} onProgress={() => setEditor({ kind: "progress", goal })} onPlan={() => setEditor({ kind: "plan", goal })} />)}
                 </div>
               ) : <p className="text-sm text-white/65">Nenhuma meta ligada a este objetivo ainda.</p>}
             </section>
@@ -227,6 +229,7 @@ export function Goals({ today, objectives, goals, boxes }: { today: string; obje
         {editor?.kind === "goal" && <GoalForm goal={editor.goal} objectives={objectives} boxes={boxes} onDone={close} />}
         {editor?.kind === "objective" && <ObjectiveForm obj={editor.objective} onDone={close} />}
         {editor?.kind === "progress" && <GoalProgress goal={editor.goal} today={today} onDone={close} />}
+        {editor?.kind === "plan" && <GoalPlanView key={editor.goal.id} goal={goals.find((g) => g.id === editor.goal.id) ?? editor.goal} today={today} />}
       </Sheet>
     </div>
   );

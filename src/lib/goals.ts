@@ -20,6 +20,7 @@ export type GoalRow = {
   id: string; objective_id: string | null; title: string; area: AreaKey; unit: string;
   target: number; current: number; start_value: number; deadline: string | null; featured: boolean;
   auto_source: keyof typeof AUTO | null; auto_ref: string | null; created_at: string;
+  plan?: import("./goal-plan").GoalPlan | null; docs?: import("./goal-plan").GoalDoc[];
 };
 
 /** Progresso, ritmo necessário e alerta de atraso. Funciona para metas que sobem ou descem (ex.: peso). */
