@@ -16,6 +16,11 @@ const nº = (n: number) => `Nº ${String(n).padStart(2, "0")}`;
 export function ChallengesView({ data, today, earned = [] }: { data: ChallengesPrefs; today: string; earned?: Finished[] }) {
   const [tab, setTab] = useState<Tab>((data.active ?? []).length ? "ativos" : "catalogo");
   const [open, setOpen] = useState<ChallengeDef | null>(null);
+  const [dur, setDur] = useState<TierDays>(unlocked(data));
+  const [cat, setCat] = useState<Category | "todos">("todos");
+  const [q, setQ] = useState("");
+  const norm = (x: string) => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const shown = CATALOG.filter((c) => !q.trim() || norm(c.name + " " + c.desc + " " + c.items.map((i) => i.label).join(" ")).includes(norm(q.trim())));
   const [err, setErr] = useState("");
   const [ceremony, setCeremony] = useState(earned);
   const [pending, start] = useTransition();
@@ -60,34 +65,75 @@ export function ChallengesView({ data, today, earned = [] }: { data: ChallengesP
             </button>
           ) : (
             <div className="grid gap-10 mt-6">
+              {(() => { const st = active.map((x) => status(x, today)), ok = st.filter((x) => x.todayDone).length; return (
+                <div className="flex items-center justify-between rounded-[12px] border border-white/[.06] bg-white/[.02] px-4 py-3">
+                  <div><p className="text-[10px] font-bold tracking-[.3em] text-white/45">HOJE</p><p className="text-[15px] mt-0.5">{ok === active.length ? "Tudo cumprido. Descanse com honra." : `Falta${active.length - ok > 1 ? "m" : ""} ${active.length - ok} de ${active.length}`}</p></div>
+                  <p className="poster-title text-4xl">{ok}<span className="text-white/35 text-xl">/{active.length}</span></p>
+                </div>); })()}
               {active.map((a) => <Scene key={a.id} a={a} today={today} pending={pending}
                 onAbandon={() => { const c = def(a.id)!; if (confirm(`Desistir de ${c.name}? Ele vai para o histórico como não concluído.`)) start(async () => { const e = await abandonChallenge(a.id); setErr(e ?? ""); }); }} />)}
             </div>
           ))}
 
           {tab === "catalogo" && (
-            <div className="mt-6 grid min-w-0 gap-9 [&>*]:min-w-0">
-              {(Object.keys(CATS) as Category[]).map((cat) => (
-                <section key={cat} aria-label={CATS[cat].label} className="min-w-0">
-                  <div className="flex items-baseline justify-between">
-                    <h2 className="text-[11px] font-bold tracking-[.35em]" style={{ color: CATS[cat].color }}>{CATS[cat].label.toUpperCase()}</h2>
-                    <span className="num text-[11px] text-white/35">{CATALOG.filter((c) => c.cat === cat).length}</span>
-                  </div>
-                  <ul className="mt-3 -mx-4 px-4 flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 [scrollbar-width:none]">
-                    {CATALOG.filter((c) => c.cat === cat).map((c) => (
-                      <li key={c.id} className="snap-start shrink-0">
-                        <motion.button layoutId={`poster-${c.id}`} onClick={() => setOpen(c)} className="relative block w-[150px] aspect-[2/3] overflow-hidden rounded-[10px] text-left" whileTap={{ scale: 0.97 }} transition={spring}>
-                          <PosterArt id={c.id} cat={c.cat} />
-                          <Film strength={0.6} />
-                          <span className="absolute left-3 top-3 text-[9px] font-bold tracking-[.25em] text-white/60">{nº(c.n)}{c.intense ? " · ⚡" : ""}</span>
-                          {best.get(c.id) && <span className="absolute right-2 top-2"><MedalArt days={best.get(c.id)!} size={22} /></span>}
-                          {active.some((x) => x.id === c.id) && <span className="absolute right-2 top-2 rounded-full bg-white px-2 py-0.5 text-[9px] font-bold text-black">ATIVO</span>}
-                          <span className="poster-title absolute inset-x-3 bottom-3 text-[22px]">{c.name}</span>
-                        </motion.button>
-                      </li>))}
-                  </ul>
-                </section>))}
-              <p className="text-[12px] text-white/40">⚡ Protocolos intensos: progrida aos poucos e respeite dias de recuperação. Os desafios são opções para combinar, não obrigações simultâneas.</p>
+            <div className="mt-4 min-w-0">
+              {/* Passo 1: duração */}
+              <div className="rounded-[12px] border border-white/[.06] bg-white/[.02] p-3">
+                <p className="text-[10px] font-bold tracking-[.35em] text-white/45">1 · ESCOLHA A DURAÇÃO</p>
+                <div className="mt-2 grid grid-cols-5 gap-1.5">
+                  {TIERS.map((t) => { const lock = t.days > level, on = dur === t.days; return (
+                    <button key={t.days} disabled={lock} onClick={() => setDur(t.days)} aria-pressed={on} className="relative rounded-[10px] border border-white/10 py-2 disabled:opacity-35">
+                      {on && <motion.span layoutId="dur-pick" className="absolute inset-0 rounded-[10px]" style={{ background: t.color }} transition={spring} />}
+                      <span className={`relative block num text-[17px] leading-none ${on ? "text-black" : ""}`}>{lock ? "🔒" : t.days}</span>
+                      <span className={`relative mt-1 block text-[9px] tracking-[.08em] ${on ? "text-black/70" : "text-white/45"}`}>{lock ? "bloqueado" : "dias"}</span>
+                    </button>); })}
+                </div>
+                <p className="mt-2 text-[11px] text-white/50">
+                  {tierOf(dur).name} · intensidade {Math.round(tierOf(dur).intensity * 100)}% · <b className="text-white/80">+{tierOf(dur).xp} XP</b> ao concluir · {shieldsFor(dur)} {shieldsFor(dur) === 1 ? "escudo" : "escudos"}
+                  {TIERS.find((t) => t.days > level) ? ` · conclua um de ${level} dias para liberar o próximo` : ""}
+                </p>
+                {/* Passo 2: busca e categoria */}
+                <p className="mt-3 text-[10px] font-bold tracking-[.35em] text-white/45">2 · SELECIONE SEU DESAFIO</p>
+                <input className="field mt-2 !min-h-11" type="search" placeholder="Buscar: flexões, leitura, corrida…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar desafio" />
+                <div className="mt-2 flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
+                  {(["todos", ...Object.keys(CATS)] as (Category | "todos")[]).map((k) => (
+                    <button key={k} onClick={() => setCat(k)} aria-pressed={cat === k} className="shrink-0 min-h-9 rounded-full border px-3 text-[12px]"
+                      style={cat === k ? { background: "#fff", color: "#000", borderColor: "transparent" } : { borderColor: "rgba(255,255,255,.14)", color: "rgba(255,255,255,.7)" }}>
+                      {k === "todos" ? "Todos" : CATS[k as Category].label}
+                    </button>))}
+                </div>
+              </div>
+
+              <div className="mt-5 grid min-w-0 gap-8 [&>*]:min-w-0">
+                {(Object.keys(CATS) as Category[]).filter((k) => cat === "todos" || k === cat).map((k) => { const items = shown.filter((c) => c.cat === k); if (!items.length) return null; return (
+                  <section key={k} aria-label={CATS[k].label} className="min-w-0">
+                    <div className="flex items-baseline justify-between">
+                      <h2 className="text-[11px] font-bold tracking-[.35em]" style={{ color: CATS[k].color }}>{CATS[k].label.toUpperCase()}</h2>
+                      <span className="num text-[11px] text-white/35">{items.length}</span>
+                    </div>
+                    <ul className="mt-3 flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 [scrollbar-width:none]">
+                      {items.map((c) => { const metrics = c.items.map((it) => scaled(it, dur)); return (
+                        <li key={c.id} className="snap-start shrink-0 w-[168px]">
+                          <motion.button layoutId={`poster-${c.id}`} onClick={() => setOpen(c)} className="relative block w-full aspect-[3/4] overflow-hidden rounded-[10px] text-left" whileTap={{ scale: 0.97 }} transition={spring}>
+                            <PosterArt id={c.id} cat={c.cat} />
+                            <Film strength={0.6} />
+                            <span className="absolute left-3 top-3 text-[9px] font-bold tracking-[.25em] text-white/70">{nº(c.n)}{c.intense ? " · ⚡" : ""}</span>
+                            {best.get(c.id) && <span className="absolute right-2 top-2"><MedalArt days={best.get(c.id)!} size={22} /></span>}
+                            {active.some((x) => x.id === c.id) && <span className="absolute right-2 top-2 rounded-full bg-white px-2 py-0.5 text-[9px] font-bold text-black">ATIVO</span>}
+                            <span className="poster-title absolute inset-x-3 bottom-3 text-[21px]">{c.name}</span>
+                          </motion.button>
+                          {/* Métricas do dia no nível escolhido */}
+                          <ul className="mt-2 grid gap-0.5 text-[11.5px] leading-snug">
+                            {metrics.slice(0, 3).map((it) => <li key={it.key} className="flex justify-between gap-2"><span className="truncate text-white/60">{it.label}</span><span className="num shrink-0" style={{ color: CATS[k].color }}>{it.check ? "✓" : `${fmt(it.target)}${it.unit ? " " + it.unit : ""}`}</span></li>)}
+                            {metrics.length > 3 && <li className="text-white/35">+{metrics.length - 3} meta{metrics.length - 3 > 1 ? "s" : ""}</li>}
+                          </ul>
+                          <button onClick={() => setOpen(c)} className="mt-2 w-full min-h-9 rounded-[8px] border border-white/12 text-[12px] font-semibold">{active.some((x) => x.id === c.id) ? "Ver progresso" : `Começar ${dur} dias`}</button>
+                        </li>); })}
+                    </ul>
+                  </section>); })}
+                {shown.length === 0 && <p className="py-8 text-center text-white/50">Nenhum desafio com “{q}”.</p>}
+                <p className="text-[12px] text-white/40">⚡ Protocolos intensos: progrida aos poucos e respeite dias de recuperação. Os desafios são opções para combinar, não obrigações simultâneas.</p>
+              </div>
             </div>
           )}
 
@@ -111,7 +157,7 @@ export function ChallengesView({ data, today, earned = [] }: { data: ChallengesP
       </AnimatePresence>
 
       <AnimatePresence>
-        {open && <Trailer c={open} level={level} best={best.get(open.id)} isActive={active.some((a) => a.id === open.id)} full={active.length >= MAX_ACTIVE} pending={pending} onClose={() => setOpen(null)}
+        {open && <Trailer c={open} level={level} initial={dur} best={best.get(open.id)} isActive={active.some((a) => a.id === open.id)} full={active.length >= MAX_ACTIVE} pending={pending} onClose={() => setOpen(null)}
           onStart={(days) => start(async () => { const e = await startChallenge(open.id, days); if (e) setErr(e); else { setErr(""); setOpen(null); setTab("ativos"); } })} />}
       </AnimatePresence>
       {ceremony.length > 0 && <Ceremony items={ceremony} onClose={() => setCeremony([])} />}
@@ -147,8 +193,8 @@ function Scene({ a, today, onAbandon, pending }: { a: import("@/lib/challenges")
 }
 
 /** Abertura de um desafio: o pôster cresce para a tela inteira e as metas entram como créditos. */
-function Trailer({ c, level, best, isActive, full, pending, onClose, onStart }: { c: ChallengeDef; level: TierDays; best?: number; isActive: boolean; full: boolean; pending: boolean; onClose: () => void; onStart: (d: TierDays) => void }) {
-  const [days, setDays] = useState<TierDays>(level);
+function Trailer({ c, level, initial, best, isActive, full, pending, onClose, onStart }: { c: ChallengeDef; level: TierDays; initial: TierDays; best?: number; isActive: boolean; full: boolean; pending: boolean; onClose: () => void; onStart: (d: TierDays) => void }) {
+  const [days, setDays] = useState<TierDays>(initial);
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); const k = (e: KeyboardEvent) => e.key === "Escape" && onClose(); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [onClose]);
   const t = tierOf(days), color = CATS[c.cat].color;
