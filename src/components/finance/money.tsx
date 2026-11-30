@@ -1,7 +1,9 @@
 "use client";
 import { OpenFinance } from "./open-finance";
 import { useMemo, useState, useTransition } from "react";
-import { deleteInstallmentsFrom, deleteRow, generateRecurring, saveInstallments, saveTx, setPaid } from "@/app/(app)/financas/actions";
+import { deleteInstallmentsFrom, deleteRow, generateRecurring, saveInstallments, saveRule, saveTx, setPaid } from "@/app/(app)/financas/actions";
+import { ruleKey } from "@/lib/fin-rules";
+import { RulesManager } from "./rules";
 import { plan as planInst } from "@/lib/installments";
 import { updateSettings } from "@/app/settings-actions";
 import { Empty } from "@/components/ui";
@@ -32,6 +34,8 @@ export function TxForm({ tx, month, cats, onDone }: { tx?: Tx; month: string; ca
     paid: tx?.paid ?? true, recurring: tx?.recurring ?? false, note: tx?.note ?? "",
   });
   const [inst, setInst] = useState({ on: false, n: "10", mode: "total" as "total" | "parcela" });
+  const [learn, setLearn] = useState({ on: true, match: tx ? ruleKey(tx.name) : "" });
+  const changedCat = !!tx && !!f.category && f.category !== tx.category;
   const [err, setErr] = useState<string | null>(null);
   const preview = inst.on && n(f.amount) && +inst.n >= 2 ? planInst(inst.mode === "total" ? { total: n(f.amount), n: +inst.n, first: f.date } : { each: n(f.amount), n: +inst.n, first: f.date }) : null;
   const options = cats.filter((c) => (type === "receita" ? c.kind === "receita" : c.kind !== "receita"));
@@ -39,7 +43,9 @@ export function TxForm({ tx, month, cats, onDone }: { tx?: Tx; month: string; ca
   const kind = type === "receita" ? "receita" : cat?.kind === "fixo" ? "fixo" : "variavel";
   const save = () => start(async () => {
     const base = { kind: kind as "receita" | "fixo" | "variavel", name: f.name, amount: n(f.amount), category: f.category || (type === "receita" ? "extra" : "outros"), date: f.date, paid: f.paid, recurring: inst.on ? false : f.recurring, note: f.note };
-    try { if (inst.on && !tx) await saveInstallments({ ...base, n: Math.round(+inst.n), mode: inst.mode }); else await saveTx(base, tx?.id); onDone(); }
+    try { if (inst.on && !tx) await saveInstallments({ ...base, n: Math.round(+inst.n), mode: inst.mode }); else await saveTx(base, tx?.id);
+      if (changedCat && learn.on && learn.match.trim().length >= 2) await saveRule({ match: learn.match, category: base.category, kind: base.kind });
+      onDone(); }
     catch (e) { setErr((e as Error).message); }
   });
   return (
@@ -92,6 +98,16 @@ export function TxForm({ tx, month, cats, onDone }: { tx?: Tx; month: string; ca
       )}
       {!inst.on && <label className="flex items-center gap-3 min-h-11"><input type="checkbox" className="h-5 w-5 accent-[#ffb21e]" checked={f.recurring} onChange={(e) => setF({ ...f, recurring: e.target.checked })} />
         <span>Repete todo mês <span className="text-faint text-sm">(entra automaticamente nos próximos meses)</span></span></label>}
+      {changedCat && (
+        <div className="rounded-[8px] border p-3 grid gap-2" style={{ borderColor: A + "55", background: A + "0d" }}>
+          <label className="flex items-center gap-3 min-h-10"><input type="checkbox" className="h-5 w-5 accent-[#ffb21e]" checked={learn.on} onChange={(e) => setLearn({ ...learn, on: e.target.checked })} />
+            <span className="text-[14px]">Sempre categorizar assim</span></label>
+          {learn.on && <>
+            <input className="field !min-h-10" value={learn.match} onChange={(e) => setLearn({ ...learn, match: e.target.value })} aria-label="Trecho da regra" maxLength={60} />
+            <p className="text-[11.5px] text-white/50">Toda descrição com “{learn.match || "…"}” vai para {cats.find((c) => c.key === f.category)?.label}, inclusive os lançamentos antigos.</p>
+          </>}
+        </div>
+      )}
       {err && <p className="text-sm text-[#ff6961]">{err}</p>}
       <Field label="Observação"><input className="field" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="Opcional" /></Field>
       <div className="flex gap-2">
@@ -234,6 +250,7 @@ export function Transactions({ month, txs, cats, hasRecurringPrev, onAdd, onOpen
   const [filter, setFilter] = useState<"todos" | "receitas" | "despesas" | "pendentes">("todos");
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("");
+  const [rulesOpen, setRulesOpen] = useState(false);
   const list = txs.filter((t) => (filter === "todos" || (filter === "receitas" ? !isOut(t) : filter === "despesas" ? isOut(t) : !t.paid))
     && (!cat || t.category === cat) && (!q || t.name.toLowerCase().includes(q.toLowerCase())));
   const groups = new Map<string, Tx[]>();
@@ -250,7 +267,11 @@ export function Transactions({ month, txs, cats, hasRecurringPrev, onAdd, onOpen
         </section>
       )}
       <div className="grid gap-2">
-        <input className="field" placeholder="Buscar lançamento…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="flex gap-2">
+          <input className="field flex-1" placeholder="Buscar lançamento…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <button className="btn !min-h-11 shrink-0" onClick={() => setRulesOpen(true)}>Regras</button>
+          <button className="btn !min-h-11 shrink-0" aria-label="Exportar CSV" onClick={() => exportCsv(list, catOf, month)}>CSV</button>
+        </div>
         <div className="flex gap-2 overflow-x-auto pb-1">
           {([["todos", "Todos"], ["despesas", "Despesas"], ["receitas", "Receitas"], ["pendentes", "Pendentes"]] as const).map(([k, l]) =>
             <button key={k} className="chip shrink-0" aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}</button>)}
@@ -271,8 +292,19 @@ export function Transactions({ month, txs, cats, hasRecurringPrev, onAdd, onOpen
       <button onClick={onAdd} aria-label="Novo lançamento"
         className="fixed right-5 bottom-[calc(6.25rem+env(safe-area-inset-bottom))] md:bottom-8 md:right-8 z-30 h-14 w-14 rounded-full grid place-items-center text-3xl shadow-2xl"
         style={{ background: A, color: "#120f08" }}>+</button>
+      <Sheet open={rulesOpen} onClose={() => setRulesOpen(false)} title="Regras de categorização"><RulesManager cats={cats} /></Sheet>
     </>
   );
+}
+
+/** Exporta os lançamentos filtrados em CSV (abre no Excel e no Google Planilhas). */
+function exportCsv(list: Tx[], catOf: (k: string | null) => { label: string }, month: string) {
+  const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
+  const rows = [["Data", "Descrição", "Categoria", "Tipo", "Valor", "Situação", "Observação"].join(";"),
+    ...[...list].sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "")).map((t) => [t.date ?? "", esc(t.name), esc(catOf(t.category).label), t.kind === "receita" ? "Receita" : t.kind === "fixo" ? "Fixo" : "Variável",
+      (t.kind === "receita" ? t.amount : -t.amount).toFixed(2).replace(".", ","), t.paid ? "Pago" : "Pendente", esc(t.note ?? "")].join(";"))];
+  const blob = new Blob(["\ufeff" + rows.join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `brio-lancamentos-${month.slice(0, 7)}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
 /* ───────── Orçamento e categorias ───────── */

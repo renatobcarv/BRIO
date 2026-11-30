@@ -1,4 +1,5 @@
 "use server";
+import { upsertRule, applyRules, type FinRule } from "@/lib/fin-rules";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
@@ -189,9 +190,41 @@ export async function importStatement(rows: z.infer<typeof Imp>): Promise<number
   const seen = new Set((have ?? []).map((e) => key(e.date, Number(e.amount), e.name)));
   const fresh = list.filter((r) => { const k = key(r.date, r.amount, r.name); if (seen.has(k)) return false; seen.add(k); return true; });
   if (!fresh.length) return 0;
-  const { error } = await sb.from("finance_items").insert(fresh.map((r) => ({ kind: r.kind, name: r.name, amount: Math.abs(r.amount), category: r.category, date: r.date,
+  const { rules } = await readRules(sb);
+  const { error } = await sb.from("finance_items").insert(fresh.map((r) => { const rule = applyRules(r.name, rules); return rule ? { ...r, category: rule.category, kind: rule.kind ?? r.kind } : r; }).map((r) => ({ kind: r.kind, name: r.name, amount: Math.abs(r.amount), category: r.category, date: r.date,
     month: r.date.slice(0, 7) + "-01", paid: true, recurring: false, note: "Importado do extrato" })));
   if (error) throw new Error(error.message);
   done();
   return fresh.length;
 }
+
+// ── Regras de categorização (settings.prefs.finRules) ──
+async function readRules(sb: Awaited<ReturnType<typeof createClient>>) {
+  const { data } = await sb.from("settings").select("prefs").maybeSingle();
+  const prefs = (data?.prefs ?? {}) as Record<string, unknown>;
+  return { prefs, rules: (Array.isArray(prefs.finRules) ? prefs.finRules : []) as FinRule[] };
+}
+const RuleIn = z.object({ match: z.string().trim().min(2).max(60), category: z.string().min(1).max(40), kind: z.enum(["receita", "fixo", "variavel"]).optional() });
+/** Cria/atualiza uma regra e, se pedido, reaplica nos lançamentos que já existem com esse trecho. Retorna quantos mudaram. */
+export async function saveRule(input: z.input<typeof RuleIn>, applyExisting = true): Promise<number> {
+  const r = RuleIn.parse(input);
+  const sb = await createClient();
+  const { prefs, rules } = await readRules(sb);
+  await sb.from("settings").update({ prefs: { ...prefs, finRules: upsertRule(rules, r) } }).not("id", "is", null);
+  let changed = 0;
+  if (applyExisting) {
+    const like = `%${r.match.replace(/[%_]/g, "")}%`;
+    const patch: Record<string, string> = { category: r.category }; if (r.kind) patch.kind = r.kind;
+    const { data } = await sb.from("finance_items").update(patch).ilike("name", like).neq("category", r.category).select("id");
+    changed = data?.length ?? 0;
+  }
+  done();
+  return changed;
+}
+export async function deleteRule(match: string) {
+  const sb = await createClient();
+  const { prefs, rules } = await readRules(sb);
+  await sb.from("settings").update({ prefs: { ...prefs, finRules: rules.filter((x) => x.match !== match) } }).not("id", "is", null);
+  done();
+}
+export async function getRules(): Promise<FinRule[]> { return (await readRules(await createClient())).rules; }

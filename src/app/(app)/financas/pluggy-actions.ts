@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { accounts, deleteItem, getItem, transactions, type PAccount, type PTx } from "@/lib/pluggy";
 import { categorize } from "@/lib/bank-import";
 import { todayISO } from "@/lib/date";
+import { applyRules, type FinRule } from "@/lib/fin-rules";
 
 type SB = Awaited<ReturnType<typeof createClient>>;
 const ItemId = z.string().regex(/^[\w-]{8,64}$/);
@@ -17,8 +18,10 @@ async function syncItem(sb: SB, itemId: string, lastSync: string | null) {
   const item = await getItem(itemId);
   const accs = await accounts(itemId);
   const hasCard = accs.some((a) => a.type === "CREDIT");
+  const { data: st } = await sb.from("settings").select("prefs").maybeSingle();
+  const rules = (((st?.prefs ?? {}) as { finRules?: FinRule[] }).finRules ?? []);
   const from = lastSync ? days(lastSync.slice(0, 10), -7) : days(todayISO(), -90);
-  const rows: { ext_id: string; kind: "receita" | "variavel"; name: string; amount: number; category: string; date: string; month: string; paid: boolean; recurring: boolean; note: string }[] = [];
+  const rows: { ext_id: string; kind: "receita" | "fixo" | "variavel"; name: string; amount: number; category: string; date: string; month: string; paid: boolean; recurring: boolean; note: string }[] = [];
   for (const a of accs as PAccount[]) {
     for (const t of (await transactions(a.id, from)) as PTx[]) {
       if (t.status === "PENDING") continue;
@@ -29,11 +32,13 @@ async function syncItem(sb: SB, itemId: string, lastSync: string | null) {
       if (a.type === "CREDIT" && credit && /pagamento|pgto|payment/i.test(desc)) continue;
       const amount = Math.abs(t.amount), date = t.date.slice(0, 10);
       const c = categorize(desc, credit ? amount : -amount);
-      rows.push({ ext_id: `pluggy:${t.id}`, kind: credit ? "receita" : "variavel", name: desc, amount, category: c.category, date, month: date.slice(0, 7) + "-01", paid: true, recurring: false,
+      const rule = applyRules(desc, rules); if (rule) { c.category = rule.category; }
+      rows.push({ ext_id: `pluggy:${t.id}`, kind: rule?.kind ?? (credit ? "receita" : "variavel"), name: desc, amount, category: c.category, date, month: date.slice(0, 7) + "-01", paid: true, recurring: false,
         note: `${item.connector?.name ?? "Banco"} · ${a.name}`.slice(0, 200) });
     }
   }
-  if (!rows.length) return { added: 0, item };
+  const summary = accs.map((a) => ({ name: a.name, type: a.type, balance: a.balance }));
+  if (!rows.length) return { added: 0, item, summary };
   const dates = rows.map((r) => r.date).sort();
   const { data: have } = await sb.from("finance_items").select("date,amount,name,ext_id").gte("date", dates[0]).lte("date", dates.at(-1)!);
   const ext = new Set((have ?? []).map((h) => h.ext_id).filter(Boolean));
@@ -41,7 +46,7 @@ async function syncItem(sb: SB, itemId: string, lastSync: string | null) {
   const seen = new Set((have ?? []).map((h) => key(h.date, Number(h.amount), h.name)));
   const fresh = rows.filter((r) => { if (ext.has(r.ext_id)) return false; const k = key(r.date, r.amount, r.name); if (seen.has(k)) return false; seen.add(k); return true; });
   for (let i = 0; i < fresh.length; i += 500) { const { error } = await sb.from("finance_items").insert(fresh.slice(i, i + 500)); if (error) throw new Error(error.message); }
-  return { added: fresh.length, item };
+  return { added: fresh.length, item, summary };
 }
 
 /** Banco conectado pelo widget: confere se o item é deste usuário, guarda e já importa os últimos 90 dias. */
@@ -56,7 +61,7 @@ export async function savePluggyItem(itemId: string): Promise<{ error: string | 
     const { error } = await sb.from("pluggy_items").upsert({ item_id: id, connector: item.connector?.name ?? null, status: item.status }, { onConflict: "user_id,item_id" });
     if (error) return { error: /relation|does not exist|schema cache/i.test(error.message) ? MISSING : error.message, added: 0 };
     const r = await syncItem(sb, id, null);
-    await sb.from("pluggy_items").update({ last_sync: new Date().toISOString(), status: r.item.status }).eq("item_id", id);
+    await sb.from("pluggy_items").update({ last_sync: new Date().toISOString(), status: r.item.status, accounts: r.summary }).eq("item_id", id);
     revalidatePath("/financas"); revalidatePath("/");
     return { error: null, added: r.added };
   } catch (e) { return { error: e instanceof Error ? e.message : "Falha ao importar.", added: 0 }; }
@@ -69,7 +74,7 @@ export async function syncPluggy(): Promise<{ error: string | null; added: numbe
   if (error) return { error: /relation|does not exist|schema cache/i.test(error.message) ? MISSING : error.message, added: 0 };
   let added = 0; const errs: string[] = [];
   for (const it of data ?? []) {
-    try { const r = await syncItem(sb, it.item_id, it.last_sync); added += r.added; await sb.from("pluggy_items").update({ last_sync: new Date().toISOString(), status: r.item.status }).eq("item_id", it.item_id); }
+    try { const r = await syncItem(sb, it.item_id, it.last_sync); added += r.added; await sb.from("pluggy_items").update({ last_sync: new Date().toISOString(), status: r.item.status, accounts: r.summary }).eq("item_id", it.item_id); }
     catch (e) { errs.push(e instanceof Error ? e.message : "falha"); }
   }
   revalidatePath("/financas"); revalidatePath("/");
@@ -89,9 +94,10 @@ export async function removePluggyItem(itemId: string) {
 }
 
 /** Bancos conectados desta conta. */
-export async function listPluggyItems(): Promise<{ items: { item_id: string; connector: string | null; status: string | null; last_sync: string | null }[]; missing: boolean }> {
+export async function listPluggyItems(): Promise<{ items: { item_id: string; connector: string | null; status: string | null; last_sync: string | null; accounts?: { name: string; type: string; balance: number }[] }[]; missing: boolean }> {
   const sb = await createClient();
-  const { data, error } = await sb.from("pluggy_items").select("item_id,connector,status,last_sync").order("created_at");
+  let { data, error } = await sb.from("pluggy_items").select("item_id,connector,status,last_sync,accounts").order("created_at");
+  if (error && /accounts/.test(error.message)) ({ data, error } = await sb.from("pluggy_items").select("item_id,connector,status,last_sync").order("created_at") as never);
   if (error) return { items: [], missing: /relation|does not exist|schema cache/i.test(error.message) };
   return { items: data ?? [], missing: false };
 }

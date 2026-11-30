@@ -7,12 +7,13 @@ import { Investments, type Inv, type Move } from "@/components/finance/invest";
 import { todayISO } from "@/lib/date";
 import { Budget, MoneyShell, type Tx } from "@/components/finance/money";
 import { FinanceChat } from "@/components/finance/chat";
+import { Reports } from "@/components/finance/reports";
 import { addMonths, isoMonthParam, monthLabel } from "@/lib/date";
 import { getSettings } from "@/lib/settings";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
-const TABS = [["conversar", "Conversar"], ["resumo", "Resumo"], ["lancamentos", "Lançamentos"], ["orcamento", "Orçamento"], ["caixinhas", "Caixinhas"], ["investimentos", "Investimentos"], ["patrimonio", "Patrimônio"]] as const;
+const TABS = [["conversar", "Conversar"], ["resumo", "Resumo"], ["lancamentos", "Lançamentos"], ["orcamento", "Orçamento"], ["relatorios", "Relatórios"], ["caixinhas", "Caixinhas"], ["investimentos", "Investimentos"], ["patrimonio", "Patrimônio"]] as const;
 const num = <T extends Record<string, unknown>>(r: T, ...keys: string[]) => ({ ...r, ...Object.fromEntries(keys.map((k) => [k, Number(r[k])])) });
 const TX = "id,kind,name,amount,category,date,paid,recurring,note,month";
 
@@ -23,7 +24,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
   const month = isoMonthParam(sp.m);
   const sb = await createClient();
   const s = await getSettings(sb);
-  const monthNav = ["resumo", "lancamentos", "orcamento", "patrimonio"].includes(tab);
+  const monthNav = ["resumo", "lancamentos", "orcamento", "relatorios", "patrimonio"].includes(tab);
   const toTx = (r: Record<string, unknown>) => ({ ...num(r, "amount"), paid: r.paid !== false, recurring: !!r.recurring }) as unknown as Tx;
 
   let content: React.ReactNode;
@@ -59,6 +60,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
     const prevTxs = all.filter((r) => r.month === addMonths(month, -1)) as unknown as Tx[];
     content = tab === "orcamento" ? <Budget txs={txs} cats={s.finance_categories} />
       : <MoneyShell view={tab} month={month} txs={txs} prevTxs={prevTxs} history={history} cats={s.finance_categories} hasRecurringPrev={(prevRec.data ?? []).length > 0} installments={installments} />;
+  } else if (tab === "relatorios") {
+    const from = addMonths(month, -11);
+    const { data } = await sb.from("finance_items").select("month,kind,amount,category").gte("month", from).lte("month", month).limit(20000);
+    const months = Array.from({ length: 12 }, (_, i) => addMonths(from, i));
+    content = <Reports rows={(data ?? []).map((r) => ({ ...r, amount: Number(r.amount) }))} months={months} cats={s.finance_categories} />;
   } else if (tab === "investimentos") {
     const today = todayISO();
     const [inv, mv, exp] = await Promise.all([

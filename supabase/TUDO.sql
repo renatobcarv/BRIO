@@ -917,3 +917,6 @@ create policy "dono" on pluggy_items for all to authenticated using (user_id = a
 
 alter table finance_items add column if not exists ext_id text;
 create unique index if not exists finance_items_ext on finance_items (user_id, ext_id) where ext_id is not null;
+
+-- Saldos das contas conectadas (atualizados a cada sincronização)
+alter table pluggy_items add column if not exists accounts jsonb not null default '[]';

@@ -6,7 +6,8 @@ import { listPluggyItems, removePluggyItem, savePluggyItem, syncPluggy } from "@
 // O widget usa window: carrega só no navegador.
 const PluggyConnect = dynamic(() => import("react-pluggy-connect").then((m) => m.PluggyConnect), { ssr: false });
 
-type Item = { item_id: string; connector: string | null; status: string | null; last_sync: string | null };
+type Item = { item_id: string; connector: string | null; status: string | null; last_sync: string | null; accounts?: { name: string; type: string; balance: number }[] };
+const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const ago = (iso: string | null) => { if (!iso) return "nunca"; const m = Math.round((Date.now() - Date.parse(iso)) / 6e4); return m < 1 ? "agora" : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} d`; };
 
 /** Open Finance via Pluggy: conecta o banco, importa 90 dias e mantém sincronizado. */
@@ -47,6 +48,11 @@ export function OpenFinance() {
       </div>
 
       {missing && <p className="mt-3 text-[12.5px] text-[#ffb21e]">Falta rodar a migração 20261205000000_pluggy.sql no Supabase.</p>}
+      {items && items.some((i) => i.accounts?.length) && (() => { const all = items.flatMap((i) => i.accounts ?? []), bank = all.filter((a) => a.type === "BANK").reduce((x, a) => x + a.balance, 0), card = all.filter((a) => a.type === "CREDIT").reduce((x, a) => x + a.balance, 0); return (
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <div className="rounded-[10px] bg-white/[.04] p-3"><p className="text-[10px] font-bold tracking-[.25em] text-white/45">SALDO EM CONTA</p><p className="num text-xl mt-1" style={{ color: bank >= 0 ? "#30d158" : "#ff453a" }}>{brl(bank)}</p></div>
+          <div className="rounded-[10px] bg-white/[.04] p-3"><p className="text-[10px] font-bold tracking-[.25em] text-white/45">FATURA DOS CARTÕES</p><p className="num text-xl mt-1">{brl(card)}</p></div>
+        </div>); })()}
       {items && items.length > 0 && (
         <ul className="mt-3 grid gap-1.5">
           {items.map((it) => (
@@ -55,6 +61,7 @@ export function OpenFinance() {
               <span className="min-w-0 flex-1">
                 <span className="block text-[14px] truncate">{it.connector ?? "Banco"}</span>
                 <span className="block text-[11.5px] text-white/45">{it.status === "LOGIN_ERROR" || it.status === "OUTDATED" ? "Precisa reconectar" : `Sincronizado ${ago(it.last_sync)}`}</span>
+                {(it.accounts ?? []).map((a) => <span key={a.name + a.type} className="mt-0.5 flex justify-between gap-2 text-[11.5px] text-white/60"><span className="truncate">{a.type === "CREDIT" ? "💳 " : ""}{a.name}</span><span className="num shrink-0">{brl(a.balance)}</span></span>)}
               </span>
               {(it.status === "LOGIN_ERROR" || it.status === "OUTDATED") && <button className="text-[12px] underline underline-offset-4 text-[#ffb21e] min-h-9" onClick={() => open(it.item_id)}>reconectar</button>}
               <button className="text-[12px] text-white/40 min-h-9" disabled={busy} onClick={() => { if (confirm(`Desconectar ${it.connector ?? "este banco"}? Os lançamentos já importados ficam.`)) start(async () => { const e = await removePluggyItem(it.item_id); setMsg(e ?? "Banco desconectado."); await load(); }); }}>remover</button>
