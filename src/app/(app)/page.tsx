@@ -10,6 +10,8 @@ import { DailyText } from "@/components/home/daily-text";
 import { Greeting } from "@/components/home/greeting";
 import { Partner } from "@/components/home/partner";
 import { Streak } from "@/components/home/streak";
+import { CleanChallenge } from "@/components/home/challenge";
+import type { CleanPrefs } from "@/lib/challenge";
 import { addDays, brl, monthLabel, monthStart, todayISO, toHMM } from "@/lib/date";
 import { getSettings } from "@/lib/settings";
 import { computeStreak } from "@/lib/streak";
@@ -167,6 +169,7 @@ export default async function Hoje() {
       <div className="dash-side min-w-0">
       {full && game.petReady && <PetCard p={(game.pet as PetView | null) ?? null} />}
       {full && <Streak count={clean.count} best={clean.best} todayDone={clean.todayDone} week={week} next={clean.next} ready={!cleanQ.error} started={clean.started} nextAt={clean.nextAt} />}
+      {full && !cleanQ.error && <CleanChallenge count={clean.count} today={today} data={((s.prefs as { clean?: CleanPrefs } | undefined)?.clean) ?? {}} />}
       <div className={`grid ${owner ? "grid-cols-3" : "grid-cols-2"} gap-3 mt-4`}>
         {owner && <Mini href="/pioneiro" label="Pioneiro" color="#f5f5f7" value={toHMM(pMin)} sub={`de ${toHMM(pGoalMin)}`} pct={pGoalMin ? pMin / pGoalMin : 0} meter={<Hourglass pct={pGoalMin ? pMin / pGoalMin : 0} size={24} />} />}
         <Mini href="/status?aba=corpo" label="Água" color="#30d158" value={`${f1(ml / 1000)} L`} sub={`de ${f1(s.water_goal_ml / 1000)} L`} pct={ml / s.water_goal_ml} meter={<MiniBottle pct={ml / s.water_goal_ml} size={22} />} />

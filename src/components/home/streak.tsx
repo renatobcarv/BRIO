@@ -1,6 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
-import { relapse, startClean } from "@/app/(app)/home-actions";
+import { startClean } from "@/app/(app)/home-actions";
+import { RelapseSheet } from "./challenge";
 import { useXp } from "@/components/game/xp";
 import { MILESTONES, cleanXp, fireTier, nextFire } from "@/lib/clean";
 import { CountUp } from "@/components/count-up";
@@ -53,10 +54,9 @@ export function Streak({ count: initial, best, todayDone: done0, week: week0, ne
     if (MILESTONES.includes(c) && c > 1) setTimeout(() => celebrate(`${c} dias limpos`, c >= best ? "Novo recorde. Continue firme." : "Firme. Um dia de cada vez."), 400);
     start(async () => { const e = await startClean(date); if (e) setErr(e); });
   };
-  const restart = () => {
-    if (!confirm("Recomeçar do zero? Seu recorde fica guardado. O que importa é levantar.")) return;
-    setCount(0); setDone(false); setToday("relapse"); start(async () => { const e = await relapse(); if (e) setErr(e); });
-  };
+  const [falling, setFalling] = useState(false);
+  const restart = () => setFalling(true);
+  const fell = () => { setFalling(false); setCount(0); setDone(false); setToday("relapse"); };
 
   return (
     <section className="glass rise mt-4 overflow-hidden">
@@ -104,6 +104,7 @@ export function Streak({ count: initial, best, todayDone: done0, week: week0, ne
           </div>
         )}
         <button className="text-sm text-muted min-h-11" disabled={pending} onClick={restart}>Recomeço honesto</button>
+        <RelapseSheet open={falling} onClose={() => setFalling(false)} onDone={fell} />
       </div>
     </section>
   );

@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { todayISO } from "@/lib/date";
+import { PLACES, TRIGGERS, keep, type CleanPrefs } from "@/lib/challenge";
 
 const Iso = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
@@ -68,8 +69,36 @@ export async function markClean(on: boolean): Promise<string | null> {
   revalidatePath("/"); revalidatePath("/status");
   return null;
 }
+// ── Desafio (fica em settings.prefs.clean) ──
+async function editClean(fn: (c: CleanPrefs) => CleanPrefs): Promise<string | null> {
+  const sb = await createClient();
+  const { data, error } = await sb.from("settings").select("prefs").maybeSingle();
+  if (error) return error.message;
+  const prefs = (data?.prefs ?? {}) as Record<string, unknown>;
+  const { error: e2 } = await sb.from("settings").update({ prefs: { ...prefs, clean: fn((prefs.clean ?? {}) as CleanPrefs) } }).not("id", "is", null);
+  revalidatePath("/");
+  return e2?.message ?? null;
+}
+const ChallengeIn = z.object({ goal: z.union([z.literal(7), z.literal(30), z.literal(90), z.literal(365)]), why: z.string().trim().max(300), plan: z.string().trim().max(300) });
+export async function saveChallenge(input: z.input<typeof ChallengeIn>) {
+  const p = ChallengeIn.safeParse(input);
+  if (!p.success) return "Dados inválidos.";
+  return editClean((c) => ({ ...c, ...p.data }));
+}
+/** Compromisso da manhã: uma vez por dia. */
+export async function pledgeToday() {
+  const d = todayISO();
+  return editClean((c) => ({ ...c, pledges: keep([...new Set([...(c.pledges ?? []), d])]) }));
+}
+/** Botão de emergência: registra se a onda foi vencida. */
+export async function logUrge(won: boolean) {
+  return editClean((c) => ({ ...c, urges: keep([...(c.urges ?? []), { date: todayISO(), won: !!won }]) }));
+}
+const Diag = z.object({ trigger: z.enum(TRIGGERS), place: z.enum(PLACES) });
+
 /** Recomeço honesto: registra a queda de hoje; a sequência volta a zero e o recorde fica. */
-export async function relapse(): Promise<string | null> {
+export async function relapse(diag?: z.input<typeof Diag>): Promise<string | null> {
+  if (diag) { const d = Diag.safeParse(diag); if (d.success) { const hour = (new Date().getUTCHours() + 21) % 24; await editClean((c) => ({ ...c, log: keep([...(c.log ?? []), { date: todayISO(), hour, ...d.data }]) })); } }
   const sb = await createClient();
   const { error } = await sb.from("clean_marks").upsert({ date: todayISO(), kind: "recaida", created_at: new Date().toISOString() }, { onConflict: "user_id,date" });
   if (error) return /relation|does not exist|schema cache/i.test(error.message) ? CLEAN_MISSING : error.message;
