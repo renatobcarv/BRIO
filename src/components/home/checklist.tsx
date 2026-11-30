@@ -10,6 +10,8 @@ import { updateSettings } from "@/app/settings-actions";
 import { Sheet } from "@/components/kit";
 import type { ChecklistItem } from "@/lib/settings";
 import { useXp } from "@/components/game/xp";
+import { QuestSection, RED } from "./quest";
+import { questToday, type QuestPrefs } from "@/lib/quest";
 
 const GOLD = "#ffb21e";
 
@@ -66,7 +68,7 @@ function Editor({ items, onClose }: { items: ChecklistItem[]; onClose: () => voi
   );
 }
 
-export function Checklist({ date, items, done, streak = 0, best = 0, agenda = [], google = false }: { date: string; items: ChecklistItem[]; done: string[]; streak?: number; best?: number; agenda?: Mission[]; google?: boolean }) {
+export function Checklist({ date, items, done, streak = 0, best = 0, agenda = [], google = false, quest }: { date: string; items: ChecklistItem[]; done: string[]; streak?: number; best?: number; agenda?: Mission[]; google?: boolean; quest?: QuestPrefs }) {
   // Agenda do dia na mesma lista (to-do): marcar aqui marca na agenda; adicionar cria na agenda (e no Google, se conectado).
   const [ag, toggleAg] = useOptimistic(agenda, (l: Mission[], x: { id: string; done: boolean }) => l.map((m) => (m.id === x.id ? { ...m, done: x.done } : m)));
   const [nt, setNt] = useState(""), [tm, setTm] = useState(""), [agErr, setAgErr] = useState(""), [agBusy, startAg] = useTransition();
@@ -102,10 +104,11 @@ export function Checklist({ date, items, done, streak = 0, best = 0, agenda = []
     : run >= 3 ? { n: "CHAMA", a: "#ffcc66", heat: 2 }
     : run >= 1 ? { n: "AURORA", a: "#ffd28a", heat: 1 }
     : { n: "LUZ", a: "#f5f5f7", heat: 0 };
-  const SYS = T.a;
+  const penalty = quest ? questToday(quest, date).penalty : false;
+  const SYS = penalty ? RED : T.a;
 
   return (
-    <section className="hunt-card rise relative min-w-0 w-full overflow-hidden" style={{ ["--sys" as string]: SYS }}>
+    <section className="rise relative min-w-0 w-full overflow-hidden rounded-[8px] border" style={{ ["--sys" as string]: SYS, borderColor: `${SYS}55`, background: `linear-gradient(180deg, ${SYS}14, #0b0b0d 32%)`, boxShadow: full ? `0 0 40px -18px ${SYS}` : undefined }}>
       <span aria-hidden className="absolute left-0 top-0 bottom-0 w-[3px]" style={{ background: SYS, boxShadow: `0 0 18px ${SYS}` }} />
       <div className="p-4 pl-5">
         <div className="flex items-start gap-3">
@@ -115,8 +118,8 @@ export function Checklist({ date, items, done, streak = 0, best = 0, agenda = []
             <span aria-hidden className="absolute -bottom-1 -right-1 rounded-full border border-[#ffcf78]/50 bg-[#14100b] px-1.5 text-[10px] font-semibold leading-4 text-[#ffe2a6]">{streak}</span>
           </span>
           <div className="flex-1 min-w-0">
-            <p className="label" style={{ color: SYS }}>{full ? "Missão concluída" : "Missão diária"} · {T.n}</p>
-            <p className="font-display text-3xl mt-1">{full ? "Alvo abatido." : "Olho no alvo."}</p>
+            <p className="text-[10px] font-bold tracking-[.35em]" style={{ color: SYS }}>{penalty ? "PENALIDADE ATIVA" : full ? "MISSÃO CONCLUÍDA" : "MISSÃO DIÁRIA"} · {T.n}</p>
+            <p className="font-display text-3xl mt-1 uppercase">{full ? "Alvo abatido." : penalty ? "Recupere o ritmo." : "Olho no alvo."}</p>
           </div>
           <button onClick={() => setEditing(true)} className="label !text-[10px] underline underline-offset-4 shrink-0 mt-1 min-h-11">editar</button>
         </div>
@@ -160,6 +163,8 @@ export function Checklist({ date, items, done, streak = 0, best = 0, agenda = []
             );
           })}
         </ul>
+
+        {quest && <QuestSection today={date} data={quest} color={SYS} />}
 
         <div className="flex items-baseline justify-between mt-5 mb-2"><p className="label !text-[9px] min-w-0">Agenda de hoje{google ? " · Google Agenda" : ""}</p><Link href="/agenda" className="label !text-[9px] underline underline-offset-4">agenda</Link></div>
         <ul className="grid grid-cols-1 min-w-0 gap-px bg-white/[.06] border border-white/[.06]">

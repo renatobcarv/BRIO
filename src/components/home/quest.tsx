@@ -7,7 +7,8 @@ import { useXp } from "@/components/game/xp";
 import { Sheet } from "@/components/kit";
 import { DEFAULT_QUEST, PENALTY_XP, QUEST_XP, questToday, type QuestItem, type QuestPrefs } from "@/lib/quest";
 
-const A = "#ffb21e", RED = "#ff453a";
+const A = "#ffb21e";
+export const RED = "#ff453a";
 const spring = { type: "spring", stiffness: 300, damping: 28 } as const;
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace(".", ","));
 
@@ -39,9 +40,9 @@ function Notice({ show, tone, title, text, onClose }: { show: boolean; tone: "ok
   );
 }
 
-/** Missão diária de treino: exercícios fixos; dia não fechado vira penalidade de +50% no dia seguinte. */
-export function DailyQuest({ today, data }: { today: string; data: QuestPrefs }) {
-  const { gain, celebrate } = useXp();
+/** Treino do dia dentro da Missão diária: exercícios fixos; dia não fechado vira penalidade de +50% no dia seguinte. */
+export function QuestSection({ today, data, color }: { today: string; data: QuestPrefs; color: string }) {
+  const { gain } = useXp();
   const [q, setQ] = useState<QuestPrefs>(data);
   const [edit, setEdit] = useState(false);
   const [, start] = useTransition();
@@ -49,8 +50,9 @@ export function DailyQuest({ today, data }: { today: string; data: QuestPrefs })
   const [notice, setNotice] = useState<null | "pen" | "done">(null);
   const shown = useRef(false);
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const reward = QUEST_XP + (t.penalty ? PENALTY_XP : 0);
 
-  // Ao abrir no dia de penalidade, avisa uma vez por sessão.
+  // Ao abrir no dia de penalidade, avisa uma vez por dia.
   useEffect(() => {
     if (shown.current || !t.penalty || t.done) return;
     shown.current = true;
@@ -63,40 +65,30 @@ export function DailyQuest({ today, data }: { today: string; data: QuestPrefs })
     const next: QuestPrefs = { ...q, since: q.since ?? today, log: { ...(q.log ?? {}), [today]: { ...(q.log?.[today] ?? {}), [it.key]: Math.max(0, v) } } };
     setQ(next);
     const after = questToday(next, today).done;
-    if (!before && after) { gain(QUEST_XP + (t.penalty ? PENALTY_XP : 0), "Missão diária cumprida", A); setTimeout(() => setNotice("done"), 350); }
-    if (before && !after) gain(-(QUEST_XP + (t.penalty ? PENALTY_XP : 0)));
+    if (!before && after) { gain(reward, "Treino do dia cumprido", A); setTimeout(() => setNotice("done"), 350); }
+    if (before && !after) gain(-reward);
     clearTimeout(timers.current[it.key]);
     timers.current[it.key] = setTimeout(() => start(async () => { await setQuestCount(it.key, Math.max(0, v)); }), 500);
-    void celebrate;
   };
 
-  const c = t.penalty ? RED : A;
+  const c = color;
   return (
-    <section className="rise mt-4 overflow-hidden rounded-[8px] border" aria-label="Missão diária de treino"
-      style={{ borderColor: `${c}55`, background: `linear-gradient(180deg, ${c}14, #0b0b0d 40%)`, boxShadow: t.done ? `0 0 40px -18px ${c}` : undefined }}>
-      <div className="flex items-start justify-between gap-3 p-5 pb-3">
-        <div>
-          <p className="text-[10px] font-bold tracking-[.35em]" style={{ color: c }}>{t.penalty ? "PENALIDADE ATIVA" : "MISSÃO DIÁRIA"}</p>
-          <p className="font-display text-2xl mt-1 uppercase">{t.done ? "Missão cumprida." : t.penalty ? "Metas +50% hoje." : "Prepare o corpo."}</p>
-          <p className="text-[12px] text-white/55 mt-1">{t.penalty ? "Ontem ficou incompleto. Feche hoje e a penalidade some." : "Não fechou hoje? Amanhã as metas sobem 50%."}</p>
-        </div>
-        <div className="text-right shrink-0">
-          <p className="num text-2xl" style={{ color: c }}>{Math.round(t.pct * 100)}%</p>
-          {t.streak > 0 && <p className="text-[11px] text-white/50">{t.streak} {t.streak === 1 ? "dia" : "dias"} seguidos</p>}
-        </div>
+    <>
+      <div className="flex items-baseline justify-between mt-5 mb-2">
+        <p className="label !text-[9px]" style={t.penalty ? { color: c } : undefined}>Treino do dia{t.penalty ? " · penalidade +50%" : ""}{t.streak > 0 ? ` · ${t.streak} seguidos` : ""}</p>
+        <button className="label !text-[9px] underline underline-offset-4" onClick={() => setEdit(true)}>metas</button>
       </div>
-
-      <ul className="grid gap-px bg-white/[.04]">
+      <ul className="grid gap-px bg-white/[.06] border border-white/[.06]">
         {t.items.map((it) => (
-          <li key={it.key} className="relative bg-[#0b0b0d] px-5 py-3 overflow-hidden">
-            <motion.span aria-hidden className="absolute inset-y-0 left-0" style={{ background: `${c}14` }} initial={false} animate={{ width: `${it.pct * 100}%` }} transition={spring} />
-            <div className="relative flex items-center gap-3">
+          <li key={it.key} className="relative bg-[#080808] px-3 py-2 overflow-hidden">
+            <motion.span aria-hidden className="absolute inset-y-0 left-0" style={{ background: `${c}1a` }} initial={false} animate={{ width: `${it.pct * 100}%` }} transition={spring} />
+            <div className="relative flex items-center gap-3 min-h-[38px]">
               <span className="grid h-6 w-6 shrink-0 place-items-center border" style={{ borderColor: it.done ? c : "rgba(255,255,255,.25)", background: it.done ? c : "transparent" }}>
-                <AnimatePresence>{it.done && <motion.svg initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1a0d00" strokeWidth="3.4" aria-hidden><path d="M5 12l5 5L20 7" /></motion.svg>}</AnimatePresence>
+                <AnimatePresence>{it.done && <motion.svg initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="3" aria-hidden><path d="M5 12.5l4.5 4.5L19 7.5" /></motion.svg>}</AnimatePresence>
               </span>
               <div className="min-w-0 flex-1">
-                <p className={`text-[15px] ${it.done ? "text-white/55" : ""}`}>{it.label}</p>
-                <p className="num text-[12px] text-white/50">{fmt(it.value)} / {fmt(it.target)} {it.unit}</p>
+                <p className={`text-[14px] leading-snug ${it.done ? "text-[#6b6b70] line-through decoration-1" : "text-[#f5f5f7]"}`}>{it.label}</p>
+                <p className="num text-[11px] text-white/50">{fmt(it.value)} / {fmt(it.target)} {it.unit}</p>
               </div>
               <motion.button whileTap={{ scale: 0.9 }} aria-label={`Menos ${fmt(it.step)} ${it.unit} de ${it.label}`} className="h-10 w-10 border border-white/12 text-lg" onClick={() => set(it, +(it.value - it.step).toFixed(2))}>−</motion.button>
               <motion.button whileTap={{ scale: 0.9 }} aria-label={`Mais ${fmt(it.step)} ${it.unit} de ${it.label}`} className="h-10 min-w-14 px-2 border text-[13px] font-semibold" style={{ borderColor: `${c}88`, color: c }} onClick={() => set(it, +(it.value + it.step).toFixed(2))}>+{fmt(it.step)}</motion.button>
@@ -104,19 +96,14 @@ export function DailyQuest({ today, data }: { today: string; data: QuestPrefs })
           </li>
         ))}
       </ul>
+      <p className="text-[11px] text-white/45 mt-1.5">{t.done ? `Treino cumprido · +${reward} XP de Força` : `Feche o treino: +${reward} XP de Força. Incompleto, amanhã as metas sobem 50%.`}</p>
 
-      <div className="flex items-center justify-between px-5 py-3 text-[12px] text-white/50">
-        <span>Recompensa: +{QUEST_XP + (t.penalty ? PENALTY_XP : 0)} XP de Força</span>
-        <button className="underline underline-offset-4 min-h-9" onClick={() => setEdit(true)}>ajustar metas</button>
-      </div>
-
-      <Notice show={notice === "pen"} tone="warn" title="Penalidade" text="A missão de ontem não foi concluída. As metas de hoje subiram 50%. Cumpra e recupere o ritmo." onClose={() => setNotice(null)} />
-      <Notice show={notice === "done"} tone="ok" title="Missão cumprida" text={`+${QUEST_XP + (t.penalty ? PENALTY_XP : 0)} XP de Força. Volte amanhã.`} onClose={() => setNotice(null)} />
-
-      <Sheet open={edit} onClose={() => setEdit(false)} title="Metas da missão">
+      <Notice show={notice === "pen"} tone="warn" title="Penalidade" text="O treino de ontem não foi concluído. As metas de hoje subiram 50%. Cumpra e recupere o ritmo." onClose={() => setNotice(null)} />
+      <Notice show={notice === "done"} tone="ok" title="Treino cumprido" text={`+${reward} XP de Força. Volte amanhã.`} onClose={() => setNotice(null)} />
+      <Sheet open={edit} onClose={() => setEdit(false)} title="Metas do treino do dia">
         <QuestEditor items={q.items ?? DEFAULT_QUEST} onSave={(items) => { setQ((x) => ({ ...x, items })); setEdit(false); start(async () => { await saveQuest(items); }); }} />
       </Sheet>
-    </section>
+    </>
   );
 }
 

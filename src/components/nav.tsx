@@ -51,7 +51,10 @@ export function Nav({ off = [], hide = [] }: { off?: string[]; hide?: string[] }
   const path = usePathname();
   const show = (it: Item) => !off.includes(NEEDS[it.href] ?? "") && !hide.includes(it.href);
   const primary = PRIMARY.filter(show), secondary = SECONDARY.filter(show);
-  const moreActive = ["/mais", ...secondary.map((s) => s.href)].some((h) => path.startsWith(h));
+  // Celular: 3 atalhos + "Mais" (4 no total). O resto fica na tela Mais.
+  const MOBILE = ["/", "/treino", "/dieta"];
+  const mobile = primary.filter((it) => MOBILE.includes(it.href)).slice(0, 3);
+  const moreActive = ["/mais", ...[...primary, ...secondary].filter((it) => !MOBILE.includes(it.href)).map((s) => s.href)].some((h) => path.startsWith(h));
   return (
     <>
       {/* Desktop */}
@@ -70,7 +73,7 @@ export function Nav({ off = [], hide = [] }: { off?: string[]; hide?: string[] }
       {/* Mobile: cápsula flutuante */}
       <nav className="md:hidden fixed inset-x-0 bottom-0 z-40 px-4 pb-[calc(env(safe-area-inset-bottom)+10px)] pointer-events-none" aria-label="Navegação principal">
         <ul className="pointer-events-auto mx-auto max-w-md flex items-center justify-between gap-1 rounded-full p-1.5 border border-white/[.09] bg-[#161618]/90 backdrop-blur-xl shadow-[0_20px_40px_-16px_rgba(0,0,0,1)]">
-          {[...primary, { href: "/mais", label: "Mais", color: "#ff9f0a", icon: more }].map((it) => {
+          {[...mobile, { href: "/mais", label: "Mais", color: "#ff9f0a", icon: more }].map((it) => {
             const on = it.href === "/mais" ? moreActive : isActive(path, it.href);
             return (
               <li key={it.href} className={on ? "flex-[1.6]" : "flex-1"} style={{ transition: "flex .35s cubic-bezier(.34,1.56,.64,1)" }}>
