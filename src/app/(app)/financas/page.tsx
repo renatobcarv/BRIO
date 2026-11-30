@@ -29,8 +29,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
 
   let content: React.ReactNode;
   if (tab === "conversar") {
+    // Conversa dura 24 h: apaga as mensagens antigas ao abrir.
+    const dayAgo = new Date(Date.now() - 24 * 3600_000).toISOString();
+    await sb.from("finance_chat_messages").delete().lt("created_at", dayAgo);
+    await sb.from("finance_chat_proposals").delete().lt("created_at", dayAgo).neq("status", "confirmed");
     const [m, p] = await Promise.all([
-      sb.from("finance_chat_messages").select("role,content").order("created_at", { ascending: false }).limit(50),
+      sb.from("finance_chat_messages").select("role,content").gte("created_at", dayAgo).order("created_at", { ascending: false }).limit(50),
       sb.from("finance_chat_proposals").select("id,kind,summary,status").eq("status", "pending").order("created_at"),
     ]);
     content = m.error

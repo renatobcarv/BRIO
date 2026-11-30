@@ -51,11 +51,15 @@ export function FinanceChat({ initial, pending }: { initial: Msg[]; pending: Pro
     setText(""); setBusy(true);
     setMsgs((m) => [...m, { role: "user", content: message }]);
     try {
-      const r = await fetch("/api/financas/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message }) });
-      const j = await r.json();
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 70_000);
+      const r = await fetch("/api/financas/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message }), signal: ctl.signal });
+      clearTimeout(t);
+      const raw = await r.text();
+      let j: { reply?: string; error?: string; proposals?: Proposal[] } = {};
+      try { j = JSON.parse(raw); } catch { j = { error: r.status === 504 ? "O assistente demorou demais. Tente uma pergunta mais curta." : "Resposta inesperada do servidor. Tente de novo." }; }
       if (!r.ok) setMsgs((m) => [...m, { role: "assistant", content: j.error ?? "Algo deu errado.", error: true }]);
-      else { setMsgs((m) => [...m, { role: "assistant", content: j.reply }]); if (j.proposals?.length) setProposals((p) => [...p, ...j.proposals]); }
-    } catch { setMsgs((m) => [...m, { role: "assistant", content: "Sem conexão. Tente de novo.", error: true }]); }
+      else { setMsgs((m) => [...m, { role: "assistant", content: j.reply ?? "" }]); if (j.proposals?.length) { const add = j.proposals; setProposals((p) => [...p, ...add]); } }
+    } catch (e) { setMsgs((m) => [...m, { role: "assistant", content: (e as Error).name === "AbortError" ? "O assistente demorou demais. Tente de novo." : "Sem conexão. Tente de novo.", error: true }]); }
     finally { setBusy(false); area.current?.focus(); }
   };
   const resolve = (p: Proposal, ok: boolean) => start(async () => {
@@ -69,19 +73,20 @@ export function FinanceChat({ initial, pending }: { initial: Msg[]; pending: Pro
         <div className="flex items-center justify-between rounded-[8px] p-3 border border-white/10" style={{ background: "radial-gradient(120% 120% at 0% 0%, rgba(255,178,30,.16), transparent 60%), radial-gradient(90% 90% at 100% 100%, rgba(255,178,30,.12), transparent 60%), #0b0d0d" }}>
           <div className="flex items-center gap-3">
             <span className="relative"><Avatar size={42} /><span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[#0b0d0d] war-pulse" style={{ background: "#30d158" }} /></span>
-            <div><p className="font-display text-lg leading-tight">Assistente financeiro</p><p className="text-[11px] text-muted">online · lê lançamentos, metas e tetos</p></div>
+            <div><p className="font-display text-lg leading-tight">Assistente financeiro</p><p className="text-[11px] text-muted">online · a conversa some em 24 h</p></div>
           </div>
           {msgs.length > 0 && <button className="text-xs text-muted rounded-full px-3 py-1.5 border border-white/10" onClick={() => { if (confirm("Apagar a conversa?")) start(async () => { await clearChat(); setMsgs([]); setProposals([]); }); }}>Limpar</button>}
         </div>
       </div>
 
-      <div className="grid gap-3 pb-40">
+      <div className="grid gap-3 pb-4 min-h-[40vh]">
         {msgs.length === 0 && (
           <section className="rise text-center pt-8">
             <div className="mx-auto w-fit"><Avatar size={64} /></div>
             <p className="font-display text-2xl mt-4">Pergunte sobre o seu dinheiro.</p>
             <p className="text-sm text-muted mt-1 max-w-sm mx-auto">Respondo com os números que você lança no BRIO. Para mudar tetos, metas ou categorias, eu proponho e você confirma.</p>
-            <div className="grid grid-cols-2 gap-2 mt-5 text-left">
+            <p className="text-[11px] text-white/35 mt-2">A conversa é apagada sozinha 24 h depois.</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-5 text-left">
               {STARTERS.map(([e, q, sub]) => (
                 <button key={q} disabled={busy} onClick={() => send(q)} className="press text-left rounded-[8px] p-3 border border-white/10 bg-white/[.03] hover:bg-white/[.06]">
                   <span className="text-xl">{e}</span><span className="block text-sm font-semibold mt-1 leading-snug">{q}</span><span className="block text-[11px] text-muted mt-0.5">{sub}</span>
@@ -93,8 +98,8 @@ export function FinanceChat({ initial, pending }: { initial: Msg[]; pending: Pro
           <div key={i} className={`flex items-end gap-2 msg-in ${m.role === "user" ? "justify-end" : "justify-start"}`}>
             {m.role === "assistant" && <Avatar size={26} />}
             <div className={`max-w-[82%] rounded-[8px] px-4 py-3 text-[15px] leading-relaxed ${m.role === "user"
-              ? "rounded-br-md text-[#06201a] font-medium" : `rounded-bl-md border ${m.error ? "border-[#ff453a]/40 text-[#ff6961] bg-[#ff453a]/10" : "border-white/10"}`}`}
-              style={m.role === "user" ? { background: "linear-gradient(135deg, #5ff5d3, #ffb21e 50%, #2bb89a)", boxShadow: "0 8px 22px -12px #ffb21e" } : m.error ? undefined : { background: "linear-gradient(160deg, rgba(255,255,255,.07), rgba(255,255,255,.025))" }}>
+              ? "rounded-br-md text-[#1a0d00] font-medium" : `rounded-bl-md border ${m.error ? "border-[#ff453a]/40 text-[#ff6961] bg-[#ff453a]/10" : "border-white/10"}`}`}
+              style={m.role === "user" ? { background: "linear-gradient(135deg, #ffd28a, #ffb21e)", boxShadow: "0 8px 22px -12px #ffb21e" } : m.error ? undefined : { background: "linear-gradient(160deg, rgba(255,255,255,.07), rgba(255,255,255,.025))" }}>
               {m.role === "user" ? <p className="whitespace-pre-wrap">{m.content}</p> : <Rich text={m.content} />}
             </div>
           </div>
@@ -116,10 +121,10 @@ export function FinanceChat({ initial, pending }: { initial: Msg[]; pending: Pro
         <div ref={end} />
       </div>
 
-      <div className="fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] md:bottom-0 md:left-60 z-30 px-4 pb-3 pt-6 bg-gradient-to-t from-base via-base/95 to-transparent">
+      <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+88px)] md:bottom-4 z-30 -mx-4 px-4 pb-2 pt-4 bg-gradient-to-t from-base via-base/95 to-transparent">
         <div className="mx-auto max-w-3xl">
           <div className="flex gap-2 overflow-x-auto pb-2 -mx-1 px-1">
-            {msgs.length > 0 && SUGGESTIONS.map((s) => <button key={s} className="chip shrink-0 !bg-base/60 backdrop-blur !min-h-9 text-xs" disabled={busy} onClick={() => send(s)}>{s}</button>)}
+            {msgs.length > 0 && !text && SUGGESTIONS.map((s) => <button key={s} className="chip shrink-0 !min-h-9 text-xs border border-white/12 bg-white/[.05]" disabled={busy} onClick={() => send(s)}>{s}</button>)}
           </div>
           <form className="flex items-end gap-2 rounded-[8px] border border-white/10 bg-[#0e1111]/90 backdrop-blur-xl p-1.5 pl-4 transition-shadow focus-within:border-[#ffb21e]/50 focus-within:shadow-[0_0_0_4px_rgba(255,178,30,.12)]"
             onSubmit={(e) => { e.preventDefault(); send(text); }}>
@@ -127,7 +132,7 @@ export function FinanceChat({ initial, pending }: { initial: Msg[]; pending: Pro
               className="flex-1 resize-none bg-transparent outline-none py-2.5 text-[15px] max-h-32"
               onChange={(e) => { setText(e.target.value); e.target.style.height = "auto"; e.target.style.height = Math.min(128, e.target.scrollHeight) + "px"; }}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(text); } }} />
-            <button type="submit" disabled={busy || !text.trim()} aria-label="Enviar" className="h-11 w-11 shrink-0 rounded-full grid place-items-center transition-all disabled:opacity-30 press" style={{ background: "linear-gradient(135deg, #5ff5d3, #2bb89a)", boxShadow: text.trim() ? "0 0 18px -4px #ffb21e" : "none" }}>
+            <button type="submit" disabled={busy || !text.trim()} aria-label="Enviar" className="h-11 w-11 shrink-0 rounded-full grid place-items-center transition-all disabled:opacity-30 press" style={{ background: "linear-gradient(135deg, #ffd28a, #ffb21e)", boxShadow: text.trim() ? "0 0 18px -4px #ffb21e" : "none" }}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#120f08" strokeWidth="2.2" strokeLinecap="round" aria-hidden><path d="M12 19V5M5 12l7-7 7 7" /></svg>
             </button>
           </form>

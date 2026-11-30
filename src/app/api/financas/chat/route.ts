@@ -11,7 +11,7 @@ import { forecast, monthOverview, shiftMonth, type Item } from "@/lib/finance-ai
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 const MODEL = "claude-haiku-5-5";
-const HISTORY = 20, PER_HOUR = 40;
+const HISTORY = 20, PER_HOUR = 40, TTL_MS = 24 * 3600_000;
 
 export async function POST(req: NextRequest) {
   const sb = await createClient();
@@ -29,10 +29,14 @@ export async function POST(req: NextRequest) {
   if (tableErr) return NextResponse.json({ error: "Rode a migração do assistente (supabase/migrations/20261112000000_assistente.sql)." }, { status: 503 });
   if ((count ?? 0) >= PER_HOUR) return NextResponse.json({ error: "Muitas perguntas na última hora. Tente daqui a pouco." }, { status: 429 });
 
+  // Conversa dura 24 h: o que é mais antigo é apagado antes de responder.
+  const dayAgo = new Date(Date.now() - TTL_MS).toISOString();
+  await sb.from("finance_chat_messages").delete().lt("created_at", dayAgo);
+  await sb.from("finance_chat_proposals").delete().lt("created_at", dayAgo).neq("status", "confirmed");
   const today = todayISO(), month = today.slice(0, 7) + "-01";
   const [settings, hist, items] = await Promise.all([
     getSettings(sb),
-    sb.from("finance_chat_messages").select("role,content").order("created_at", { ascending: false }).limit(HISTORY),
+    sb.from("finance_chat_messages").select("role,content").gte("created_at", dayAgo).order("created_at", { ascending: false }).limit(HISTORY),
     sb.from("finance_items").select("id,date,month,kind,name,amount,category,paid,recurring").gte("month", shiftMonth(month, -3)).lte("month", month).limit(5000),
   ]);
 
@@ -57,9 +61,9 @@ export async function POST(req: NextRequest) {
     const client = new Anthropic();
     const final = await client.beta.messages.toolRunner({
       model: MODEL,
-      max_tokens: 16000,
-      max_iterations: 8,
-      output_config: { effort: "medium" },
+      max_tokens: 3000,
+      max_iterations: 5,
+      output_config: { effort: "low" },
       cache_control: { type: "ephemeral" },
       system: [{ type: "text", text: FINANCE_SYSTEM }, { type: "text", text: context }],
       tools: financeTools(sb, { today, cats: settings.finance_categories }),
