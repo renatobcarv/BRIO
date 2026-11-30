@@ -45,11 +45,15 @@ test("desafio próprio usa metas exatas", () => {
   assert.equal(def("uabc", custom)!.name, "Meu");
   assert.equal(status({ id: "uabc", days: 7, start: "2026-11-01", log: { "2026-11-01": { i0: 7 } } }, "2026-11-01", custom).todayDone, true);
 });
-import { GOALS, isRest } from "../src/lib/challenges.ts";
-test("objetivos e descanso", () => {
+import { GOALS, canToggleRest, isRest, restBudget } from "../src/lib/challenges.ts";
+test("objetivos e descanso marcado", () => {
   assert.ok(CATALOG.every((c) => GOALS[c.id]));
-  const a = { id: "c13", days: 7 as const, start: "2026-11-01", rest: 3, log: { "2026-11-01": { burpee: 30 }, "2026-11-02": { burpee: 30 } } };
+  const a = { id: "c13", days: 7 as const, start: "2026-11-01", rest: 3, restDays: ["2026-11-03"], log: { "2026-11-01": { burpee: 30 }, "2026-11-02": { burpee: 30 } } };
   assert.equal(isRest(a, "2026-11-03"), true);
   assert.equal(status(a, "2026-11-03").todayDone, true);
-  assert.equal(status(a, "2026-11-04").failed, false);
+  assert.deepEqual(restBudget(a), { total: 2, used: 1, left: 1 });
+  assert.equal(canToggleRest(a, "2026-11-02", "2026-11-03"), false); // sem folga retroativa
+  assert.equal(canToggleRest(a, "2026-11-05", "2026-11-03"), true);
+  assert.equal(canToggleRest({ ...a, restDays: ["2026-11-03", "2026-11-04"] }, "2026-11-05", "2026-11-03"), false); // cota esgotada
+  assert.equal(isRest({ restDow: [0] }, "2026-11-01"), true); // domingo
 });

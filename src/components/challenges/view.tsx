@@ -2,8 +2,8 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { abandonChallenge, deleteCustom, startChallenge, startKit } from "@/app/(app)/desafios/actions";
-import { CATALOG, CATS, KITS, REST_OPTIONS, goalOf, isRest, MAX_ACTIVE, TIERS, daysDone, def, medals, recommend, scaled, shieldsFor, status, tierOf, totals, unlocked, type Active, type Category, type ChallengeDef, type ChallengesPrefs, type Finished, type TierDays } from "@/lib/challenges";
+import { abandonChallenge, deleteCustom, startChallenge, startKit, toggleRestDay } from "@/app/(app)/desafios/actions";
+import { CATALOG, CATS, KITS, REST_OPTIONS, WEEKDAYS, canToggleRest, goalOf, isRest, restBudget, MAX_ACTIVE, TIERS, daysDone, def, medals, recommend, scaled, shieldsFor, status, tierOf, totals, unlocked, type Active, type Category, type ChallengeDef, type ChallengesPrefs, type Finished, type TierDays } from "@/lib/challenges";
 import { ChallengeToday } from "./parts";
 import { ART, Ceremony, Film, MedalArt, PosterArt, useArt } from "./cinema";
 import { Builder } from "./builder";
@@ -195,7 +195,7 @@ export function ChallengesView({ data, today, earned = [] }: { data: ChallengesP
         {open && <Trailer c={open} level={open.cat === "vida" ? 90 : level} initial={open.cat === "vida" ? Math.min(dur, 30) as TierDays : dur} best={best.get(open.id)} isActive={active.some((a) => a.id === open.id)} full={active.length >= MAX_ACTIVE} pending={pending} onClose={() => setOpen(null)}
           remind={remind} setRemind={setRemind} data={data}
           onDelete={open.cat === "vida" ? () => start(async () => { const e = await deleteCustom(open.id); if (e) setErr(e); else setOpen(null); }) : undefined}
-          onStart={(days, rest) => start(async () => { const e = await startChallenge(open.id, days, remind, rest); if (e) setErr(e); else { setErr(""); setOpen(null); setTab("ativos"); } })} />}
+          onStart={(days, rest, restDow) => start(async () => { const e = await startChallenge(open.id, days, remind, rest, restDow); if (e) setErr(e); else { setErr(""); setOpen(null); setTab("ativos"); } })} />}
         {build && <FullSheet title="Monte seu desafio" onClose={() => setBuild(false)}><Builder onDone={() => { setBuild(false); setCat("vida"); }} /></FullSheet>}
       </AnimatePresence>
       {ceremony.length > 0 && <Ceremony items={ceremony} custom={custom} onClose={() => setCeremony([])} />}
@@ -204,7 +204,12 @@ export function ChallengesView({ data, today, earned = [] }: { data: ChallengesP
 }
 
 /** Desafio em andamento: o dia em números grandes, uma linha de progresso e o que falta hoje. */
-function Scene({ a, today, onAbandon, pending, data }: { a: Active; today: string; onAbandon: () => void; pending: boolean; data: ChallengesPrefs }) {
+function Scene({ a: a0, today, onAbandon, pending, data }: { a: Active; today: string; onAbandon: () => void; pending: boolean; data: ChallengesPrefs }) {
+  const [a, setA] = useState(a0);
+  const [restErr, setRestErr] = useState("");
+  const [, startRest] = useTransition();
+  const toggle = (d: string) => { if (!canToggleRest(a, d, today)) return; const set = new Set(a.restDays ?? []); if (set.has(d)) set.delete(d); else set.add(d); setA({ ...a, restDays: [...set].sort() }); setRestErr(""); startRest(async () => { const e = await toggleRestDay(a.id, d); if (e) { setRestErr(e); setA(a); } }); };
+  const rb = restBudget(a), plan = !!a.rest || !!a.restDow?.length;
   const c = def(a.id, data.custom)!, st = status(a, today, data.custom), color = CATS[c.cat].color, tot = totals(a.id, data).filter((t) => t.total > 0);
   return (
     <section aria-label={c.name}>
@@ -220,10 +225,29 @@ function Scene({ a, today, onAbandon, pending, data }: { a: Active; today: strin
           <p className="shrink-0 whitespace-nowrap text-right leading-none"><span className="poster-title text-5xl">{String(st.day).padStart(2, "0")}</span><span className="num text-[13px] text-white/50"> / {a.days}</span></p>
         </div>
       </div>
-      <div className="mt-3 flex gap-[3px]" aria-hidden>
-        {Array.from({ length: a.days }, (_, i) => { const d = new Date(Date.parse(a.start + "T12:00:00Z") + i * 864e5).toISOString().slice(0, 10), rest = isRest(a, d), ok = !rest && d <= today && c.items.every((it) => (a.log[d]?.[it.key] ?? 0) >= scaled(it, a.days).target);
-          return <i key={i} className="h-1.5 flex-1 rounded-[2px]" title={rest ? "descanso" : undefined} style={{ background: rest ? "rgba(255,255,255,.22)" : ok ? color : d < today ? "rgba(255,69,58,.5)" : d === today ? "rgba(255,255,255,.5)" : "rgba(255,255,255,.08)", opacity: rest ? 0.6 : 1 }} />; })}
+      {/* Calendário do desafio: toque num dia (hoje ou adiante) para marcar ou tirar a folga. */}
+      <div className="mt-3 grid grid-cols-7 gap-1">
+        {Array.from({ length: a.days }, (_, i) => { const d = new Date(Date.parse(a.start + "T12:00:00Z") + i * 864e5).toISOString().slice(0, 10), rest = isRest(a, d), ok = !rest && d <= today && c.items.every((it) => (a.log[d]?.[it.key] ?? 0) >= scaled(it, a.days).target), can = plan && canToggleRest(a, d, today);
+          return (
+            <motion.button key={d} whileTap={can ? { scale: 0.9 } : undefined} disabled={!can} onClick={() => toggle(d)}
+              aria-label={`${d.split("-").reverse().slice(0, 2).join("/")}: ${rest ? "descanso" : ok ? "cumprido" : d < today ? "falhou" : d === today ? "hoje" : "treino"}${can ? ", toque para alternar folga" : ""}`}
+              className="relative aspect-square rounded-[6px] text-[10px] num grid place-items-center"
+              style={{ background: rest ? "rgba(120,170,255,.16)" : ok ? color : d < today ? "rgba(255,69,58,.28)" : "rgba(255,255,255,.05)", color: ok ? "#000" : rest ? "#9cc2ff" : d === today ? "#fff" : "rgba(255,255,255,.45)",
+                boxShadow: d === today ? "0 0 0 1.5px rgba(255,255,255,.75)" : can && !rest ? "inset 0 0 0 1px rgba(255,255,255,.08)" : undefined }}>
+              {rest ? "☾" : i + 1}
+            </motion.button>); })}
       </div>
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] text-white/45">
+        <span className="flex items-center gap-1"><i className="h-2 w-2 rounded-sm" style={{ background: color }} />treino cumprido</span>
+        <span className="flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-[#78aaff]/40" />☾ descanso</span>
+        <span className="flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-[#ff453a]/40" />falhou</span>
+      </div>
+      {plan && (
+        <div className="mt-3 flex items-center justify-between gap-3 rounded-[10px] border border-white/[.07] px-3 py-2.5">
+          <p className="text-[12px] text-white/60">{a.rest ? <>Folgas: <b className="text-white">{rb.used}</b> de {rb.total} usadas. Toque num dia de hoje em diante para marcar.</> : null}{a.restDow?.length ? <> Folga fixa: {a.restDow.map((d) => WEEKDAYS[d]).join(", ")}.</> : null}</p>
+          {a.rest && !isRest(a, today) && rb.left > 0 && <button className="shrink-0 min-h-9 rounded-full border border-[#78aaff66] px-3 text-[12px] text-[#9cc2ff]" onClick={() => toggle(today)}>Hoje é descanso</button>}
+        </div>)}
+      {restErr && <p role="alert" className="mt-2 text-[12px] text-[#ff8a80]">{restErr}</p>}
       <div className="mt-2 flex justify-between text-[11px] text-white/45">
         <span>{st.done} {st.done === 1 ? "dia cumprido" : "dias cumpridos"}</span>
         <span>{a.rest ? `descanso 1 a cada ${a.rest} · ` : ""}{st.shields ? `${st.shieldsLeft} de ${st.shields} escudos` : "sem escudos"}</span>
@@ -240,9 +264,10 @@ function Scene({ a, today, onAbandon, pending, data }: { a: Active; today: strin
 }
 
 /** Abertura de um desafio: o pôster cresce para a tela inteira e as metas entram como créditos. */
-function Trailer({ c, level, initial, best, isActive, full, pending, onClose, onStart, remind, setRemind, onDelete, data }: { c: ChallengeDef; level: TierDays; initial: TierDays; best?: number; isActive: boolean; full: boolean; pending: boolean; onClose: () => void; onStart: (d: TierDays, rest: number) => void; remind: string | null; setRemind: (v: string | null) => void; onDelete?: () => void; data: ChallengesPrefs }) {
+function Trailer({ c, level, initial, best, isActive, full, pending, onClose, onStart, remind, setRemind, onDelete, data }: { c: ChallengeDef; level: TierDays; initial: TierDays; best?: number; isActive: boolean; full: boolean; pending: boolean; onClose: () => void; onStart: (d: TierDays, rest: number, restDow: number[]) => void; remind: string | null; setRemind: (v: string | null) => void; onDelete?: () => void; data: ChallengesPrefs }) {
   const [days, setDays] = useState<TierDays>(initial);
   const [rest, setRest] = useState<number>(c.intense ? 4 : 0);
+  const [restDow, setRestDow] = useState<number[]>([]);
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); const k = (e: KeyboardEvent) => e.key === "Escape" && onClose(); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [onClose]);
   const t = tierOf(days), color = CATS[c.cat].color;
@@ -283,7 +308,13 @@ function Trailer({ c, level, initial, best, isActive, full, pending, onClose, on
               <span className={`relative ${rest === o.v ? "text-black font-semibold" : "text-white/70"}`}>{o.l}</span>
             </button>))}
         </div>
-        <p className="mt-1.5 text-[11.5px] text-white/45">{rest ? `${Math.floor(days / rest)} dias de descanso em ${days}; eles contam como cumpridos.` : c.intense ? "Protocolo intenso: considere 1 descanso a cada 3 ou 4 dias." : "Todos os dias valem."}</p>
+        <p className="mt-1.5 text-[11.5px] text-white/45">{rest ? `Cota de ${Math.floor(days / rest)} folgas em ${days} dias: você marca no calendário do desafio, no dia que precisar.` : c.intense ? "Protocolo intenso: considere 1 descanso a cada 3 ou 4 dias." : "Todos os dias valem."}</p>
+        <p className="mt-4 text-[11px] text-white/55">Ou folga fixa na semana (até 3):</p>
+        <div className="mt-1.5 grid grid-cols-7 gap-1">
+          {WEEKDAYS.map((w, i) => { const on = restDow.includes(i); return (
+            <button key={w} onClick={() => setRestDow(on ? restDow.filter((x) => x !== i) : restDow.length < 3 ? [...restDow, i] : restDow)} aria-pressed={on}
+              className="min-h-10 rounded-[8px] border text-[11.5px]" style={on ? { background: "#78aaff33", borderColor: "#78aaff", color: "#cfe0ff" } : { borderColor: "rgba(255,255,255,.1)", color: "rgba(255,255,255,.6)" }}>{w}</button>); })}
+        </div>
 
         <p className="mt-8 text-[10px] font-bold tracking-[.35em] text-white/45">META DIÁRIA</p>
         <ul className="mt-2">
@@ -308,7 +339,7 @@ function Trailer({ c, level, initial, best, isActive, full, pending, onClose, on
           </div>
         </div>
         <p className="mt-6 text-[12px] leading-relaxed text-white/45">Cada dia cumprido vale XP e uma recompensa-surpresa. Escudos perdoam dias falhados; acabaram os escudos, o desafio termina.{best ? ` Sua melhor medalha aqui: ${tierOf(best).name}.` : ""}</p>
-        <motion.button whileTap={{ scale: 0.98 }} className="mt-6 w-full min-h-14 rounded-[12px] bg-white text-[15px] font-semibold text-black disabled:opacity-40" disabled={pending || isActive || full} onClick={() => onStart(days, rest)}>
+        <motion.button whileTap={{ scale: 0.98 }} className="mt-6 w-full min-h-14 rounded-[12px] bg-white text-[15px] font-semibold text-black disabled:opacity-40" disabled={pending || isActive || full} onClick={() => onStart(days, rest, restDow)}>
           {isActive ? "Já está em andamento" : full ? `Limite de ${MAX_ACTIVE} desafios ativos` : `Começar · ${days} dias`}
         </motion.button>
         {onDelete && !isActive && <button className="mt-3 w-full min-h-11 text-[13px] text-white/45" disabled={pending} onClick={() => { if (confirm(`Apagar o desafio “${c.name}”?`)) onDelete(); }}>Apagar este desafio</button>}
