@@ -45,13 +45,9 @@ test("desafio próprio usa metas exatas", () => {
   assert.equal(def("uabc", custom)!.name, "Meu");
   assert.equal(status({ id: "uabc", days: 7, start: "2026-11-01", log: { "2026-11-01": { i0: 7 } } }, "2026-11-01", custom).todayDone, true);
 });
-import { GOALS, isRest } from "../src/lib/challenges.ts";
-test("objetivos e descanso", () => {
+import { GOALS } from "../src/lib/challenges.ts";
+test("objetivos", () => {
   assert.ok(CATALOG.every((c) => GOALS[c.id]));
-  const a = { id: "c13", days: 7 as const, start: "2026-11-01", rest: 3, log: { "2026-11-01": { burpee: 30 }, "2026-11-02": { burpee: 30 } } };
-  assert.equal(isRest(a, "2026-11-03"), true);
-  assert.equal(status(a, "2026-11-03").todayDone, true);
-  assert.equal(status(a, "2026-11-04").failed, false);
 });
 test("dados antigos não quebram", () => {
   const r = settle({ active: [{ id: "u-apagado", days: 7, start: "2026-11-01", log: {} }, { id: "c13", days: 7, start: "2026-11-30" } as never], history: [{ id: "c13", days: 7, start: "x", end: "x", ok: true } as never] }, "2026-11-30");

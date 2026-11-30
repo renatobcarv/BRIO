@@ -66,7 +66,7 @@ export function Builder({ onDone }: { onDone: (id: string) => void }) {
           const r = await createCustom({ name, desc, goal, area: LIFE_AREAS.find((a) => a.key === area)!.label, items: rows.map((x) => ({ label: x.label, target: x.check ? 1 : Number(x.target.replace(",", ".")), unit: x.unit, check: x.check })) });
           if (r.error || !r.id) setErr(r.error ?? "Não foi possível criar."); else onDone(r.id);
         })}>Criar desafio</button>
-      <p className="text-[11px] text-white/40">Desafios próprios usam exatamente as metas que você definir, em qualquer duração, e também rendem XP e medalha. O dia de descanso (ex.: 1 a cada 3) você escolhe ao começar.</p>
+      <p className="text-[11px] text-white/40">Desafios próprios usam exatamente as metas que você definir, em qualquer duração, e também rendem XP e medalha.</p>
     </div>
   );
 }

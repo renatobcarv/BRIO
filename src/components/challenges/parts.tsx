@@ -42,10 +42,6 @@ export function ChallengeToday({ a: a0, today, compact = false, custom = [] }: {
     clearTimeout(timers.current[key]);
     timers.current[key] = setTimeout(() => start(async () => { await setChallengeCount(a.id, key, Math.max(0, v)); }), 450);
   };
-  if (st.rest) return (
-    <div className="rounded-[8px] border border-white/[.08] bg-white/[.02] px-3 py-3 text-[13.5px]">
-      {compact && <b className="mr-1.5 text-[11px]" style={{ color }}>{c.name}</b>}Hoje é <b style={{ color }}>dia de descanso</b>. Recupere: dormir bem, comer e alongar também é treino.
-    </div>);
   return (
     <div className="relative">
       {!compact && <p className="label !text-[9px] mb-2" style={{ color }}>Hoje · dia {st.day} de {a.days}</p>}

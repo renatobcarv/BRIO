@@ -26,9 +26,9 @@ const tag = (id: string) => `BRIO desafio ${id}`;
 const add = (d: string, n: number) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 
 /** Lembrete diário na agenda (aparece no BRIO e no calendário do celular pelo link de assinatura). */
-async function addReminders(sb: SB, id: string, name: string, days: number, time: string, rest = 0) {
+async function addReminders(sb: SB, id: string, name: string, days: number, time: string) {
   const start = todayISO();
-  const rows = Array.from({ length: days }, (_, i) => i).filter((i) => !rest || (i + 1) % rest !== 0).map((i) => ({ title: `Desafio: ${name}`, date: add(start, i), start_time: time, end_time: null, category: "pessoal", notes: tag(id), remind_min: 0, kind: "tarefa" }));
+  const rows = Array.from({ length: days }, (_, i) => i).map((i) => ({ title: `Desafio: ${name}`, date: add(start, i), start_time: time, end_time: null, category: "pessoal", notes: tag(id), remind_min: 0, kind: "tarefa" }));
   await sb.from("calendar_events").insert(rows);
 }
 async function dropReminders(sb: SB, id: string) {
@@ -45,17 +45,17 @@ function check(p: ChallengesPrefs, id: string, days: TierDays, extra = 0): strin
 }
 
 /** Começa um desafio no nível escolhido (se liberado), com lembrete opcional. */
-export async function startChallenge(id: string, days: number, remind: string | null = null, rest = 0) {
-  const d = Days.safeParse(days), t = Time.safeParse(remind), r = z.union([z.literal(0), z.literal(3), z.literal(4), z.literal(7)]).safeParse(rest);
-  if (!d.success || !t.success || !r.success) return "Desafio inválido.";
+export async function startChallenge(id: string, days: number, remind: string | null = null) {
+  const d = Days.safeParse(days), t = Time.safeParse(remind);
+  if (!d.success || !t.success) return "Desafio inválido.";
   const sb = await createClient();
   let name = "";
   const e = await edit((p) => {
     const bad = check(p, id, d.data as TierDays); if (bad) return bad;
     name = def(id, p.custom)!.name;
-    return { ...p, remind: t.data ?? p.remind ?? null, active: [...(p.active ?? []), { id, days: d.data as TierDays, start: todayISO(), log: {}, ...(r.data ? { rest: r.data } : {}) }] };
+    return { ...p, remind: t.data ?? p.remind ?? null, active: [...(p.active ?? []), { id, days: d.data as TierDays, start: todayISO(), log: {} }] };
   }, sb);
-  if (!e && t.data) await addReminders(sb, id, name, d.data, t.data, r.data);
+  if (!e && t.data) await addReminders(sb, id, name, d.data, t.data);
   return e;
 }
 

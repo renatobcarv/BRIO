@@ -122,7 +122,7 @@ export const DAY_XP = 15, MAX_ACTIVE = 3;
 /** Escudos: dias que podem falhar sem perder o desafio (como o "congelar sequência"). */
 export const shieldsFor = (days: number) => (days >= 90 ? 4 : days >= 60 ? 3 : days >= 30 ? 2 : days >= 14 ? 1 : 0);
 
-export type Active = { id: string; days: TierDays; start: string; log: Record<string, Record<string, number>>; rest?: number };
+export type Active = { id: string; days: TierDays; start: string; log: Record<string, Record<string, number>> };
 export type Finished = Active & { end: string; ok: boolean };
 export type ChallengesPrefs = { active?: Active[]; history?: Finished[]; custom?: ChallengeDef[]; remind?: string | null };
 
@@ -146,7 +146,7 @@ export function unlocked(h: ChallengesPrefs): TierDays {
   return max;
 }
 
-const dayDone = (a: Active, date: string, custom: ChallengeDef[] = []) => { if (isRest(a, date)) return true; const c = def(a.id, custom); if (!c) return false; const l = a.log[date] ?? {}; return c.items.every((it) => (l[it.key] ?? 0) >= scaled(it, a.days).target); };
+const dayDone = (a: Active, date: string, custom: ChallengeDef[] = []) => { const c = def(a.id, custom); if (!c) return false; const l = a.log[date] ?? {}; return c.items.every((it) => (l[it.key] ?? 0) >= scaled(it, a.days).target); };
 
 /** Situação de um desafio ativo hoje. */
 export function status(a: Active, today: string, custom: ChallengeDef[] = []) {
@@ -155,14 +155,14 @@ export function status(a: Active, today: string, custom: ChallengeDef[] = []) {
   for (let d = a.start; d <= last; d = add(d, 1)) { if (dayDone(a, d, custom)) done++; else if (d < today) missed++; }
   const shields = shieldsFor(a.days), day = Math.min(a.days, Math.round((Date.parse(today) - Date.parse(a.start)) / 864e5) + 1);
   const failed = missed > shields, finished = !failed && done + Math.min(missed, shields) >= a.days;
-  return { day, done, missed, shields, shieldsLeft: Math.max(0, shields - missed), failed, finished, todayDone: dayDone(a, today, custom), rest: isRest(a, today), end, pct: done / a.days };
+  return { day, done, missed, shields, shieldsLeft: Math.max(0, shields - missed), failed, finished, todayDone: dayDone(a, today, custom), end, pct: done / a.days };
 }
 
 /** XP: cada dia cumprido de um desafio + bônus do nível ao concluir. */
 export function challengesXp(p: ChallengesPrefs) {
   const out: { date: string; xp: number; label: string }[] = [];
   const all = [...(p.active ?? []).map((a) => ({ ...a })), ...(p.history ?? [])] as (Active | Finished)[];
-  for (const a of all) for (const [date] of Object.entries((a as Active).log ?? {})) if (!isRest(a as Active, date) && dayDone(a as Active, date, p.custom)) out.push({ date, xp: DAY_XP + surprise(a.id, date), label: `Desafio ${def(a.id, p.custom)?.name ?? ""}: dia cumprido` });
+  for (const a of all) for (const [date] of Object.entries((a as Active).log ?? {})) if (dayDone(a as Active, date, p.custom)) out.push({ date, xp: DAY_XP + surprise(a.id, date), label: `Desafio ${def(a.id, p.custom)?.name ?? ""}: dia cumprido` });
   for (const h of p.history ?? []) if (h.ok) out.push({ date: h.end, xp: tierOf(h.days).xp, label: `Medalha ${tierOf(h.days).name}: ${def(h.id, p.custom)?.name ?? ""}` });
   return out;
 }
@@ -177,7 +177,7 @@ export function surprise(id: string, date: string) {
 export function sanitize(p: ChallengesPrefs): ChallengesPrefs {
   const custom = (p.custom ?? []).filter((c) => c && c.id && Array.isArray(c.items) && c.items.length > 0 && CATS[c.cat]);
   const okDays = (d: unknown) => TIERS.some((t) => t.days === d);
-  const fix = <T extends Active>(a: T): T => ({ ...a, log: a.log && typeof a.log === "object" ? a.log : {}, restDays: Array.isArray(a.restDays) ? a.restDays : [], restDow: Array.isArray(a.restDow) ? a.restDow : [] });
+  const fix = <T extends Active>(a: T): T => ({ ...a, log: a.log && typeof a.log === "object" ? a.log : {} });
   const active = (p.active ?? []).filter((a) => a && def(a.id, custom) && okDays(a.days) && /^\d{4}-\d{2}-\d{2}$/.test(a.start ?? "")).map(fix);
   const history = (p.history ?? []).filter((h) => h && h.id && okDays(h.days)).map(fix);
   return { ...p, custom, active, history };
@@ -326,10 +326,3 @@ export const GOALS: Record<string, string> = {
 };
 export const goalOf = (c: ChallengeDef) => GOALS[c.id] ?? c.goal ?? c.desc;
 
-/** Descanso: 1 dia de folga a cada N dias (0 = sem descanso). Dia de descanso conta como cumprido. */
-export const REST_OPTIONS = [{ v: 0, l: "Sem descanso" }, { v: 3, l: "1 a cada 3" }, { v: 4, l: "1 a cada 4" }, { v: 7, l: "1 por semana" }] as const;
-export const isRest = (a: { start: string; rest?: number }, date: string) => {
-  if (!a.rest) return false;
-  const i = Math.round((Date.parse(date + "T12:00:00Z") - Date.parse(a.start + "T12:00:00Z")) / 864e5);
-  return i >= 0 && (i + 1) % a.rest === 0;
-};

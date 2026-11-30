@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { abandonChallenge, deleteCustom, startChallenge, startKit } from "@/app/(app)/desafios/actions";
-import { CATALOG, CATS, KITS, REST_OPTIONS, goalOf, isRest, MAX_ACTIVE, TIERS, daysDone, def, medals, recommend, scaled, shieldsFor, status, tierOf, totals, unlocked, type Active, type Category, type ChallengeDef, type ChallengesPrefs, type Finished, type TierDays } from "@/lib/challenges";
+import { CATALOG, CATS, KITS, goalOf, MAX_ACTIVE, TIERS, daysDone, def, medals, recommend, scaled, shieldsFor, status, tierOf, totals, unlocked, type Active, type Category, type ChallengeDef, type ChallengesPrefs, type Finished, type TierDays } from "@/lib/challenges";
 import { ChallengeToday } from "./parts";
 import { ART, Ceremony, Film, MedalArt, PosterArt, useArt } from "./cinema";
 import { Builder } from "./builder";
@@ -195,7 +195,7 @@ export function ChallengesView({ data, today, earned = [] }: { data: ChallengesP
         {open && <Trailer c={open} level={open.cat === "vida" ? 90 : level} initial={open.cat === "vida" ? Math.min(dur, 30) as TierDays : dur} best={best.get(open.id)} isActive={active.some((a) => a.id === open.id)} full={active.length >= MAX_ACTIVE} pending={pending} onClose={() => setOpen(null)}
           remind={remind} setRemind={setRemind} data={data}
           onDelete={open.cat === "vida" ? () => start(async () => { const e = await deleteCustom(open.id); if (e) setErr(e); else setOpen(null); }) : undefined}
-          onStart={(days, rest) => start(async () => { const e = await startChallenge(open.id, days, remind, rest); if (e) setErr(e); else { setErr(""); setOpen(null); setTab("ativos"); } })} />}
+          onStart={(days) => start(async () => { const e = await startChallenge(open.id, days, remind); if (e) setErr(e); else { setErr(""); setOpen(null); setTab("ativos"); } })} />}
         {build && <FullSheet title="Monte seu desafio" onClose={() => setBuild(false)}><Builder onDone={() => { setBuild(false); setCat("vida"); }} /></FullSheet>}
       </AnimatePresence>
       {ceremony.length > 0 && <Ceremony items={ceremony} custom={custom} onClose={() => setCeremony([])} />}
@@ -221,12 +221,12 @@ function Scene({ a, today, onAbandon, pending, data }: { a: Active; today: strin
         </div>
       </div>
       <div className="mt-3 flex gap-[3px]" aria-hidden>
-        {Array.from({ length: a.days }, (_, i) => { const d = new Date(Date.parse(a.start + "T12:00:00Z") + i * 864e5).toISOString().slice(0, 10), rest = isRest(a, d), ok = !rest && d <= today && c.items.every((it) => (a.log[d]?.[it.key] ?? 0) >= scaled(it, a.days).target);
-          return <i key={i} className="h-1.5 flex-1 rounded-[2px]" title={rest ? "descanso" : undefined} style={{ background: rest ? "rgba(255,255,255,.22)" : ok ? color : d < today ? "rgba(255,69,58,.5)" : d === today ? "rgba(255,255,255,.5)" : "rgba(255,255,255,.08)", opacity: rest ? 0.6 : 1 }} />; })}
+        {Array.from({ length: a.days }, (_, i) => { const d = new Date(Date.parse(a.start + "T12:00:00Z") + i * 864e5).toISOString().slice(0, 10), ok = d <= today && c.items.every((it) => (a.log[d]?.[it.key] ?? 0) >= scaled(it, a.days).target);
+          return <i key={i} className="h-1.5 flex-1 rounded-[2px]" style={{ background: ok ? color : d < today ? "rgba(255,69,58,.5)" : d === today ? "rgba(255,255,255,.5)" : "rgba(255,255,255,.08)" }} />; })}
       </div>
       <div className="mt-2 flex justify-between text-[11px] text-white/45">
         <span>{st.done} {st.done === 1 ? "dia cumprido" : "dias cumpridos"}</span>
-        <span>{a.rest ? `descanso 1 a cada ${a.rest} · ` : ""}{st.shields ? `${st.shieldsLeft} de ${st.shields} escudos` : "sem escudos"}</span>
+        <span>{st.shields ? `${st.shieldsLeft} de ${st.shields} escudos` : "sem escudos"}</span>
       </div>
       <div className="mt-4"><ChallengeToday a={a} today={today} custom={data.custom} /></div>
       {tot.length > 0 && (
@@ -240,9 +240,8 @@ function Scene({ a, today, onAbandon, pending, data }: { a: Active; today: strin
 }
 
 /** Abertura de um desafio: o pôster cresce para a tela inteira e as metas entram como créditos. */
-function Trailer({ c, level, initial, best, isActive, full, pending, onClose, onStart, remind, setRemind, onDelete, data }: { c: ChallengeDef; level: TierDays; initial: TierDays; best?: number; isActive: boolean; full: boolean; pending: boolean; onClose: () => void; onStart: (d: TierDays, rest: number) => void; remind: string | null; setRemind: (v: string | null) => void; onDelete?: () => void; data: ChallengesPrefs }) {
+function Trailer({ c, level, initial, best, isActive, full, pending, onClose, onStart, remind, setRemind, onDelete, data }: { c: ChallengeDef; level: TierDays; initial: TierDays; best?: number; isActive: boolean; full: boolean; pending: boolean; onClose: () => void; onStart: (d: TierDays) => void; remind: string | null; setRemind: (v: string | null) => void; onDelete?: () => void; data: ChallengesPrefs }) {
   const [days, setDays] = useState<TierDays>(initial);
-  const [rest, setRest] = useState<number>(c.intense ? 4 : 0);
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); const k = (e: KeyboardEvent) => e.key === "Escape" && onClose(); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [onClose]);
   const t = tierOf(days), color = CATS[c.cat].color;
@@ -275,16 +274,6 @@ function Trailer({ c, level, initial, best, isActive, full, pending, onClose, on
             </button>); })}
         </div>
 
-        <p className="mt-8 text-[10px] font-bold tracking-[.35em] text-white/45">DESCANSO</p>
-        <div className="mt-2 grid grid-cols-4 gap-1.5">
-          {REST_OPTIONS.map((o) => (
-            <button key={o.v} onClick={() => setRest(o.v)} aria-pressed={rest === o.v} className="relative min-h-11 rounded-[10px] border border-white/10 text-[12px]">
-              {rest === o.v && <motion.span layoutId="rest-pick" className="absolute inset-0 rounded-[10px] bg-white" transition={spring} />}
-              <span className={`relative ${rest === o.v ? "text-black font-semibold" : "text-white/70"}`}>{o.l}</span>
-            </button>))}
-        </div>
-        <p className="mt-1.5 text-[11.5px] text-white/45">{rest ? `${Math.floor(days / rest)} dias de descanso em ${days}; eles contam como cumpridos.` : c.intense ? "Protocolo intenso: considere 1 descanso a cada 3 ou 4 dias." : "Todos os dias valem."}</p>
-
         <p className="mt-8 text-[10px] font-bold tracking-[.35em] text-white/45">META DIÁRIA</p>
         <ul className="mt-2">
           {c.items.map((raw, i) => { const it = scaled(raw, days); return (
@@ -308,7 +297,7 @@ function Trailer({ c, level, initial, best, isActive, full, pending, onClose, on
           </div>
         </div>
         <p className="mt-6 text-[12px] leading-relaxed text-white/45">Cada dia cumprido vale XP e uma recompensa-surpresa. Escudos perdoam dias falhados; acabaram os escudos, o desafio termina.{best ? ` Sua melhor medalha aqui: ${tierOf(best).name}.` : ""}</p>
-        <motion.button whileTap={{ scale: 0.98 }} className="mt-6 w-full min-h-14 rounded-[12px] bg-white text-[15px] font-semibold text-black disabled:opacity-40" disabled={pending || isActive || full} onClick={() => onStart(days, rest)}>
+        <motion.button whileTap={{ scale: 0.98 }} className="mt-6 w-full min-h-14 rounded-[12px] bg-white text-[15px] font-semibold text-black disabled:opacity-40" disabled={pending || isActive || full} onClick={() => onStart(days)}>
           {isActive ? "Já está em andamento" : full ? `Limite de ${MAX_ACTIVE} desafios ativos` : `Começar · ${days} dias`}
         </motion.button>
         {onDelete && !isActive && <button className="mt-3 w-full min-h-11 text-[13px] text-white/45" disabled={pending} onClick={() => { if (confirm(`Apagar o desafio “${c.name}”?`)) onDelete(); }}>Apagar este desafio</button>}
