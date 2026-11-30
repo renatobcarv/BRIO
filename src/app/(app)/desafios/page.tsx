@@ -12,5 +12,5 @@ export default async function Desafios() {
   // Fecha desafios encerrados (medalha ou fim por falta de escudos) ao abrir a aba.
   const s = settle((prefs.challenges ?? {}) as ChallengesPrefs, today);
   if (s.changed) await sb.from("settings").update({ prefs: { ...prefs, challenges: s.p } }).not("id", "is", null);
-  return <ChallengesView data={s.p} today={today} />;
+  return <ChallengesView data={s.p} today={today} earned={s.earned} />;
 }
