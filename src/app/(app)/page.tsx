@@ -11,6 +11,8 @@ import { Greeting } from "@/components/home/greeting";
 import { Partner } from "@/components/home/partner";
 import { Streak } from "@/components/home/streak";
 import type { QuestPrefs } from "@/lib/quest";
+import type { Program } from "@/lib/training";
+import type { Workout } from "@/components/body/training-core";
 import { settle, type ChallengesPrefs } from "@/lib/challenges";
 import type { CleanPrefs } from "@/lib/challenge";
 import { addDays, brl, monthLabel, monthStart, todayISO, toHMM } from "@/lib/date";
@@ -138,6 +140,16 @@ export default async function Hoje() {
   const dailyText = s.daily_text_date === today ? s.daily_text ?? "" : "";
   const game = await loadGame(sb, s, today);
 
+  // Treino do dia na Missão diária: mesma sessão da tela de Treino (campanha ativa + histórico recente para o Mestre).
+  const since = addDays(today, -42);
+  const [progQ, wkQ] = await Promise.all([
+    sb.from("training_programs").select("*").eq("active", true).maybeSingle(),
+    sb.from("workouts").select("id,date,split_label,notes,duration_min,planned,program_id,week_no,phase,workout_sets(exercise,set_no,reps,kg,rpe)").gte("date", since).order("date", { ascending: false }).limit(60),
+  ]);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const wk = ((wkQ.error ? [] : wkQ.data ?? []) as any[]).map((w) => ({ ...w, sets: (w.workout_sets ?? []).map((x: { kg: unknown; rpe: unknown }) => ({ ...x, kg: Number(x.kg) || 0, rpe: x.rpe != null ? Number(x.rpe) : null })) }));
+  const training = { plan: s.workout_plan, program: progQ.error ? null : (progQ.data as Program | null) ?? null, workouts: wk as Workout[] };
+
   return (
     <XpProvider initialTotal={game.total} initialToday={game.today}>
       <div className="stagger home-dash">
@@ -166,6 +178,7 @@ export default async function Hoje() {
       {full && (() => { const ev = game.events.find((e) => e.stage === "ativo" || e.stage === "contagem"); return ev ? <Link href="/eventos" className="block mt-4"><EventCard e={ev} compact /></Link> : null; })()}
       <div className="mt-4"><QuickActions today={today} contacts={contactsQ.error ? [] : contactsQ.data ?? []} waterMl={ml} waterGoal={s.water_goal_ml} /></div>
       <div className="mt-4"><Checklist date={today} items={s.checklist} done={[...(byDay.get(today) ?? [])]} streak={count} best={best} agenda={agendaAll} google={googleOn} quest={((s.prefs as { quest?: QuestPrefs } | undefined)?.quest) ?? {}}
+        training={training}
         challenges={settle(((s.prefs as { challenges?: ChallengesPrefs } | undefined)?.challenges) ?? {}, today).p.active ?? []}
         custom={((s.prefs as { challenges?: ChallengesPrefs } | undefined)?.challenges?.custom) ?? []} /></div>
       </div>

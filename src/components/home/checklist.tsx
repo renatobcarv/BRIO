@@ -10,6 +10,10 @@ import { Sheet } from "@/components/kit";
 import type { ChecklistItem } from "@/lib/settings";
 import { useXp } from "@/components/game/xp";
 import { QuestSection, RED } from "./quest";
+import { TrainingToday } from "./training-today";
+import type { Workout } from "@/components/body/training-core";
+import type { Program } from "@/lib/training";
+import type { WorkoutPlan } from "@/lib/settings";
 import { ChallengeToday } from "@/components/challenges/parts";
 import type { Active, ChallengeDef } from "@/lib/challenges";
 import { questToday, type QuestPrefs } from "@/lib/quest";
@@ -71,7 +75,7 @@ function Editor({ items, onClose }: { items: ChecklistItem[]; onClose: () => voi
   );
 }
 
-export function Checklist({ date, items, done, streak = 0, best = 0, agenda = [], google = false, quest, challenges = [], custom = [] }: { date: string; items: ChecklistItem[]; done: string[]; streak?: number; best?: number; agenda?: Mission[]; google?: boolean; quest?: QuestPrefs; challenges?: Active[]; custom?: ChallengeDef[] }) {
+export function Checklist({ date, items, done, streak = 0, best = 0, agenda = [], google = false, quest, challenges = [], custom = [], training }: { date: string; items: ChecklistItem[]; done: string[]; streak?: number; best?: number; agenda?: Mission[]; google?: boolean; quest?: QuestPrefs; challenges?: Active[]; custom?: ChallengeDef[]; training?: { plan: WorkoutPlan; program: Program | null; workouts: Workout[] } }) {
   // Agenda do dia na mesma lista (to-do): marcar aqui marca na agenda; adicionar cria na agenda (e no Google, se conectado).
   const [ag, toggleAg] = useOptimistic(agenda, (l: Mission[], x: { id: string; done: boolean }) => l.map((m) => (m.id === x.id ? { ...m, done: x.done } : m)));
   const [nt, setNt] = useState(""), [tm, setTm] = useState(""), [agErr, setAgErr] = useState(""), [agBusy, startAg] = useTransition();
@@ -107,14 +111,17 @@ export function Checklist({ date, items, done, streak = 0, best = 0, agenda = []
     : run >= 3 ? { n: "CHAMA", a: "#ffcc66", heat: 2 }
     : run >= 1 ? { n: "AURORA", a: "#ffd28a", heat: 1 }
     : { n: "LUZ", a: "#f5f5f7", heat: 0 };
-  const penalty = quest ? questToday(quest, date).penalty : false;
+  // Com treino do plano, a missão de calistenia sai de cena (e a penalidade dela também).
+  const useQuest = !training && !!quest;
+  const penalty = useQuest ? questToday(quest!, date).penalty : false;
   const SYS = penalty ? RED : T.a;
 
   // Progresso das duas frentes: treino/desafios (anel externo) e hábitos/rotina (anel interno).
-  const qt = quest ? questToday(quest, date) : null;
+  const qt = useQuest ? questToday(quest!, date) : null;
+  const trainedToday = !!training?.workouts.some((w) => w.date === date);
   const chDone = challenges.filter((a) => status(a, date, custom).todayDone).length;
-  const trainParts = (qt ? 1 : 0) + challenges.length;
-  const trainPct = trainParts ? ((qt ? qt.pct : 0) + chDone) / trainParts : 0;
+  const trainParts = (qt || training ? 1 : 0) + challenges.length;
+  const trainPct = trainParts ? ((qt ? qt.pct : training ? (trainedToday ? 1 : 0) : 0) + chDone) / trainParts : 0;
   const agN = ag.length, agDone = ag.filter((m) => m.done).length;
   const habitPct = (items.length + agN) ? (doneCount + agDone) / (items.length + agN) : 0;
   const [tab, setTab] = useState<"treino" | "rotina">("treino");
@@ -175,7 +182,7 @@ export function Checklist({ date, items, done, streak = 0, best = 0, agenda = []
           <motion.div key={tab} initial={{ opacity: 0, x: tab === "treino" ? -14 : 14 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: tab === "treino" ? 14 : -14 }} transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}>
             {tab === "treino" ? (
               <div>
-                {quest && <QuestSection today={date} data={quest} color={SYS} />}
+                {training ? <TrainingToday today={date} plan={training.plan} program={training.program} workouts={training.workouts} color={SYS} /> : quest && <QuestSection today={date} data={quest} color={SYS} />}
                 {challenges.length > 0 ? <>
                   <div className="flex items-baseline justify-between mt-5 mb-2"><p className="label !text-[9px]">Desafios de hoje · {chDone}/{challenges.length}</p><Link href="/desafios" className="label !text-[9px] underline underline-offset-4">desafios</Link></div>
                   <div className="grid gap-2">{challenges.map((a) => <ChallengeToday key={a.id} a={a} today={date} compact custom={custom} />)}</div>
