@@ -166,7 +166,8 @@ export default async function Hoje() {
       {full && (() => { const ev = game.events.find((e) => e.stage === "ativo" || e.stage === "contagem"); return ev ? <Link href="/eventos" className="block mt-4"><EventCard e={ev} compact /></Link> : null; })()}
       <div className="mt-4"><QuickActions today={today} contacts={contactsQ.error ? [] : contactsQ.data ?? []} waterMl={ml} waterGoal={s.water_goal_ml} /></div>
       <div className="mt-4"><Checklist date={today} items={s.checklist} done={[...(byDay.get(today) ?? [])]} streak={count} best={best} agenda={agendaAll} google={googleOn} quest={((s.prefs as { quest?: QuestPrefs } | undefined)?.quest) ?? {}}
-        challenges={settle(((s.prefs as { challenges?: ChallengesPrefs } | undefined)?.challenges) ?? {}, today).p.active ?? []} /></div>
+        challenges={settle(((s.prefs as { challenges?: ChallengesPrefs } | undefined)?.challenges) ?? {}, today).p.active ?? []}
+        custom={((s.prefs as { challenges?: ChallengesPrefs } | undefined)?.challenges?.custom) ?? []} /></div>
       </div>
       <div className="dash-side min-w-0">
       {full && game.petReady && <PetCard p={(game.pet as PetView | null) ?? null} />}

@@ -1,11 +1,11 @@
 // Desafios: catálogo de 80 protocolos, níveis de duração que se desbloqueiam e medalhas.
 // Estado em settings.prefs.challenges. Lógica pura e testável.
 
-export type CItem = { key: string; label: string; target: number; unit: string; step: number; check?: boolean };
-export type Category = "calistenia" | "militar" | "condicionamento" | "forca" | "hibrido" | "estudos" | "alimentacao" | "leitura";
+export type CItem = { key: string; label: string; target: number; unit: string; step: number; check?: boolean; fixed?: boolean };
+export type Category = "calistenia" | "militar" | "condicionamento" | "forca" | "hibrido" | "estudos" | "alimentacao" | "leitura" | "vida";
 export type ChallengeDef = { id: string; n: number; name: string; cat: Category; desc: string; items: CItem[]; intense?: boolean };
 
-export const CATS: Record<Category, { label: string; color: string; group: "Físico" | "Estudos" | "Alimentação" | "Leitura" }> = {
+export const CATS: Record<Category, { label: string; color: string; group: "Físico" | "Estudos" | "Alimentação" | "Leitura" | "Vida" }> = {
   calistenia: { label: "Calistenia", color: "#ffb21e", group: "Físico" },
   militar: { label: "Preparação militar", color: "#c9a227", group: "Físico" },
   condicionamento: { label: "Condicionamento", color: "#30d158", group: "Físico" },
@@ -14,6 +14,7 @@ export const CATS: Record<Category, { label: string; color: string; group: "Fís
   estudos: { label: "Estudos", color: "#409cff", group: "Estudos" },
   alimentacao: { label: "Alimentação", color: "#34c759", group: "Alimentação" },
   leitura: { label: "Leitura", color: "#ffcc66", group: "Leitura" },
+  vida: { label: "Meus desafios", color: "#bf8cff", group: "Vida" },
 };
 
 const r = (key: string, label: string, target: number, step = 10): CItem => ({ key, label, target, unit: "reps", step });
@@ -123,15 +124,16 @@ export const shieldsFor = (days: number) => (days >= 90 ? 4 : days >= 60 ? 3 : d
 
 export type Active = { id: string; days: TierDays; start: string; log: Record<string, Record<string, number>> };
 export type Finished = Active & { end: string; ok: boolean };
-export type ChallengesPrefs = { active?: Active[]; history?: Finished[] };
+export type ChallengesPrefs = { active?: Active[]; history?: Finished[]; custom?: ChallengeDef[]; remind?: string | null };
 
 const add = (d: string, n: number) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 const roundTo = (x: number, step: number) => Math.max(step, Math.round(x / step) * step);
-export const def = (id: string) => CATALOG.find((c) => c.id === id);
+/** Busca no catálogo e nos desafios criados pela pessoa. */
+export const def = (id: string, custom: ChallengeDef[] = []) => CATALOG.find((c) => c.id === id) ?? custom.find((c) => c.id === id);
 
 /** Meta do item no nível escolhido: o de 7 dias começa leve e o de 90 é o protocolo completo. */
 export function scaled(it: CItem, days: number): CItem {
-  if (it.check) return it;
+  if (it.check || it.fixed) return it;
   const t = roundTo(it.target * tierOf(days).intensity, it.step);
   return { ...it, target: +t.toFixed(2) };
 }
@@ -144,24 +146,24 @@ export function unlocked(h: ChallengesPrefs): TierDays {
   return max;
 }
 
-const dayDone = (a: Active, date: string) => { const c = def(a.id); if (!c) return false; const l = a.log[date] ?? {}; return c.items.every((it) => (l[it.key] ?? 0) >= scaled(it, a.days).target); };
+const dayDone = (a: Active, date: string, custom: ChallengeDef[] = []) => { const c = def(a.id, custom); if (!c) return false; const l = a.log[date] ?? {}; return c.items.every((it) => (l[it.key] ?? 0) >= scaled(it, a.days).target); };
 
 /** Situação de um desafio ativo hoje. */
-export function status(a: Active, today: string) {
+export function status(a: Active, today: string, custom: ChallengeDef[] = []) {
   const end = add(a.start, a.days - 1), last = today > end ? end : today;
   let done = 0, missed = 0;
-  for (let d = a.start; d <= last; d = add(d, 1)) { if (dayDone(a, d)) done++; else if (d < today) missed++; }
+  for (let d = a.start; d <= last; d = add(d, 1)) { if (dayDone(a, d, custom)) done++; else if (d < today) missed++; }
   const shields = shieldsFor(a.days), day = Math.min(a.days, Math.round((Date.parse(today) - Date.parse(a.start)) / 864e5) + 1);
   const failed = missed > shields, finished = !failed && done + Math.min(missed, shields) >= a.days;
-  return { day, done, missed, shields, shieldsLeft: Math.max(0, shields - missed), failed, finished, todayDone: dayDone(a, today), end, pct: done / a.days };
+  return { day, done, missed, shields, shieldsLeft: Math.max(0, shields - missed), failed, finished, todayDone: dayDone(a, today, custom), end, pct: done / a.days };
 }
 
 /** XP: cada dia cumprido de um desafio + bônus do nível ao concluir. */
 export function challengesXp(p: ChallengesPrefs) {
   const out: { date: string; xp: number; label: string }[] = [];
   const all = [...(p.active ?? []).map((a) => ({ ...a })), ...(p.history ?? [])] as (Active | Finished)[];
-  for (const a of all) for (const [date] of Object.entries((a as Active).log ?? {})) if (dayDone(a as Active, date)) out.push({ date, xp: DAY_XP + surprise(a.id, date), label: `Desafio ${def(a.id)?.name ?? ""}: dia cumprido` });
-  for (const h of p.history ?? []) if (h.ok) out.push({ date: h.end, xp: tierOf(h.days).xp, label: `Medalha ${tierOf(h.days).name}: ${def(h.id)?.name ?? ""}` });
+  for (const a of all) for (const [date] of Object.entries((a as Active).log ?? {})) if (dayDone(a as Active, date, p.custom)) out.push({ date, xp: DAY_XP + surprise(a.id, date), label: `Desafio ${def(a.id, p.custom)?.name ?? ""}: dia cumprido` });
+  for (const h of p.history ?? []) if (h.ok) out.push({ date: h.end, xp: tierOf(h.days).xp, label: `Medalha ${tierOf(h.days).name}: ${def(h.id, p.custom)?.name ?? ""}` });
   return out;
 }
 
@@ -172,15 +174,15 @@ export function surprise(id: string, date: string) {
 }
 
 /** Fecha desafios encerrados: concluídos viram medalha; os que estouraram os escudos vão para o histórico como não concluídos. */
-export function settle(p: ChallengesPrefs, today: string): { p: ChallengesPrefs; changed: boolean; earned: Finished[] } {
-  const keep: Active[] = [], hist = [...(p.history ?? [])], earned: Finished[] = [];
+export function settle(p: ChallengesPrefs, today: string): { p: ChallengesPrefs; changed: boolean; earned: Finished[]; failed: string[] } {
+  const keep: Active[] = [], hist = [...(p.history ?? [])], earned: Finished[] = [], failed: string[] = [];
   for (const a of p.active ?? []) {
-    const s = status(a, today);
-    if (s.finished || s.failed) { const f = { ...a, end: s.finished ? today : a.start, ok: s.finished }; hist.push(f); if (s.finished) earned.push(f); }
+    const s = status(a, today, p.custom);
+    if (s.finished || s.failed) { const f = { ...a, end: s.finished ? today : a.start, ok: s.finished }; hist.push(f); if (s.finished) earned.push(f); else failed.push(a.id); }
     else keep.push(a);
   }
   const changed = keep.length !== (p.active ?? []).length;
-  return { p: { active: keep, history: hist.slice(-200) }, changed, earned };
+  return { p: { ...p, active: keep, history: hist.slice(-200) }, changed, earned, failed };
 }
 
 /** Medalhas: o melhor nível concluído de cada desafio. */
@@ -189,3 +191,41 @@ export function medals(p: ChallengesPrefs) {
   for (const h of p.history ?? []) if (h.ok && (!best.has(h.id) || best.get(h.id)!.days < h.days)) best.set(h.id, h);
   return [...best.values()];
 }
+
+/** Volume acumulado por item de um desafio (todas as tentativas): "você já fez 1.240 flexões". */
+export function totals(id: string, p: ChallengesPrefs) {
+  const c = def(id, p.custom); if (!c) return [];
+  const runs = [...(p.active ?? []), ...(p.history ?? [])].filter((a) => a.id === id);
+  return c.items.filter((it) => !it.check).map((it) => ({ ...it, total: runs.reduce((acc, a) => acc + Object.values(a.log ?? {}).reduce((x, day) => x + (day[it.key] ?? 0), 0), 0) }));
+}
+/** Dias cumpridos somando todas as tentativas de um desafio. */
+export const daysDone = (id: string, p: ChallengesPrefs) => [...(p.active ?? []), ...(p.history ?? [])].filter((a) => a.id === id).reduce((n, a) => n + Object.keys(a.log ?? {}).filter((d) => dayDone(a, d, p.custom)).length, 0);
+
+/** Kits prontos: combinações equilibradas para começar sem paralisia de escolha. */
+export const KITS: { id: string; name: string; desc: string; ids: string[] }[] = [
+  { id: "guerreiro", name: "Kit Guerreiro", desc: "Corpo, mente e prato: um físico, uma leitura, uma alimentação.", ids: ["c26", "c61", "c48"] },
+  { id: "monge", name: "Kit Monge", desc: "Silêncio e profundidade: estudo focado, leitura e comida consciente.", ids: ["c31", "c63", "c59"] },
+  { id: "atleta", name: "Kit Atleta", desc: "Performance: treino híbrido, proteína e hidratação.", ids: ["c25", "c48", "c49"] },
+  { id: "recomeco", name: "Kit Recomeço", desc: "Leve para criar ritmo: 10 mil passos, 10 páginas, zero refrigerante.", ids: ["c18", "c32", "c52"] },
+];
+
+/** Próximo desafio natural: mesmo grupo, um passo além do último concluído; senão um de outra área para equilibrar. */
+export function recommend(p: ChallengesPrefs): ChallengeDef | null {
+  const done = (p.history ?? []).filter((h) => h.ok), activeIds = new Set((p.active ?? []).map((a) => a.id)), doneIds = new Set(done.map((h) => h.id));
+  const free = (c: ChallengeDef) => !activeIds.has(c.id) && !doneIds.has(c.id);
+  const last = done.at(-1), lastDef = last && def(last.id, p.custom);
+  if (lastDef && lastDef.cat !== "vida") { const next = CATALOG.find((c) => c.cat === lastDef.cat && c.n > lastDef.n && free(c)) ?? CATALOG.find((c) => c.cat === lastDef.cat && free(c)); if (next) return next; }
+  const groups = new Set([...(p.active ?? []), ...done].map((a) => def(a.id, p.custom)?.cat).filter(Boolean).map((c) => CATS[c as Category].group));
+  return CATALOG.find((c) => !groups.has(CATS[c.cat].group) && free(c)) ?? CATALOG.find(free) ?? null;
+}
+
+/** Áreas da vida para o "Monte seu desafio" com sugestões de metas. */
+export const LIFE_AREAS: { key: string; label: string; ideas: CItem[] }[] = [
+  { key: "corpo", label: "Corpo", ideas: [r("flex", "Flexões", 30), km("run", "Corrida", 2), min("mob", "Mobilidade", 10)] },
+  { key: "mente", label: "Mente", ideas: [min("estudo", "Estudo focado", 60, 15), pg("pag", "Páginas lidas", 10), ok("sem_redes", "Manhã sem redes sociais")] },
+  { key: "espiritual", label: "Espiritual", ideas: [{ key: "cap", label: "Capítulos da Bíblia", target: 1, unit: "", step: 1 }, min("oracao", "Oração e meditação", 10), ok("gratidao", "Gratidão escrita")] },
+  { key: "financas", label: "Finanças", ideas: [ok("gastos", "Gastos registrados"), ok("sem_compra", "Nenhuma compra por impulso"), { key: "guardar", label: "Guardar", target: 10, unit: "R$", step: 5 }] },
+  { key: "relacoes", label: "Relações", ideas: [ok("ligar", "Falar com alguém que amo"), ok("presente", "Jantar sem celular"), ok("elogio", "Um elogio sincero")] },
+  { key: "habitos", label: "Hábitos", ideas: [ok("acordar", "Acordar no horário"), { key: "agua", label: "Água", target: 3, unit: "L", step: 0.25 }, ok("dormir", "Dormir antes das 23h")] },
+  { key: "trabalho", label: "Trabalho", ideas: [min("deep", "Trabalho profundo", 90, 15), ok("prioridade", "Prioridade nº 1 feita"), ok("inbox", "Caixa de entrada zerada")] },
+];

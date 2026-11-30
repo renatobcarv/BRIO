@@ -12,7 +12,7 @@ import type { ChecklistItem } from "@/lib/settings";
 import { useXp } from "@/components/game/xp";
 import { QuestSection, RED } from "./quest";
 import { ChallengeToday } from "@/components/challenges/parts";
-import type { Active } from "@/lib/challenges";
+import type { Active, ChallengeDef } from "@/lib/challenges";
 import { questToday, type QuestPrefs } from "@/lib/quest";
 
 const GOLD = "#ffb21e";
@@ -70,7 +70,7 @@ function Editor({ items, onClose }: { items: ChecklistItem[]; onClose: () => voi
   );
 }
 
-export function Checklist({ date, items, done, streak = 0, best = 0, agenda = [], google = false, quest, challenges = [] }: { date: string; items: ChecklistItem[]; done: string[]; streak?: number; best?: number; agenda?: Mission[]; google?: boolean; quest?: QuestPrefs; challenges?: Active[] }) {
+export function Checklist({ date, items, done, streak = 0, best = 0, agenda = [], google = false, quest, challenges = [], custom = [] }: { date: string; items: ChecklistItem[]; done: string[]; streak?: number; best?: number; agenda?: Mission[]; google?: boolean; quest?: QuestPrefs; challenges?: Active[]; custom?: ChallengeDef[] }) {
   // Agenda do dia na mesma lista (to-do): marcar aqui marca na agenda; adicionar cria na agenda (e no Google, se conectado).
   const [ag, toggleAg] = useOptimistic(agenda, (l: Mission[], x: { id: string; done: boolean }) => l.map((m) => (m.id === x.id ? { ...m, done: x.done } : m)));
   const [nt, setNt] = useState(""), [tm, setTm] = useState(""), [agErr, setAgErr] = useState(""), [agBusy, startAg] = useTransition();
@@ -170,7 +170,7 @@ export function Checklist({ date, items, done, streak = 0, best = 0, agenda = []
 
         {challenges.length > 0 && <>
           <div className="flex items-baseline justify-between mt-5 mb-2"><p className="label !text-[9px]">Desafios de hoje</p><Link href="/desafios" className="label !text-[9px] underline underline-offset-4">desafios</Link></div>
-          <div className="grid gap-2">{challenges.map((a) => <ChallengeToday key={a.id} a={a} today={date} compact />)}</div>
+          <div className="grid gap-2">{challenges.map((a) => <ChallengeToday key={a.id} a={a} today={date} compact custom={custom} />)}</div>
         </>}
 
         <div className="flex items-baseline justify-between mt-5 mb-2"><p className="label !text-[9px] min-w-0">Agenda de hoje{google ? " · Google Agenda" : ""}</p><Link href="/agenda" className="label !text-[9px] underline underline-offset-4">agenda</Link></div>

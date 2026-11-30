@@ -3,7 +3,7 @@ import { useRef, useState, useTransition } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { setChallengeCount } from "@/app/(app)/desafios/actions";
 import { useXp } from "@/components/game/xp";
-import { CATS, DAY_XP, def, scaled, status, surprise, tierOf, type Active } from "@/lib/challenges";
+import { CATS, DAY_XP, def, scaled, status, surprise, tierOf, type Active, type ChallengeDef } from "@/lib/challenges";
 
 const spring = { type: "spring", stiffness: 300, damping: 28 } as const;
 const fmt = (n: number) => (Number.isInteger(n) ? n.toLocaleString("pt-BR") : n.toFixed(2).replace(/0+$/, "").replace(".", ","));
@@ -23,19 +23,19 @@ export function Medal({ days, size = 56, locked = false, glow = true }: { days: 
 }
 
 /** O que falta hoje num desafio ativo, com registro rápido. Usado na aba e na Missão diária. */
-export function ChallengeToday({ a: a0, today, compact = false }: { a: Active; today: string; compact?: boolean }) {
-  const c = def(a0.id)!, color = CATS[c.cat].color;
+export function ChallengeToday({ a: a0, today, compact = false, custom = [] }: { a: Active; today: string; compact?: boolean; custom?: ChallengeDef[] }) {
+  const c = def(a0.id, custom)!, color = CATS[c.cat].color;
   const [a, setA] = useState(a0);
   const [, start] = useTransition();
   const { gain } = useXp();
   const [bonus, setBonus] = useState<number | null>(null);
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
-  const st = status(a, today);
+  const st = status(a, today, custom);
   const set = (key: string, v: number) => {
     const before = st.todayDone;
     const next = { ...a, log: { ...a.log, [today]: { ...(a.log[today] ?? {}), [key]: Math.max(0, v) } } };
     setA(next);
-    const after = status(next, today).todayDone;
+    const after = status(next, today, custom).todayDone;
     const s = surprise(a.id, today);
     if (!before && after) { gain(DAY_XP + s, `${c.name}: dia cumprido`, color); setBonus(s); setTimeout(() => setBonus(null), 2600); }
     if (before && !after) gain(-(DAY_XP + s));

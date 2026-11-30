@@ -2,10 +2,12 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { abandonChallenge, startChallenge } from "@/app/(app)/desafios/actions";
-import { CATALOG, CATS, MAX_ACTIVE, TIERS, def, medals, scaled, shieldsFor, status, tierOf, unlocked, type Category, type ChallengeDef, type ChallengesPrefs, type Finished, type TierDays } from "@/lib/challenges";
+import { abandonChallenge, deleteCustom, startChallenge, startKit } from "@/app/(app)/desafios/actions";
+import { CATALOG, CATS, KITS, MAX_ACTIVE, TIERS, daysDone, def, medals, recommend, scaled, shieldsFor, status, tierOf, totals, unlocked, type Active, type Category, type ChallengeDef, type ChallengesPrefs, type Finished, type TierDays } from "@/lib/challenges";
 import { ChallengeToday } from "./parts";
 import { ART, Ceremony, Film, MedalArt, PosterArt, useArt } from "./cinema";
+import { Builder } from "./builder";
+import { shareMedal } from "./share";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 const spring = { type: "spring", stiffness: 260, damping: 32 } as const;
@@ -20,13 +22,18 @@ export function ChallengesView({ data, today, earned = [] }: { data: ChallengesP
   const [cat, setCat] = useState<Category | "todos">("todos");
   const [q, setQ] = useState("");
   const norm = (x: string) => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  const shown = CATALOG.filter((c) => !q.trim() || norm(c.name + " " + c.desc + " " + c.items.map((i) => i.label).join(" ")).includes(norm(q.trim())));
+  const custom = data.custom ?? [];
+  const [build, setBuild] = useState(false);
+  const [kitMsg, setKitMsg] = useState("");
+  const shown = [...CATALOG, ...custom].filter((c) => !q.trim() || norm(c.name + " " + c.desc + " " + c.items.map((i) => i.label).join(" ")).includes(norm(q.trim())));
   const [err, setErr] = useState("");
   const [ceremony, setCeremony] = useState(earned);
   const [pending, start] = useTransition();
   const active = data.active ?? [], level = unlocked(data), won = medals(data);
   const best = useMemo(() => new Map(won.map((m) => [m.id, m.days])), [won]);
   const hero = useArt(ART.hero);
+  const rec = recommend(data);
+  const [remind, setRemind] = useState<string | null>(data.remind ?? "20:00");
 
   return (
     <div className="pb-8 min-w-0 overflow-x-clip">
@@ -65,18 +72,43 @@ export function ChallengesView({ data, today, earned = [] }: { data: ChallengesP
             </button>
           ) : (
             <div className="grid gap-10 mt-6">
-              {(() => { const st = active.map((x) => status(x, today)), ok = st.filter((x) => x.todayDone).length; return (
+              {(() => { const st = active.map((x) => status(x, today, custom)), ok = st.filter((x) => x.todayDone).length; return (
                 <div className="flex items-center justify-between rounded-[12px] border border-white/[.06] bg-white/[.02] px-4 py-3">
                   <div><p className="text-[10px] font-bold tracking-[.3em] text-white/45">HOJE</p><p className="text-[15px] mt-0.5">{ok === active.length ? "Tudo cumprido. Descanse com honra." : `Falta${active.length - ok > 1 ? "m" : ""} ${active.length - ok} de ${active.length}`}</p></div>
                   <p className="poster-title text-4xl">{ok}<span className="text-white/35 text-xl">/{active.length}</span></p>
                 </div>); })()}
-              {active.map((a) => <Scene key={a.id} a={a} today={today} pending={pending}
-                onAbandon={() => { const c = def(a.id)!; if (confirm(`Desistir de ${c.name}? Ele vai para o histórico como não concluído.`)) start(async () => { const e = await abandonChallenge(a.id); setErr(e ?? ""); }); }} />)}
+              {active.map((a) => <Scene key={a.id} a={a} today={today} pending={pending} data={data}
+                onAbandon={() => { const c = def(a.id, custom)!; if (confirm(`Desistir de ${c.name}? Ele vai para o histórico como não concluído.`)) start(async () => { const e = await abandonChallenge(a.id); setErr(e ?? ""); }); }} />)}
             </div>
           ))}
 
           {tab === "catalogo" && (
             <div className="mt-4 min-w-0">
+              {/* Monte o seu */}
+              <motion.button whileTap={{ scale: 0.98 }} onClick={() => setBuild(true)} className="relative mb-4 w-full overflow-hidden rounded-[12px] border border-[#bf8cff55] p-4 text-left" style={{ background: "radial-gradient(90% 120% at 100% 0%, #bf8cff2e, #0b0b0d 60%)" }}>
+                <p className="text-[10px] font-bold tracking-[.35em] text-[#bf8cff]">OU MONTE SEU DESAFIO</p>
+                <p className="poster-title text-3xl mt-1">Sua regra.<br />Qualquer área da vida.</p>
+                <p className="text-[12.5px] text-white/55 mt-2">Corpo, mente, espiritual, finanças, relações, hábitos ou trabalho: você define as metas do dia e a duração.</p>
+              </motion.button>
+              {rec && !q && (
+                <button onClick={() => setOpen(rec)} className="mb-4 flex w-full items-center gap-3 rounded-[12px] border border-white/[.06] bg-white/[.02] p-3 text-left">
+                  <span className="relative h-16 w-12 shrink-0 overflow-hidden rounded-[6px]"><PosterArt id={rec.id} cat={rec.cat} /></span>
+                  <span className="min-w-0 flex-1"><span className="block text-[10px] font-bold tracking-[.3em] text-white/45">PRÓXIMO PASSO PARA VOCÊ</span><span className="block font-semibold text-[15px] mt-0.5">{rec.name}</span><span className="block text-[12px] text-white/50 line-clamp-1">{rec.desc}</span></span>
+                  <span className="text-white/40">›</span>
+                </button>)}
+              {/* Kits prontos */}
+              <p className="text-[10px] font-bold tracking-[.35em] text-white/45">KITS PRONTOS · COMECE COM UM TOQUE</p>
+              <ul className="mt-2 mb-5 flex gap-2.5 overflow-x-auto pb-1 [scrollbar-width:none]">
+                {KITS.map((k) => (
+                  <li key={k.id} className="w-[230px] shrink-0 rounded-[12px] border border-white/[.07] bg-white/[.02] p-3">
+                    <p className="font-semibold text-[15px]">{k.name}</p>
+                    <p className="text-[12px] text-white/50 mt-0.5 line-clamp-2">{k.desc}</p>
+                    <p className="text-[11.5px] mt-2" style={{ color: "#ffb21e" }}>{k.ids.map((id) => def(id)?.name).join(" · ")}</p>
+                    <button className="mt-3 w-full min-h-10 rounded-[8px] bg-white text-[12.5px] font-semibold text-black disabled:opacity-40" disabled={pending}
+                      onClick={() => start(async () => { const e = await startKit(k.id, dur, remind); if (e) setKitMsg(e); else { setKitMsg(""); setTab("ativos"); } })}>Começar kit · {dur} dias</button>
+                  </li>))}
+              </ul>
+              {kitMsg && <p role="alert" className="-mt-3 mb-4 text-[12.5px] text-[#ff8a80]">{kitMsg}</p>}
               {/* Passo 1: duração */}
               <div className="rounded-[12px] border border-white/[.06] bg-white/[.02] p-3">
                 <p className="text-[10px] font-bold tracking-[.35em] text-white/45">1 · ESCOLHA A DURAÇÃO</p>
@@ -117,7 +149,7 @@ export function ChallengesView({ data, today, earned = [] }: { data: ChallengesP
                           <motion.button layoutId={`poster-${c.id}`} onClick={() => setOpen(c)} className="relative block w-full aspect-[3/4] overflow-hidden rounded-[10px] text-left" whileTap={{ scale: 0.97 }} transition={spring}>
                             <PosterArt id={c.id} cat={c.cat} />
                             <Film strength={0.6} />
-                            <span className="absolute left-3 top-3 text-[9px] font-bold tracking-[.25em] text-white/70">{nº(c.n)}{c.intense ? " · ⚡" : ""}</span>
+                            <span className="absolute left-3 top-3 text-[9px] font-bold tracking-[.25em] text-white/70">{c.n ? nº(c.n) : "MEU"}{c.intense ? " · ⚡" : ""}</span>
                             {best.get(c.id) && <span className="absolute right-2 top-2"><MedalArt days={best.get(c.id)!} size={22} /></span>}
                             {active.some((x) => x.id === c.id) && <span className="absolute right-2 top-2 rounded-full bg-white px-2 py-0.5 text-[9px] font-bold text-black">ATIVO</span>}
                             <span className="poster-title absolute inset-x-3 bottom-3 text-[21px]">{c.name}</span>
@@ -126,6 +158,7 @@ export function ChallengesView({ data, today, earned = [] }: { data: ChallengesP
                           <ul className="mt-2 grid gap-0.5 text-[11.5px] leading-snug">
                             {metrics.slice(0, 3).map((it) => <li key={it.key} className="flex justify-between gap-2"><span className="truncate text-white/60">{it.label}</span><span className="num shrink-0" style={{ color: CATS[k].color }}>{it.check ? "✓" : `${fmt(it.target)}${it.unit ? " " + it.unit : ""}`}</span></li>)}
                             {metrics.length > 3 && <li className="text-white/35">+{metrics.length - 3} meta{metrics.length - 3 > 1 ? "s" : ""}</li>}
+                            {daysDone(c.id, data) > 0 && <li className="text-white/40">{daysDone(c.id, data)} dias já cumpridos</li>}
                           </ul>
                           <button onClick={() => setOpen(c)} className="mt-2 w-full min-h-9 rounded-[8px] border border-white/12 text-[12px] font-semibold">{active.some((x) => x.id === c.id) ? "Ver progresso" : `Começar ${dur} dias`}</button>
                         </li>); })}
@@ -147,8 +180,9 @@ export function ChallengesView({ data, today, earned = [] }: { data: ChallengesP
                   {won.map((m, i) => (
                     <motion.div key={m.id} className="text-center" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05, ease: EASE }}>
                       <div className="mx-auto w-fit"><MedalArt days={m.days} size={64} /></div>
-                      <p className="mt-2 text-[12px] font-semibold leading-tight">{def(m.id)?.name}</p>
+                      <p className="mt-2 text-[12px] font-semibold leading-tight">{def(m.id, custom)?.name}</p>
                       <p className="text-[10px] tracking-[.15em]" style={{ color: tierOf(m.days).color }}>{tierOf(m.days).name.toUpperCase()}</p>
+                      <button className="mt-1 min-h-8 text-[11px] text-white/55 underline underline-offset-4" onClick={() => shareMedal(def(m.id, custom)?.name ?? "Desafio", m.days)}>compartilhar</button>
                     </motion.div>))}
                 </div>)}
             </div>
@@ -157,17 +191,20 @@ export function ChallengesView({ data, today, earned = [] }: { data: ChallengesP
       </AnimatePresence>
 
       <AnimatePresence>
-        {open && <Trailer c={open} level={level} initial={dur} best={best.get(open.id)} isActive={active.some((a) => a.id === open.id)} full={active.length >= MAX_ACTIVE} pending={pending} onClose={() => setOpen(null)}
-          onStart={(days) => start(async () => { const e = await startChallenge(open.id, days); if (e) setErr(e); else { setErr(""); setOpen(null); setTab("ativos"); } })} />}
+        {open && <Trailer c={open} level={open.cat === "vida" ? 90 : level} initial={open.cat === "vida" ? Math.min(dur, 30) as TierDays : dur} best={best.get(open.id)} isActive={active.some((a) => a.id === open.id)} full={active.length >= MAX_ACTIVE} pending={pending} onClose={() => setOpen(null)}
+          remind={remind} setRemind={setRemind} data={data}
+          onDelete={open.cat === "vida" ? () => start(async () => { const e = await deleteCustom(open.id); if (e) setErr(e); else setOpen(null); }) : undefined}
+          onStart={(days) => start(async () => { const e = await startChallenge(open.id, days, remind); if (e) setErr(e); else { setErr(""); setOpen(null); setTab("ativos"); } })} />}
+        {build && <FullSheet title="Monte seu desafio" onClose={() => setBuild(false)}><Builder onDone={() => { setBuild(false); setCat("vida"); }} /></FullSheet>}
       </AnimatePresence>
-      {ceremony.length > 0 && <Ceremony items={ceremony} onClose={() => setCeremony([])} />}
+      {ceremony.length > 0 && <Ceremony items={ceremony} custom={custom} onClose={() => setCeremony([])} />}
     </div>
   );
 }
 
 /** Desafio em andamento: o dia em números grandes, uma linha de progresso e o que falta hoje. */
-function Scene({ a, today, onAbandon, pending }: { a: import("@/lib/challenges").Active; today: string; onAbandon: () => void; pending: boolean }) {
-  const c = def(a.id)!, st = status(a, today), color = CATS[c.cat].color;
+function Scene({ a, today, onAbandon, pending, data }: { a: Active; today: string; onAbandon: () => void; pending: boolean; data: ChallengesPrefs }) {
+  const c = def(a.id, data.custom)!, st = status(a, today, data.custom), color = CATS[c.cat].color, tot = totals(a.id, data).filter((t) => t.total > 0);
   return (
     <section aria-label={c.name}>
       <div className="relative h-44 overflow-hidden rounded-[12px]">
@@ -175,7 +212,7 @@ function Scene({ a, today, onAbandon, pending }: { a: import("@/lib/challenges")
         <Film strength={0.8} />
         <div className="absolute inset-x-4 bottom-4 flex items-end justify-between">
           <div>
-            <p className="text-[9px] font-bold tracking-[.3em] text-white/60">{nº(c.n)} · {tierOf(a.days).name.toUpperCase()}</p>
+            <p className="text-[9px] font-bold tracking-[.3em] text-white/60">{c.n ? nº(c.n) : "MEU DESAFIO"} · {tierOf(a.days).name.toUpperCase()}</p>
             <p className="poster-title text-3xl mt-1">{c.name}</p>
           </div>
           <p className="shrink-0 whitespace-nowrap text-right leading-none"><span className="poster-title text-5xl">{String(st.day).padStart(2, "0")}</span><span className="num text-[13px] text-white/50"> / {a.days}</span></p>
@@ -186,14 +223,19 @@ function Scene({ a, today, onAbandon, pending }: { a: import("@/lib/challenges")
         <span>{st.done} {st.done === 1 ? "dia cumprido" : "dias cumpridos"}</span>
         <span>{st.shields ? `${st.shieldsLeft} de ${st.shields} escudos` : "sem escudos neste nível"}</span>
       </div>
-      <div className="mt-4"><ChallengeToday a={a} today={today} /></div>
+      <div className="mt-4"><ChallengeToday a={a} today={today} custom={data.custom} /></div>
+      {tot.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-white/55">
+          <span className="text-[10px] font-bold tracking-[.3em] text-white/35 w-full">VOCÊ JÁ FEZ</span>
+          {tot.map((t) => <span key={t.key}><b className="num text-white" style={{ color }}>{fmt(+t.total.toFixed(1))}</b> {t.unit || ""} {t.label.toLowerCase()}</span>)}
+        </div>)}
       <button className="mt-2 text-[12px] text-white/35 min-h-9" disabled={pending} onClick={onAbandon}>Desistir</button>
     </section>
   );
 }
 
 /** Abertura de um desafio: o pôster cresce para a tela inteira e as metas entram como créditos. */
-function Trailer({ c, level, initial, best, isActive, full, pending, onClose, onStart }: { c: ChallengeDef; level: TierDays; initial: TierDays; best?: number; isActive: boolean; full: boolean; pending: boolean; onClose: () => void; onStart: (d: TierDays) => void }) {
+function Trailer({ c, level, initial, best, isActive, full, pending, onClose, onStart, remind, setRemind, onDelete, data }: { c: ChallengeDef; level: TierDays; initial: TierDays; best?: number; isActive: boolean; full: boolean; pending: boolean; onClose: () => void; onStart: (d: TierDays) => void; remind: string | null; setRemind: (v: string | null) => void; onDelete?: () => void; data: ChallengesPrefs }) {
   const [days, setDays] = useState<TierDays>(initial);
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); const k = (e: KeyboardEvent) => e.key === "Escape" && onClose(); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [onClose]);
@@ -206,7 +248,7 @@ function Trailer({ c, level, initial, best, isActive, full, pending, onClose, on
         <Film />
         <button onClick={onClose} aria-label="Fechar" className="absolute right-4 top-[calc(env(safe-area-inset-top)+14px)] grid h-10 w-10 place-items-center rounded-full bg-black/50 backdrop-blur text-white/80">✕</button>
         <div className="absolute inset-x-5 bottom-6">
-          <motion.p className="text-[10px] font-bold tracking-[.4em]" style={{ color }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.35 }}>{nº(c.n)} · {CATS[c.cat].label.toUpperCase()}{c.intense ? " · INTENSO" : ""}</motion.p>
+          <motion.p className="text-[10px] font-bold tracking-[.4em]" style={{ color }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.35 }}>{c.n ? `${nº(c.n)} · ` : ""}{CATS[c.cat].label.toUpperCase()}{c.intense ? " · INTENSO" : ""}</motion.p>
           <motion.h2 className="poster-title text-[56px] mt-2" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4, duration: 0.8, ease: EASE }}>{c.name}</motion.h2>
           <motion.p className="mt-3 max-w-md text-[15px] text-white/70" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6 }}>{c.desc}</motion.p>
         </div>
@@ -235,10 +277,38 @@ function Trailer({ c, level, initial, best, isActive, full, pending, onClose, on
           {[[`${days}`, "dias"], [`+${t.xp}`, "XP ao concluir"], [`${shieldsFor(days)}`, "escudos"]].map(([v, l]) => (
             <div key={l}><p className="poster-title text-3xl">{v}</p><p className="mt-1 text-[10px] tracking-[.12em] text-white/40">{l.toUpperCase()}</p></div>))}
         </div>
+        {daysDone(c.id, data) > 0 && <p className="mt-6 text-[13px] text-white/60">Histórico: <b className="text-white">{daysDone(c.id, data)}</b> dias já cumpridos neste desafio.{totals(c.id, data).filter((t) => t.total > 0).map((t) => ` ${fmt(+t.total.toFixed(1))} ${t.unit} de ${t.label.toLowerCase()}.`).join("")}</p>}
+        <div className="mt-6 flex items-center justify-between gap-3 rounded-[12px] border border-white/[.08] p-3">
+          <div><p className="text-[14px]">Lembrete diário</p><p className="text-[11.5px] text-white/45">Entra na sua agenda com alarme, todos os dias do desafio.</p></div>
+          <div className="flex items-center gap-2">
+            {remind && <input type="time" className="field !min-h-10 w-[92px]" value={remind} onChange={(e) => setRemind(e.target.value || null)} aria-label="Horário do lembrete" />}
+            <button role="switch" aria-checked={!!remind} aria-label="Lembrete diário" onClick={() => setRemind(remind ? null : "20:00")} className="relative h-7 w-12 shrink-0 rounded-full transition-colors" style={{ background: remind ? "#30d158" : "rgba(255,255,255,.15)" }}>
+              <motion.span className="absolute top-0.5 h-6 w-6 rounded-full bg-white" animate={{ left: remind ? 22 : 2 }} transition={spring} />
+            </button>
+          </div>
+        </div>
         <p className="mt-6 text-[12px] leading-relaxed text-white/45">Cada dia cumprido vale XP e uma recompensa-surpresa. Escudos perdoam dias falhados; acabaram os escudos, o desafio termina.{best ? ` Sua melhor medalha aqui: ${tierOf(best).name}.` : ""}</p>
         <motion.button whileTap={{ scale: 0.98 }} className="mt-6 w-full min-h-14 rounded-[12px] bg-white text-[15px] font-semibold text-black disabled:opacity-40" disabled={pending || isActive || full} onClick={() => onStart(days)}>
           {isActive ? "Já está em andamento" : full ? `Limite de ${MAX_ACTIVE} desafios ativos` : `Começar · ${days} dias`}
         </motion.button>
+        {onDelete && !isActive && <button className="mt-3 w-full min-h-11 text-[13px] text-white/45" disabled={pending} onClick={() => { if (confirm(`Apagar o desafio “${c.name}”?`)) onDelete(); }}>Apagar este desafio</button>}
+      </div>
+    </motion.div>,
+    document.body,
+  );
+}
+
+/** Tela cheia simples (para o construtor). */
+function FullSheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); const k = (e: KeyboardEvent) => e.key === "Escape" && onClose(); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [onClose]);
+  if (!mounted) return null;
+  return createPortal(
+    <motion.div role="dialog" aria-modal aria-label={title} className="fixed inset-0 z-[80] overflow-y-auto bg-[#050505]" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 30 }} transition={spring}>
+      <div className="mx-auto max-w-xl px-5 pt-[calc(env(safe-area-inset-top)+16px)] pb-[calc(env(safe-area-inset-bottom)+28px)]">
+        <div className="flex items-center justify-between"><p className="text-[10px] font-bold tracking-[.4em] text-[#bf8cff]">MEU DESAFIO</p><button onClick={onClose} aria-label="Fechar" className="grid h-10 w-10 place-items-center rounded-full bg-white/[.06]">✕</button></div>
+        <h2 className="poster-title text-5xl mt-2 mb-6">{title}</h2>
+        {children}
       </div>
     </motion.div>,
     document.body,

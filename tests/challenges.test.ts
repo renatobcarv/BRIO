@@ -30,3 +30,18 @@ test("escudos, conclusão e falha", () => {
   const miss: Active = { id: "c13", days: 7, start: "2026-11-01", log: { "2026-11-01": full } };
   assert.equal(status(miss, "2026-11-03").failed, true); // 7 dias: sem escudo
 });
+import { KITS, recommend, totals } from "../src/lib/challenges.ts";
+test("kits, recomendação e volume", () => {
+  assert.ok(KITS.every((k) => k.ids.every((id) => def(id))));
+  assert.equal(recommend({})!.id, "c01");
+  const r = recommend({ history: [{ id: "c13", days: 7, start: "x", end: "x", ok: true, log: {} }] })!;
+  assert.equal(r.cat, "condicionamento"); assert.notEqual(r.id, "c13");
+  const t = totals("c13", { active: [{ id: "c13", days: 7, start: "2026-11-01", log: { "2026-11-01": { burpee: 30 }, "2026-11-02": { burpee: 20 } } }] });
+  assert.equal(t[0].total, 50);
+});
+test("desafio próprio usa metas exatas", () => {
+  const custom = [{ id: "uabc", n: 0, name: "Meu", cat: "vida" as const, desc: "", items: [{ key: "i0", label: "Ler", target: 7, unit: "págs", step: 1, fixed: true }] }];
+  assert.equal(scaled(custom[0].items[0], 7).target, 7);
+  assert.equal(def("uabc", custom)!.name, "Meu");
+  assert.equal(status({ id: "uabc", days: 7, start: "2026-11-01", log: { "2026-11-01": { i0: 7 } } }, "2026-11-01", custom).todayDone, true);
+});

@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { CATS, def, tierOf, type Category, type Finished } from "@/lib/challenges";
+import { CATS, def, tierOf, type Category, type ChallengeDef, type Finished } from "@/lib/challenges";
+import { shareMedal } from "./share";
 
 // Artes da aba Desafios (public/cinema). Cada uma é opcional: se não existir, entra o fallback desenhado em código.
 export const ART = {
@@ -64,12 +65,12 @@ export function MedalArt({ days, size = 56, locked = false }: { days: number; si
 }
 
 /** Cerimônia da medalha: tela escura, a medalha entra girando com reflexo, o nome surge em letras espaçadas e o XP conta. */
-export function Ceremony({ items, onClose }: { items: Finished[]; onClose: () => void }) {
+export function Ceremony({ items, onClose, custom = [] }: { items: Finished[]; onClose: () => void; custom?: ChallengeDef[] }) {
   const [i, setI] = useState(0);
   const bg = useArt(ART.ceremony);
   const f = items[i];
   if (!f) return null;
-  const c = def(f.id), t = tierOf(f.days);
+  const c = def(f.id, custom), t = tierOf(f.days);
   const next = () => (i + 1 < items.length ? setI(i + 1) : onClose());
   return (
     <AnimatePresence>
@@ -86,7 +87,10 @@ export function Ceremony({ items, onClose }: { items: Finished[]; onClose: () =>
           <motion.p className="font-display uppercase mt-8 text-4xl" initial={{ opacity: 0, letterSpacing: "0.5em" }} animate={{ opacity: 1, letterSpacing: "0.04em" }} transition={{ delay: 1.8, duration: 1.1, ease: "easeOut" }}>{c?.name}</motion.p>
           <motion.p className="mt-2 text-[13px] tracking-[.3em]" style={{ color: t.color }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 2.3 }}>{t.name.toUpperCase()} · {f.days} DIAS</motion.p>
           <motion.p className="num mt-6 text-2xl" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 2.7 }}>+{t.xp} XP</motion.p>
-          <motion.button className="btn mt-10 min-w-40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 3.1 }} onClick={next}>{i + 1 < items.length ? "Próxima" : "Continuar"}</motion.button>
+          <motion.div className="mt-10 flex justify-center gap-2" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 3.1 }}>
+            <button className="btn min-w-36" onClick={() => shareMedal(c?.name ?? "Desafio", f.days)}>Compartilhar</button>
+            <button className="btn btn-accent min-w-36" onClick={next}>{i + 1 < items.length ? "Próxima" : "Continuar"}</button>
+          </motion.div>
         </div>
       </motion.div>
     </AnimatePresence>
