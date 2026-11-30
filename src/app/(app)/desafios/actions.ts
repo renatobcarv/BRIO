@@ -26,9 +26,9 @@ const tag = (id: string) => `BRIO desafio ${id}`;
 const add = (d: string, n: number) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 
 /** Lembrete diário na agenda (aparece no BRIO e no calendário do celular pelo link de assinatura). */
-async function addReminders(sb: SB, id: string, name: string, days: number, time: string) {
+async function addReminders(sb: SB, id: string, name: string, days: number, time: string, rest = 0) {
   const start = todayISO();
-  const rows = Array.from({ length: days }, (_, i) => ({ title: `Desafio: ${name}`, date: add(start, i), start_time: time, end_time: null, category: "pessoal", notes: tag(id), remind_min: 0, kind: "tarefa" }));
+  const rows = Array.from({ length: days }, (_, i) => i).filter((i) => !rest || (i + 1) % rest !== 0).map((i) => ({ title: `Desafio: ${name}`, date: add(start, i), start_time: time, end_time: null, category: "pessoal", notes: tag(id), remind_min: 0, kind: "tarefa" }));
   await sb.from("calendar_events").insert(rows);
 }
 async function dropReminders(sb: SB, id: string) {
@@ -45,17 +45,17 @@ function check(p: ChallengesPrefs, id: string, days: TierDays, extra = 0): strin
 }
 
 /** Começa um desafio no nível escolhido (se liberado), com lembrete opcional. */
-export async function startChallenge(id: string, days: number, remind: string | null = null) {
-  const d = Days.safeParse(days), t = Time.safeParse(remind);
-  if (!d.success || !t.success) return "Desafio inválido.";
+export async function startChallenge(id: string, days: number, remind: string | null = null, rest = 0) {
+  const d = Days.safeParse(days), t = Time.safeParse(remind), r = z.union([z.literal(0), z.literal(3), z.literal(4), z.literal(7)]).safeParse(rest);
+  if (!d.success || !t.success || !r.success) return "Desafio inválido.";
   const sb = await createClient();
   let name = "";
   const e = await edit((p) => {
     const bad = check(p, id, d.data as TierDays); if (bad) return bad;
     name = def(id, p.custom)!.name;
-    return { ...p, remind: t.data ?? p.remind ?? null, active: [...(p.active ?? []), { id, days: d.data as TierDays, start: todayISO(), log: {} }] };
+    return { ...p, remind: t.data ?? p.remind ?? null, active: [...(p.active ?? []), { id, days: d.data as TierDays, start: todayISO(), log: {}, ...(r.data ? { rest: r.data } : {}) }] };
   }, sb);
-  if (!e && t.data) await addReminders(sb, id, name, d.data, t.data);
+  if (!e && t.data) await addReminders(sb, id, name, d.data, t.data, r.data);
   return e;
 }
 
@@ -95,14 +95,14 @@ export async function abandonChallenge(id: string) {
 }
 
 const ItemIn = z.object({ label: z.string().trim().min(1).max(40), target: z.number().positive().max(1_000_000), unit: z.string().trim().max(10), check: z.boolean() });
-const CustomIn = z.object({ name: z.string().trim().min(2).max(40), desc: z.string().trim().max(160), area: z.string().max(20), items: z.array(ItemIn).min(1).max(8) });
+const CustomIn = z.object({ name: z.string().trim().min(2).max(40), desc: z.string().trim().max(160), goal: z.string().trim().max(200).default(""), area: z.string().max(20), items: z.array(ItemIn).min(1).max(8) });
 
 /** Cria um desafio próprio (qualquer área da vida). Metas exatas, sem escala de intensidade. */
 export async function createCustom(input: z.input<typeof CustomIn>) {
   const p0 = CustomIn.safeParse(input);
   if (!p0.success) return { error: "Revise o nome e as metas.", id: null };
   const id = `u${randomBytes(5).toString("hex")}`;
-  const c: ChallengeDef = { id, n: 0, name: p0.data.name, cat: "vida", desc: p0.data.desc || `Desafio pessoal · ${p0.data.area}`,
+  const c: ChallengeDef = { id, n: 0, name: p0.data.name, cat: "vida", desc: p0.data.desc || `Desafio pessoal · ${p0.data.area}`, goal: p0.data.goal || undefined,
     items: p0.data.items.map((it, i) => ({ key: `i${i}`, label: it.label, target: it.check ? 1 : it.target, unit: it.check ? "" : it.unit, step: it.check ? 1 : Math.max(0.25, +(it.target / 10).toPrecision(1)), check: it.check, fixed: true })) };
   const e = await edit((p) => ((p.custom ?? []).length >= 30 ? "Limite de 30 desafios próprios." : { ...p, custom: [...(p.custom ?? []), c] }));
   return { error: e, id: e ? null : id };

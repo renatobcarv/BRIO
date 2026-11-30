@@ -12,6 +12,7 @@ export function Builder({ onDone }: { onDone: (id: string) => void }) {
   const [area, setArea] = useState(LIFE_AREAS[0].key);
   const [name, setName] = useState("");
   const [desc, setDesc] = useState("");
+  const [goal, setGoal] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
   const [err, setErr] = useState("");
   const [pending, start] = useTransition();
@@ -55,16 +56,17 @@ export function Builder({ onDone }: { onDone: (id: string) => void }) {
       <div>
         <p className="text-[10px] font-bold tracking-[.35em] text-white/45">3 · NOME</p>
         <input className="field mt-2" placeholder="Ex.: Homem de Palavra" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} aria-label="Nome do desafio" />
-        <textarea className="field mt-2" rows={2} maxLength={160} placeholder="Por que esse desafio importa? (opcional)" value={desc} onChange={(e) => setDesc(e.target.value)} aria-label="Descrição" />
+        <textarea className="field mt-2" rows={2} maxLength={200} placeholder="Objetivo: o que você vai ganhar? Ex.: corpo forte, mente afiada e disciplina de aço." value={goal} onChange={(e) => setGoal(e.target.value)} aria-label="Objetivo" />
+        <textarea className="field mt-2" rows={2} maxLength={160} placeholder="Resumo do desafio (opcional)" value={desc} onChange={(e) => setDesc(e.target.value)} aria-label="Descrição" />
       </div>
 
       {err && <p role="alert" className="text-[13px] text-[#ff8a80]">{err}</p>}
       <button className="min-h-14 rounded-[12px] bg-white text-[15px] font-semibold text-black disabled:opacity-40" disabled={!valid || pending}
         onClick={() => start(async () => {
-          const r = await createCustom({ name, desc, area: LIFE_AREAS.find((a) => a.key === area)!.label, items: rows.map((x) => ({ label: x.label, target: x.check ? 1 : Number(x.target.replace(",", ".")), unit: x.unit, check: x.check })) });
+          const r = await createCustom({ name, desc, goal, area: LIFE_AREAS.find((a) => a.key === area)!.label, items: rows.map((x) => ({ label: x.label, target: x.check ? 1 : Number(x.target.replace(",", ".")), unit: x.unit, check: x.check })) });
           if (r.error || !r.id) setErr(r.error ?? "Não foi possível criar."); else onDone(r.id);
         })}>Criar desafio</button>
-      <p className="text-[11px] text-white/40">Desafios próprios usam exatamente as metas que você definir, em qualquer duração, e também rendem XP e medalha.</p>
+      <p className="text-[11px] text-white/40">Desafios próprios usam exatamente as metas que você definir, em qualquer duração, e também rendem XP e medalha. O dia de descanso (ex.: 1 a cada 3) você escolhe ao começar.</p>
     </div>
   );
 }

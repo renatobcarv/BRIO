@@ -3,7 +3,7 @@
 
 export type CItem = { key: string; label: string; target: number; unit: string; step: number; check?: boolean; fixed?: boolean };
 export type Category = "calistenia" | "militar" | "condicionamento" | "forca" | "hibrido" | "estudos" | "alimentacao" | "leitura" | "vida";
-export type ChallengeDef = { id: string; n: number; name: string; cat: Category; desc: string; items: CItem[]; intense?: boolean };
+export type ChallengeDef = { id: string; n: number; name: string; cat: Category; desc: string; items: CItem[]; intense?: boolean; goal?: string };
 
 export const CATS: Record<Category, { label: string; color: string; group: "Físico" | "Estudos" | "Alimentação" | "Leitura" | "Vida" }> = {
   calistenia: { label: "Calistenia", color: "#ffb21e", group: "Físico" },
@@ -122,7 +122,7 @@ export const DAY_XP = 15, MAX_ACTIVE = 3;
 /** Escudos: dias que podem falhar sem perder o desafio (como o "congelar sequência"). */
 export const shieldsFor = (days: number) => (days >= 90 ? 4 : days >= 60 ? 3 : days >= 30 ? 2 : days >= 14 ? 1 : 0);
 
-export type Active = { id: string; days: TierDays; start: string; log: Record<string, Record<string, number>> };
+export type Active = { id: string; days: TierDays; start: string; log: Record<string, Record<string, number>>; rest?: number };
 export type Finished = Active & { end: string; ok: boolean };
 export type ChallengesPrefs = { active?: Active[]; history?: Finished[]; custom?: ChallengeDef[]; remind?: string | null };
 
@@ -146,7 +146,7 @@ export function unlocked(h: ChallengesPrefs): TierDays {
   return max;
 }
 
-const dayDone = (a: Active, date: string, custom: ChallengeDef[] = []) => { const c = def(a.id, custom); if (!c) return false; const l = a.log[date] ?? {}; return c.items.every((it) => (l[it.key] ?? 0) >= scaled(it, a.days).target); };
+const dayDone = (a: Active, date: string, custom: ChallengeDef[] = []) => { if (isRest(a, date)) return true; const c = def(a.id, custom); if (!c) return false; const l = a.log[date] ?? {}; return c.items.every((it) => (l[it.key] ?? 0) >= scaled(it, a.days).target); };
 
 /** Situação de um desafio ativo hoje. */
 export function status(a: Active, today: string, custom: ChallengeDef[] = []) {
@@ -155,14 +155,14 @@ export function status(a: Active, today: string, custom: ChallengeDef[] = []) {
   for (let d = a.start; d <= last; d = add(d, 1)) { if (dayDone(a, d, custom)) done++; else if (d < today) missed++; }
   const shields = shieldsFor(a.days), day = Math.min(a.days, Math.round((Date.parse(today) - Date.parse(a.start)) / 864e5) + 1);
   const failed = missed > shields, finished = !failed && done + Math.min(missed, shields) >= a.days;
-  return { day, done, missed, shields, shieldsLeft: Math.max(0, shields - missed), failed, finished, todayDone: dayDone(a, today, custom), end, pct: done / a.days };
+  return { day, done, missed, shields, shieldsLeft: Math.max(0, shields - missed), failed, finished, todayDone: dayDone(a, today, custom), rest: isRest(a, today), end, pct: done / a.days };
 }
 
 /** XP: cada dia cumprido de um desafio + bônus do nível ao concluir. */
 export function challengesXp(p: ChallengesPrefs) {
   const out: { date: string; xp: number; label: string }[] = [];
   const all = [...(p.active ?? []).map((a) => ({ ...a })), ...(p.history ?? [])] as (Active | Finished)[];
-  for (const a of all) for (const [date] of Object.entries((a as Active).log ?? {})) if (dayDone(a as Active, date, p.custom)) out.push({ date, xp: DAY_XP + surprise(a.id, date), label: `Desafio ${def(a.id, p.custom)?.name ?? ""}: dia cumprido` });
+  for (const a of all) for (const [date] of Object.entries((a as Active).log ?? {})) if (!isRest(a as Active, date) && dayDone(a as Active, date, p.custom)) out.push({ date, xp: DAY_XP + surprise(a.id, date), label: `Desafio ${def(a.id, p.custom)?.name ?? ""}: dia cumprido` });
   for (const h of p.history ?? []) if (h.ok) out.push({ date: h.end, xp: tierOf(h.days).xp, label: `Medalha ${tierOf(h.days).name}: ${def(h.id, p.custom)?.name ?? ""}` });
   return out;
 }
@@ -221,11 +221,104 @@ export function recommend(p: ChallengesPrefs): ChallengeDef | null {
 
 /** Áreas da vida para o "Monte seu desafio" com sugestões de metas. */
 export const LIFE_AREAS: { key: string; label: string; ideas: CItem[] }[] = [
-  { key: "corpo", label: "Corpo", ideas: [r("flex", "Flexões", 30), km("run", "Corrida", 2), min("mob", "Mobilidade", 10)] },
-  { key: "mente", label: "Mente", ideas: [min("estudo", "Estudo focado", 60, 15), pg("pag", "Páginas lidas", 10), ok("sem_redes", "Manhã sem redes sociais")] },
+  { key: "corpo", label: "Corpo", ideas: [r("flex", "Flexões", 100), r("agach", "Agachamentos", 100), r("abd", "Abdominais", 100), r("barra", "Barras", 30, 5), km("run", "Corrida", 5), min("prancha", "Prancha", 3, 1), min("mob", "Mobilidade", 10)] },
+  { key: "mente", label: "Mente", ideas: [pg("pag", "Páginas lidas", 50), min("estudo", "Estudo focado", 60, 15), min("ingles", "Inglês", 30), ok("sem_redes", "Manhã sem redes sociais")] },
   { key: "espiritual", label: "Espiritual", ideas: [{ key: "cap", label: "Capítulos da Bíblia", target: 1, unit: "", step: 1 }, min("oracao", "Oração e meditação", 10), ok("gratidao", "Gratidão escrita")] },
   { key: "financas", label: "Finanças", ideas: [ok("gastos", "Gastos registrados"), ok("sem_compra", "Nenhuma compra por impulso"), { key: "guardar", label: "Guardar", target: 10, unit: "R$", step: 5 }] },
   { key: "relacoes", label: "Relações", ideas: [ok("ligar", "Falar com alguém que amo"), ok("presente", "Jantar sem celular"), ok("elogio", "Um elogio sincero")] },
   { key: "habitos", label: "Hábitos", ideas: [ok("acordar", "Acordar no horário"), { key: "agua", label: "Água", target: 3, unit: "L", step: 0.25 }, ok("dormir", "Dormir antes das 23h")] },
   { key: "trabalho", label: "Trabalho", ideas: [min("deep", "Trabalho profundo", 90, 15), ok("prioridade", "Prioridade nº 1 feita"), ok("inbox", "Caixa de entrada zerada")] },
 ];
+
+/** Objetivo de cada desafio: o que você ganha ao cumprir. */
+export const GOALS: Record<string, string> = {
+  c01: "Resistência muscular no corpo todo e base aeróbica forte; disciplina diária de atleta.",
+  c02: "Força de puxar e empurrar com pernas e fôlego: corpo funcional de guerreiro.",
+  c03: "Volume alto de calistenia para ganhar força relativa e definição.",
+  c04: "Peito, costas, ombros e braços mais fortes e largos só com o peso do corpo.",
+  c05: "Abdômen forte e estável: postura melhor, lombar protegida e mais força em tudo.",
+  c06: "Volume de treino diário para ganhar resistência e consistência com o corpo.",
+  c07: "Teste completo de força e resistência no estilo militar; mente que não para.",
+  c08: "Preparo físico geral: força, core e corrida no padrão de treino naval.",
+  c09: "Resistência com carga: costas, pernas e fôlego para longas distâncias.",
+  c10: "Condicionamento intenso: força, potência e fôlego no mesmo treino.",
+  c11: "Prontidão física: correr, levantar e carregar sem quebrar.",
+  c12: "Força bruta e resistência com carga: corpo capaz e difícil de cansar.",
+  c13: "Condicionamento cardiovascular e queima de gordura em poucos minutos.",
+  c14: "Base aeróbica de corredor: coração forte e perda de gordura consistente.",
+  c15: "Fôlego e força juntos: cardio de baixo impacto mais calistenia.",
+  c16: "Coordenação, agilidade, panturrilhas fortes e cardio eficiente.",
+  c17: "Saúde do coração e resistência para treinar e viver com mais energia.",
+  c18: "Movimento diário que melhora saúde, humor e gasto calórico sem esforço extremo.",
+  c19: "Ganhar força e músculo ao mesmo tempo, sem perder o condicionamento.",
+  c20: "Costas largas e fortes, postura melhor e ombros saudáveis.",
+  c21: "Pernas fortes e estáveis: base de todo atleta e proteção para os joelhos.",
+  c22: "Força de carregar e estabilidade do corpo todo, como no mundo real.",
+  c23: "Pegada de aço para levantar mais e antebraços fortes.",
+  c24: "Core blindado: abdômen visível com dieta e coluna protegida.",
+  c25: "Atleta completo: força de musculação e fôlego de cardio.",
+  c26: "Corpo de guerreiro: força, resistência e fôlego no mesmo protocolo.",
+  c27: "Força total com os grandes levantamentos, calistenia e carga.",
+  c28: "Explosão e resistência: cardio intervalado e volume de calistenia.",
+  c29: "Constância de volume: mil repetições por semana constroem força real.",
+  c30: "Atleta híbrido de elite: força, calistenia, cardio e mobilidade.",
+  c31: "Foco profundo: aprender mais em menos tempo e produzir trabalho de qualidade.",
+  c32: "Hábito de leitura que vira cerca de 900 páginas em 90 dias.",
+  c33: "Evoluir na programação todos os dias até virar segunda natureza.",
+  c34: "Fluência em inglês com prática diária consistente.",
+  c35: "Atenção blindada: estudar longo sem distração, vantagem rara hoje.",
+  c36: "Raciocínio lógico afiado e confiança com números.",
+  c37: "Pensar com clareza e profundidade; filosofia aplicada à vida.",
+  c38: "Aprender de verdade: se você explica com suas palavras, você entendeu.",
+  c39: "Memória de longo prazo com revisão espaçada: não esquecer o que estudou.",
+  c40: "Escrita clara e pensamento organizado; transforma estudo em conteúdo.",
+  c41: "Resolução de problemas: a habilidade mais valiosa do mercado.",
+  c42: "Transformar conhecimento em resultado concreto.",
+  c43: "Inteligência financeira e de negócios para crescer na carreira e no patrimônio.",
+  c44: "Mente calma e princípios firmes: sabedoria prática todos os dias.",
+  c45: "Formação completa: técnica, idioma e leitura em ritmo de universidade.",
+  c46: "Menos picos de fome e energia estável; ajuda a perder gordura.",
+  c47: "Saúde de base: mais nutrientes, saciedade e menos inflamação.",
+  c48: "Ganhar e preservar músculo; mais saciedade no cutting.",
+  c49: "Energia, foco e rendimento melhores; menos fome falsa.",
+  c50: "Perder gordura de forma sustentável, sem passar fome.",
+  c51: "Cortar o maior vilão do excesso calórico e do sódio.",
+  c52: "Menos açúcar líquido e calorias vazias; dentes e peso agradecem.",
+  c53: "Consciência total do que come: a base de qualquer resultado na dieta.",
+  c54: "Controle da comida e do dinheiro; refeições mais limpas.",
+  c55: "Intestino saudável, saciedade e controle da glicose.",
+  c56: "Parar de cair em mito de dieta e decidir com evidência.",
+  c57: "Comer melhor sem radicalismo: a base do prato é comida de verdade.",
+  c58: "Vitaminas e minerais em dia; imunidade e recuperação melhores.",
+  c59: "Comer com atenção: menos excesso e mais prazer na refeição.",
+  c60: "Nutrição de atleta: corpo abastecido para treinar e recuperar.",
+  c61: "Ler cerca de 1.800 páginas em 90 dias: uns 6 livros.",
+  c62: "Terminar livros de verdade: nove livros em 90 dias.",
+  c63: "Leitura profunda sem distração, a que muda como você pensa.",
+  c64: "Estoicismo aplicado: controlar o que depende de você e manter a calma.",
+  c65: "Aprender com a vida de quem fez história.",
+  c66: "Pensar estrategicamente e liderar melhor.",
+  c67: "Repertório cultural e linguagem mais rica com os clássicos.",
+  c68: "Dormir melhor trocando a tela pela leitura.",
+  c69: "Começar o dia no comando, antes do ruído das redes.",
+  c70: "Falar melhor em público com dicção e confiança.",
+  c71: "Vocabulário amplo para falar e escrever com precisão.",
+  c72: "Reter o que lê: cada capítulo vira aprendizado registrado.",
+  c73: "Visão ampla do mundo cruzando várias áreas do conhecimento.",
+  c74: "Base sólida de negócios, liderança, vendas e gestão.",
+  c75: "Ler a Bíblia inteira com constância e conhecimento crescente.",
+  c76: "Sabedoria prática diária para decisões, dinheiro e relações.",
+  c77: "Inglês de leitura fluente com prática diária.",
+  c78: "Refletir e escrever: a leitura vira pensamento próprio.",
+  c79: "Transformar leitura em mudança real de comportamento.",
+  c80: "Leitura em nível erudito: cerca de 4.500 páginas em 90 dias.",
+};
+export const goalOf = (c: ChallengeDef) => GOALS[c.id] ?? c.goal ?? c.desc;
+
+/** Descanso: 1 dia de folga a cada N dias (0 = sem descanso). Dia de descanso conta como cumprido. */
+export const REST_OPTIONS = [{ v: 0, l: "Sem descanso" }, { v: 3, l: "1 a cada 3" }, { v: 4, l: "1 a cada 4" }, { v: 7, l: "1 por semana" }] as const;
+export const isRest = (a: { start: string; rest?: number }, date: string) => {
+  if (!a.rest) return false;
+  const i = Math.round((Date.parse(date + "T12:00:00Z") - Date.parse(a.start + "T12:00:00Z")) / 864e5);
+  return i >= 0 && (i + 1) % a.rest === 0;
+};
