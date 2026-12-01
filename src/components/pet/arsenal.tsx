@@ -1,6 +1,6 @@
 "use client";
 import Image from "next/image";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { buyItem, equipItem, upgradeItem } from "@/app/(app)/mascote-actions";
 import { CreaturePortrait } from "@/components/body/creature-portrait";
 import { COMBAT_LABEL, ZERO, diffCombat, equippedCombat, gearCombat, gearEffect, type Combat, GEAR, ITEM_CAP, MAX_LEVEL, PRICE, SLOTS, TIER, buyable, gearById, gearPct, upgradeCost, type Equipped, type Gear } from "@/lib/items";
@@ -22,11 +22,16 @@ function Glyph({ slot, color, size = 26 }: { slot: Attr; color: string; size?: n
 }
 
 function GearArt({ item, size = 56 }: { item: Gear; size?: number }) {
+  // Ícone ainda não criado: mostra o símbolo da categoria na cor da raridade (o onError do servidor não dispara, então confere no navegador).
+  const [missing, setMissing] = useState(false);
+  const ref = useRef<HTMLImageElement>(null);
+  useEffect(() => { const im = ref.current; if (im && im.complete && im.naturalWidth === 0) setMissing(true); }, []);
   return (
-    <span className="relative block shrink-0 overflow-hidden rounded-lg border bg-[#101014]"
+    <span className="relative grid shrink-0 place-items-center overflow-hidden rounded-lg border bg-[#101014]"
       style={{ width: size, height: size, borderColor: TIER[item.tier].color + "55" }}>
-      <Image src={`/cards/itens/${item.id}.webp`} width={size} height={size} alt="" unoptimized
-        className="h-full w-full object-contain mix-blend-screen" />
+      {missing ? <Glyph slot={item.slot} color={TIER[item.tier].color} size={Math.round(size * 0.5)} />
+        : <Image ref={ref} src={`/cards/itens/${item.id}.webp`} width={size} height={size} alt="" unoptimized onError={() => setMissing(true)}
+          className="h-full w-full object-contain mix-blend-screen" />}
     </span>
   );
 }
