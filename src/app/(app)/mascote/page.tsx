@@ -25,7 +25,11 @@ export default async function Page() {
       <p className="font-mono text-[11px] text-white/40 mt-3">Detalhe: {(d.error ?? p.error)?.message}</p>
     </section>);
   let pet: PetView | null = null, err: string | null = null, items: Awaited<ReturnType<typeof loadGame>>["items"] | null = null, dungeon: Awaited<ReturnType<typeof loadGame>>["dungeon"] = null, weekXp: { date: string; xp: number }[] = [];
-  try { const g = await loadGame(sb, await getSettings(sb), todayISO()); pet = (g.pet as PetView | null) ?? null; items = g.items; dungeon = g.dungeon; weekXp = g.week; }
+  try { const g = await loadGame(sb, await getSettings(sb), todayISO()); pet = (g.pet as PetView | null) ?? null; items = g.items; dungeon = g.dungeon; weekXp = g.week;
+    // Modo teste do dono: entradas ilimitadas e vida cheia na tela.
+    const { isOwner } = await import("@/lib/edition");
+    if (dungeon && isOwner((await sb.auth.getUser()).data.user?.email)) dungeon = { ...dungeon, runsToday: 0, hp: dungeon.stats.maxHp };
+  }
   catch (e) { err = e instanceof Error ? e.message : String(e); }
   // Cuidado: humor pela comida e pela sua constância na semana.
   const { data: setRow } = await sb.from("settings").select("prefs").maybeSingle();

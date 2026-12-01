@@ -161,7 +161,11 @@ export async function startDungeon(id: number): Promise<{ error?: string; run?: 
   const g = await loadGame(sb, await getSettings(sb), todayISO());
   if (!g.dungeon || !g.pet) return { error: "Adote um mascote primeiro." };
   if (!g.dungeon.ready) return { error: "Rode o SQL 20261203000000_masmorras.sql no Supabase." };
-  if (g.dungeon.runsToday >= RUNS_PER_DAY) return { error: `O mascote já entrou ${RUNS_PER_DAY} vezes hoje. Ele volta amanhã.` };
+  // Modo teste do dono: sem limite diário e com vida cheia.
+  const { isOwner } = await import("@/lib/edition");
+  const owner = isOwner((await sb.auth.getUser()).data.user?.email);
+  if (owner) g.dungeon.hp = g.dungeon.stats.maxHp;
+  if (!owner && g.dungeon.runsToday >= RUNS_PER_DAY) return { error: `O mascote já entrou ${RUNS_PER_DAY} vezes hoje. Ele volta amanhã.` };
   if (d.id > g.dungeon.best + 1) return { error: "Vença o andar anterior primeiro." };
   if (g.dungeon.hp < g.dungeon.stats.maxHp * 0.2) return { error: "Vida baixa demais. Deixe o mascote descansar (regenera 25% por hora)." };
   const prefs = await readPrefs(sb);
