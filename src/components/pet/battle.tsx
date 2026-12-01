@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
 import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from "motion/react";
@@ -12,6 +12,9 @@ import { STAGES } from "@/lib/pet";
 import { TIER } from "@/lib/items";
 import { sfx, sfxOff, setSfxOff } from "@/lib/sfx";
 import { DungeonMap } from "./dungeon-map";
+import { Dash } from "./dash";
+import type { DashApi, DashConfig } from "@/game/dungeon-dash";
+import { speciesOf } from "@/lib/pet";
 import { PetWithGear, type WornGear } from "./gear-on-pet";
 
 const A = "#ffb21e", RED = "#ff453a", GREEN = "#30d158", BLUE = "#78aaff";
@@ -47,6 +50,16 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
   const [mounted, setMounted] = useState(false);
   const [muted, setMuted] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
+  // Exploração: começa andando; a luta abre ao encostar no inimigo.
+  const dash = useRef<DashApi | null>(null);
+  const actRef = useRef<(a: ActKey | ChoiceKey) => void>(() => {});
+  const dashCfg = useMemo<DashConfig>(() => ({
+    seed: run.seed, petUrl: `/mascotes/${speciesOf(pet.species).key}/${STAGES[run.stage].key}.webp`,
+    foeUrls: d.rooms.map((r) => `/bestiario/${r.beast}.webp`), bossIdx: d.rooms.length - 1, minionUrl: `/bestiario/${d.rooms[0].beast}.webp`,
+    bridge: { onEncounter: () => { sfx("charge"); setEngaged(true); }, onPick: (k) => actRef.current(k as ChoiceKey), onSay: (t) => setSay(t), onMinion: () => sfx("hit") },
+  }), [run.seed, run.stage, pet.species, d.rooms]);
+  const [engaged, setEngaged] = useState(false);
+  const exploring = !result && !(engaged && s.phase === "luta");
   useEffect(() => setMuted(sfxOff()), []);
   useEffect(() => setMounted(true), []);
 
@@ -80,8 +93,13 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
     if (r.s === s) return;
     setBusy(true); acts.current.push(a);
     setS(r.s); await play(r.ev); setBusy(false);
+    if (r.s.phase === "escolha") setEngaged(false);
     if (r.s.phase === "fim") finish();
   };
+  actRef.current = (a) => { void act(a); };
+  useEffect(() => {
+    dash.current?.setStatus({ phase: s.phase, room: s.room, cleared: s.cleared, choices: s.phase === "escolha" ? offers(run.seed, s.room).map((k) => ({ k, icon: CHOICES.find((c) => c.key === k)!.icon })) : [] });
+  }, [s.phase, s.room, s.cleared, run.seed]);
   const finish = async () => {
     setBusy(true);
     const r = await finishDungeon(acts.current);
@@ -132,7 +150,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
         </div>
       </header>
       <AnimatePresence>
-        {(mapOpen || s.phase === "escolha") && !result && (
+        {mapOpen && !result && (
           <motion.div className="absolute inset-x-0 top-[calc(env(safe-area-inset-top)+64px)] bottom-[calc(env(safe-area-inset-bottom)+200px)] z-20 overflow-y-auto bg-black/80 px-4 backdrop-blur-md"
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <p className="pt-3 text-center text-[11px] font-bold tracking-[.3em] text-white/55">{s.phase === "escolha" ? "ESCOLHA O PRÓXIMO CAMINHO NO MAPA" : "MAPA DA MASMORRA"}</p>
@@ -140,6 +158,15 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
           </motion.div>)}
       </AnimatePresence>
 
+      {exploring ? (
+        <div className="relative flex-1 min-h-0 px-2 pt-2">
+          <Dash cfg={dashCfg} apiRef={dash} paused={!exploring} />
+          <motion.button whileTap={{ scale: 0.9 }} aria-label="Investida (atacar)" onPointerDown={(e) => { e.stopPropagation(); dash.current?.attack(); }}
+            className="absolute bottom-4 right-4 z-10 grid h-16 w-16 place-items-center rounded-full border-2 border-[#ffb21e] bg-black/60 text-2xl backdrop-blur md:hidden">⚡</motion.button>
+          <p className="pointer-events-none absolute bottom-3 left-3 z-10 hidden rounded-full bg-black/60 px-3 py-1 text-[11px] text-white/75 md:block">Setas/WASD para andar · Espaço para investida · encoste no inimigo para lutar</p>
+          <p className="pointer-events-none absolute bottom-4 left-3 z-10 rounded-full bg-black/60 px-3 py-1 text-[11px] text-white/75 md:hidden">Arraste para andar · ⚡ investida</p>
+        </div>
+      ) : (<>
       {/* Arena */}
       <motion.div animate={shake} className="relative flex flex-1 items-center justify-center px-4">
         <div className="grid w-full max-w-3xl grid-cols-2 items-end gap-6">
@@ -171,6 +198,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
         </div>
       </motion.div>
 
+      </>)}
       {/* Narração */}
       <AnimatePresence mode="wait"><motion.p key={say} className="px-4 text-center text-[14px] text-white/85" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>{say}</motion.p></AnimatePresence>
 
@@ -188,6 +216,8 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
               </motion.div>)}
             <button className="btn btn-accent mt-5 w-full" onClick={onClose}>Voltar ao reino</button>
           </motion.div>
+        ) : exploring ? (
+          <p className="text-center text-[12px] text-white/50">{s.phase === "escolha" ? "Pise num dos caminhos brilhando onde o inimigo caiu." : "Explore e encontre o próximo inimigo."}</p>
         ) : s.phase === "escolha" ? (
           <div>
             <p className="mb-2 text-center text-[12px] tracking-[.2em] text-white/60">ESCOLHA O CAMINHO</p>

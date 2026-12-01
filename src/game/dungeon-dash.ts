@@ -1,0 +1,199 @@
+// Adaptado de Dungeon Dash, de Michael Pearson (MIT): https://github.com/mipearson/dungeondash
+// Movimento livre com física, investida (espaço / botão), criaturas que vagam e fazem cambalear, névoa com mrpas
+// e câmera seguindo o herói. No BRIO o herói é o mascote, o mapa vem do rot.js pela semente da entrada e os
+// inimigos do andar abrem a batalha por turnos (validada no servidor). Arte desenhada em código (sem o tileset pago).
+import type * as PhaserNS from "phaser";
+import { Mrpas } from "mrpas";
+import { layout, type Layout, type Pt } from "@/lib/explore";
+
+type PhaserT = typeof PhaserNS;
+export type Bridge = {
+  onEncounter: (i: number) => void; onPick: (k: string) => void; onSay: (t: string) => void; onMinion?: () => void;
+};
+export type DashConfig = {
+  seed: number; petUrl: string; foeUrls: string[]; bossIdx: number; minionUrl: string;
+  bridge: Bridge;
+};
+export type DashApi = { setStatus: (s: { phase: string; room: number; cleared: number; choices: { k: string; icon: string }[] }) => void; attack: () => void; joystick: (x: number, y: number) => void; pause: (p: boolean) => void; destroy: () => void };
+
+const T = 16, SPEED = 125, ATTACK_SPEED = 500, ATTACK_MS = 165, STAGGER_MS = 200, STAGGER_SPEED = 100, COOLDOWN = ATTACK_MS * 2;
+const RADIUS = 7, FOG = 0.8, DROPOFF = [0.7, 0.6, 0.3, 0.1], ALPHA_PER_MS = 0.004;
+
+/** Desenha o tileset no canvas: chão (2 variações), topo de parede, face de parede, preto (névoa). */
+function makeTiles(scene: PhaserNS.Scene) {
+  const c = scene.textures.createCanvas("dd-tiles", T * 5, T)!; const g = c.getContext();
+  const px = (x: number, y: number, w: number, h: number, col: string) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  for (let v = 0; v < 2; v++) { const o = v * T; px(o, 0, T, T, v ? "#2f2823" : "#2b2420"); for (let i = 0; i < 9; i++) px(o + ((i * 7 + v * 3) % 15), (i * 5 + v) % 15, 1, 1, "#3a312a"); px(o, T - 1, T, 1, "#231d19"); px(o + T - 1, 0, 1, T, "#231d19"); }
+  px(2 * T, 0, T, T, "#100d0b"); px(2 * T, T - 3, T, 3, "#1d1814");
+  px(3 * T, 0, T, T, "#4a3f36"); for (let y = 3; y < T; y += 5) px(3 * T, y, T, 1, "#3a3029"); for (let x = 0; x < T; x += 6) px(3 * T + x, 0, 1, T, "#3a3029"); px(3 * T, 0, T, 2, "#5b4e43"); px(3 * T, T - 2, T, 2, "#1a1512");
+  px(4 * T, 0, T, T, "#000");
+  // Se a arte existir em public/masmorra, ela entra no lugar do desenho.
+  const put = (key: string, frames: number[]) => { if (!scene.textures.exists(key)) return; const img = scene.textures.get(key).getSourceImage() as HTMLImageElement; for (const f of frames) g.drawImage(img, f * T, 0, T, T); };
+  put("art-chao", [0, 1]); put("art-topo", [2]); put("art-parede", [3]);
+  c.refresh();
+}
+
+export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<DashApi> {
+  const Phaser: PhaserT = (await import("phaser")).default as unknown as PhaserT;
+  const L: Layout = layout(cfg.seed, cfg.foeUrls.length);
+  let status = { phase: "luta", room: 0, cleared: 0, choices: [] as { k: string; icon: string }[] };
+  const joy = { x: 0, y: 0 };
+  let wantAttack = false;
+
+  class DungeonScene extends Phaser.Scene {
+    player!: PhaserNS.Physics.Arcade.Sprite; body!: PhaserNS.Physics.Arcade.Body;
+    keys!: Record<string, PhaserNS.Input.Keyboard.Key>;
+    attackUntil = 0; lockedUntil = 0; staggerUntil = 0; staggered = false; attacking = false;
+    trail!: PhaserNS.GameObjects.Particles.ParticleEmitter;
+    fog!: PhaserNS.Tilemaps.TilemapLayer; seen: boolean[][] = []; want: number[][] = []; mrpas!: Mrpas; last = { x: -1, y: -1 };
+    foes: PhaserNS.Physics.Arcade.Sprite[] = []; minions!: PhaserNS.Physics.Arcade.Group; choiceObjs: PhaserNS.GameObjects.Text[] = [];
+    nextAction = new Map<PhaserNS.GameObjects.GameObject, number>(); lastSay = 0;
+    constructor() { super("dd"); }
+    preload() {
+      this.load.image("pet", cfg.petUrl);
+      cfg.foeUrls.forEach((u, i) => this.load.image(`foe${i}`, u));
+      this.load.image("minion", cfg.minionUrl);
+      // Arte opcional (feita pelo GPT): se existir, substitui o chão e a parede desenhados em código.
+      this.load.image("art-chao", "/masmorra/chao.webp"); this.load.image("art-parede", "/masmorra/parede.webp"); this.load.image("art-topo", "/masmorra/topo.webp");
+      this.load.on("loaderror", () => { /* arte ainda não existe: usa o desenho em código */ });
+    }
+    create() {
+      makeTiles(this);
+      const data = L.grid.map((row, y) => row.map((c, x) => (c === 0 ? (x * 7 + y * 3) % 5 === 0 ? 1 : 0 : L.grid[y + 1]?.[x] === 0 ? 3 : 2)));
+      const map = this.make.tilemap({ data, tileWidth: T, tileHeight: T });
+      const ts = map.addTilesetImage("dd-tiles")!;
+      const ground = map.createLayer(0, ts, 0, 0)!;
+      ground.setCollision([2, 3]);
+      // Névoa: camada preta por cima, com alfa por célula (como o FOVLayer do Dungeon Dash).
+      const fogMap = this.make.tilemap({ data: L.grid.map((r) => r.map(() => 4)), tileWidth: T, tileHeight: T });
+      this.fog = fogMap.createLayer(0, fogMap.addTilesetImage("dd-tiles")!, 0, 0)!; this.fog.setDepth(100);
+      this.seen = L.grid.map((r) => r.map(() => false)); this.want = L.grid.map((r) => r.map(() => 1));
+      this.mrpas = new Mrpas(L.w, L.h, (x, y) => L.grid[y]?.[x] === 0);
+
+      // Herói = o mascote.
+      const s = L.start;
+      this.player = this.physics.add.sprite(s.x * T + T / 2, s.y * T + T / 2, "pet");
+      this.player.setDisplaySize(20, 20); this.player.setDepth(5);
+      this.body = this.player.body as PhaserNS.Physics.Arcade.Body; this.body.setSize(this.player.width * 0.45, this.player.height * 0.4).setOffset(this.player.width * 0.28, this.player.height * 0.55);
+      this.trail = this.add.particles(0, 0, "pet", { alpha: { start: 0.6, end: 0 }, scale: { start: 20 / this.player.width, end: 20 / this.player.width }, lifespan: 200, blendMode: "ADD", follow: this.player, frequency: 20, emitting: false });
+      this.trail.setDepth(4);
+      this.physics.add.collider(this.player, ground);
+
+      // Inimigos do andar (abrem a batalha por turnos).
+      L.foes.forEach((f, i) => {
+        const sp = this.physics.add.sprite(f.x * T + T / 2, f.y * T + T / 2, `foe${i}`); const size = i === cfg.bossIdx ? 34 : 24;
+        sp.setDisplaySize(size, size).setImmovable(true).setDepth(6); sp.setData("idx", i);
+        this.tweens.add({ targets: sp, y: sp.y - 2, yoyo: true, repeat: -1, duration: 900 + i * 120, ease: "Sine.inOut" });
+        this.foes.push(sp);
+        this.physics.add.collider(this.player, sp, () => this.bump(i));
+      });
+
+      // Criaturas menores que vagam (as "gosmas"): investida derruba; encostar sem atacar faz cambalear.
+      this.minions = this.physics.add.group();
+      let k = 0;
+      for (let y = 1; y < L.h - 1 && k < 14; y++) for (let x = 1; x < L.w - 1 && k < 14; x++) {
+        if (L.grid[y][x] !== 0 || (x * 13 + y * 7 + cfg.seed) % 37 !== 0 || Math.abs(x - s.x) + Math.abs(y - s.y) < 6) continue;
+        const m = this.minions.create(x * T + T / 2, y * T + T / 2, "minion") as PhaserNS.Physics.Arcade.Sprite;
+        m.setDisplaySize(13, 13).setDepth(5); (m.body as PhaserNS.Physics.Arcade.Body).setImmovable(true); k++;
+      }
+      this.physics.add.collider(this.minions, ground);
+      this.physics.add.collider(this.player, this.minions, (_p, m) => this.hitMinion(m as PhaserNS.Physics.Arcade.Sprite));
+
+      const kb = this.input.keyboard!;
+      this.keys = kb.addKeys({ up: "UP", down: "DOWN", left: "LEFT", right: "RIGHT", w: "W", a: "A", s: "S", d: "D", space: "SPACE" }) as Record<string, PhaserNS.Input.Keyboard.Key>;
+      const cam = this.cameras.main; cam.setRoundPixels(true); cam.setZoom(3); cam.setBounds(0, 0, L.w * T, L.h * T); cam.startFollow(this.player, true, 0.15, 0.15);
+      this.refreshFov(); this.applyStatus();
+    }
+    say(t: string) { if (this.time.now - this.lastSay > 1200) { this.lastSay = this.time.now; cfg.bridge.onSay(t); } }
+    bump(i: number) {
+      if (i < status.cleared) return;
+      if (i === status.room && status.phase === "luta") { cfg.bridge.onEncounter(i); return; }
+      this.say(status.phase === "escolha" ? "Escolha um caminho antes de seguir." : i === cfg.bossIdx ? "A porta do chefe está selada. Vença os outros primeiro." : "Uma presença dorme aqui. Enfrente o inimigo anterior antes.");
+    }
+    hitMinion(m: PhaserNS.Physics.Arcade.Sprite) {
+      if (this.attacking) {
+        const fx = this.add.particles(m.x, m.y, "minion", { speed: { min: 30, max: 90 }, scale: { start: 0.04, end: 0 }, lifespan: 350, quantity: 10, emitting: false }); fx.explode(10);
+        this.time.delayedCall(400, () => fx.destroy());
+        m.destroy(); this.cameras.main.shake(80, 0.002); cfg.bridge.onMinion?.();
+      } else if (this.time.now > this.staggerUntil) { this.staggered = true; this.cameras.main.shake(150, 0.003); this.cameras.main.flash(50, 100, 0, 0); }
+    }
+    refreshFov() {
+      const px = Math.floor(this.player.x / T), py = Math.floor(this.player.y / T);
+      if (px === this.last.x && py === this.last.y) return; this.last = { x: px, y: py };
+      for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) this.want[y][x] = this.seen[y][x] ? FOG : 1;
+      this.mrpas.compute(px, py, RADIUS, (x, y) => this.seen[y]?.[x] ?? false, (x, y) => {
+        const dist = Math.floor(Math.hypot(x - px, y - py)), idx = dist <= RADIUS ? RADIUS - dist : 0;
+        this.want[y][x] = idx < DROPOFF.length ? DROPOFF[idx] : 0; this.seen[y][x] = true;
+      });
+    }
+    fadeFog(delta: number) {
+      const v = this.cameras.main.worldView, x0 = Math.max(0, Math.floor(v.x / T) - 1), y0 = Math.max(0, Math.floor(v.y / T) - 1), x1 = Math.min(L.w - 1, Math.ceil(v.right / T) + 1), y1 = Math.min(L.h - 1, Math.ceil(v.bottom / T) + 1);
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const t = this.fog.getTileAt(x, y); if (!t) continue; const want = this.want[y][x];
+        const step = ALPHA_PER_MS * delta * Math.max(Math.abs(t.alpha - want), 0.05);
+        t.setAlpha(t.alpha > want ? Math.max(want, t.alpha - step) : Math.min(want, t.alpha + step));
+      }
+      // Inimigos e criaturas só aparecem onde há luz.
+      for (const f of this.foes) { const fx = Math.floor(f.x / T), fy = Math.floor(f.y / T); f.setAlpha(f.active ? Math.max(0, 1 - (this.want[fy]?.[fx] ?? 1)) * 1.4 : 0); }
+      for (const m of this.minions.getChildren() as PhaserNS.Physics.Arcade.Sprite[]) { const mx = Math.floor(m.x / T), my = Math.floor(m.y / T); m.setAlpha(Math.max(0, 1 - (this.want[my]?.[mx] ?? 1)) * 1.4); }
+    }
+    applyStatus() {
+      this.foes.forEach((f, i) => { const dead = i < status.cleared; f.setActive(!dead).setVisible(!dead); if (f.body) (f.body as PhaserNS.Physics.Arcade.Body).enable = !dead; f.setTint(i > status.room ? 0x666666 : 0xffffff); });
+      this.choiceObjs.forEach((o) => o.destroy()); this.choiceObjs = [];
+      if (status.phase === "escolha") {
+        const f = L.foes[status.room], spots = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1]].map(([dx, dy]) => ({ x: f.x + dx, y: f.y + dy })).filter((p: Pt) => L.grid[p.y]?.[p.x] === 0);
+        status.choices.forEach((c, i) => { const p = spots[i]; if (!p) return;
+          const o = this.add.text(p.x * T + T / 2, p.y * T + T / 2, c.icon, { fontSize: "13px" }).setOrigin(0.5).setDepth(7);
+          this.tweens.add({ targets: o, scale: 1.25, yoyo: true, repeat: -1, duration: 600 });
+          o.setData("k", c.k); this.physics.add.existing(o, true); this.physics.add.overlap(this.player, o, () => { if (status.phase === "escolha") cfg.bridge.onPick(c.k); });
+          this.choiceObjs.push(o); });
+      }
+    }
+    update(time: number, delta: number) {
+      // Criaturas vagam: a cada 1–3 s param ou andam numa direção (lógica das gosmas do Dungeon Dash).
+      for (const m of this.minions.getChildren() as PhaserNS.Physics.Arcade.Sprite[]) {
+        if (time < (this.nextAction.get(m) ?? 0)) continue;
+        const b = m.body as PhaserNS.Physics.Arcade.Body; b.setVelocity(0);
+        if (Phaser.Math.Between(0, 1)) { const d = Phaser.Math.Between(0, 3); if (d === 0) b.setVelocityX(-20); else if (d === 1) b.setVelocityX(20); else if (d === 2) b.setVelocityY(-20); else b.setVelocityY(20); }
+        this.nextAction.set(m, time + Phaser.Math.Between(1000, 3000));
+      }
+      const b = this.body, k = this.keys;
+      if (this.staggered && !b.touching.none) {
+        this.staggerUntil = time + STAGGER_MS; this.staggered = false; b.setVelocity(0);
+        if (b.touching.down) b.setVelocityY(-STAGGER_SPEED); else if (b.touching.up) b.setVelocityY(STAGGER_SPEED); else if (b.touching.left) b.setVelocityX(STAGGER_SPEED); else if (b.touching.right) b.setVelocityX(-STAGGER_SPEED);
+      }
+      if (time >= this.attackUntil && time >= this.staggerUntil) {
+        b.setVelocity(0);
+        const left = k.left.isDown || k.a.isDown || joy.x < -0.3, right = k.right.isDown || k.d.isDown || joy.x > 0.3, up = k.up.isDown || k.w.isDown || joy.y < -0.3, down = k.down.isDown || k.s.isDown || joy.y > 0.3;
+        if (left) { b.setVelocityX(-SPEED); this.player.setFlipX(true); } else if (right) { b.setVelocityX(SPEED); this.player.setFlipX(false); }
+        if (up) b.setVelocityY(-SPEED); else if (down) b.setVelocityY(SPEED);
+        if ((k.space.isDown || wantAttack) && time > this.lockedUntil && b.velocity.length() > 0) {
+          this.attackUntil = time + ATTACK_MS; this.lockedUntil = time + ATTACK_MS + COOLDOWN;
+          b.velocity.normalize().scale(ATTACK_SPEED); this.trail.start(); this.player.setBlendMode("ADD"); this.attacking = true;
+        } else {
+          this.attacking = false; b.velocity.normalize().scale(SPEED); this.player.setBlendMode("NORMAL"); this.trail.stop();
+          // Balanço leve ao andar.
+          this.player.setAngle(b.velocity.length() ? Math.sin(time / 60) * 6 : 0);
+        }
+        wantAttack = false;
+      }
+      this.refreshFov(); this.fadeFog(delta);
+    }
+  }
+
+  const game = new Phaser.Game({
+    type: Phaser.AUTO, parent, backgroundColor: "#000", pixelArt: true,
+    scale: { mode: Phaser.Scale.RESIZE, width: parent.clientWidth, height: parent.clientHeight },
+    physics: { default: "arcade", arcade: { gravity: { x: 0, y: 0 } } },
+    scene: DungeonScene,
+  });
+  const scene = () => game.scene.getScene("dd") as InstanceType<typeof DungeonScene> | null;
+  const api: DashApi = {
+    setStatus: (s) => { status = s; const sc = scene(); if (sc?.sys.isActive()) sc.applyStatus(); },
+    attack: () => { wantAttack = true; },
+    joystick: (x, y) => { joy.x = x; joy.y = y; },
+    pause: (p) => { const sc = scene(); if (!sc) return; if (p) sc.scene.pause(); else sc.scene.resume(); },
+    destroy: () => game.destroy(true),
+  };
+  return api;
+}

@@ -49,8 +49,10 @@ export function PetExpedition({ id, name, species, today, onDepart, onReturn, on
     setLoaded(true);
   }, [key]);
 
+  // Some do cenário só enquanto explora; quando a expedição termina, volta e espera você receber o achado.
+  const out = Boolean(trip && clock < trip.end);
+  useEffect(() => { onTravelChange(out); }, [out, onTravelChange]);
   useEffect(() => {
-    onTravelChange(Boolean(trip));
     if (!trip) return;
     const interval = window.setInterval(() => {
       const time = Date.now();
@@ -58,7 +60,7 @@ export function PetExpedition({ id, name, species, today, onDepart, onReturn, on
       if (time >= trip.end) window.clearInterval(interval);
     }, 250);
     return () => window.clearInterval(interval);
-  }, [trip, onTravelChange]);
+  }, [trip]);
 
   function save(value: Journal) {
     setJournal(value);
