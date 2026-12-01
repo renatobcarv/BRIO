@@ -4,11 +4,12 @@ import { Map as RotMap, RNG, FOV } from "rot-js";
 
 export type Cell = 0 | 1; // 0 = chão, 1 = parede
 export type Pt = { x: number; y: number };
-export type Layout = { w: number; h: number; grid: Cell[][]; start: Pt; foes: Pt[]; decor: { p: Pt; kind: "tocha" | "ossos" | "pilar" }[] };
+export type Room = { x0: number; y0: number; x1: number; y1: number };
+export type Layout = { w: number; h: number; grid: Cell[][]; start: Pt; foes: Pt[]; events: Pt[]; rooms: Room[]; decor: { p: Pt; kind: "tocha" | "ossos" | "pilar" }[] };
 export const W = 44, H = 28;
 
 /** Gera o mapa: salas ligadas por corredores; inimigos em salas cada vez mais longe do início; o chefe na mais distante. */
-export function layout(seed: number, foes: number): Layout {
+export function layout(seed: number, foes: number, nEvents = 0): Layout {
   RNG.setSeed(seed || 1);
   const grid: Cell[][] = Array.from({ length: H }, () => Array<Cell>(W).fill(1));
   const dig = new RotMap.Digger(W, H, { roomWidth: [4, 8], roomHeight: [3, 6], corridorLength: [2, 6], dugPercentage: 0.32 });
@@ -30,7 +31,19 @@ export function layout(seed: number, foes: number): Layout {
     const p = { x: r.getLeft(), y: r.getTop() };
     if (grid[p.y]?.[p.x] === 0) decor.push({ p, kind: k < 0.5 ? "tocha" : k < 0.8 ? "ossos" : "pilar" });
   }
-  return { w: W, h: H, grid, start, foes: picks, decor };
+  // Eventos: nas salas que sobraram (sem inimigo e sem o início); se faltar sala, num canto livre de outra.
+  const taken = new Set(picks.map((p) => `${p.x},${p.y}`)); taken.add(`${start.x},${start.y}`);
+  const free = rooms.slice(1).filter((r) => !picks.some((p) => p.x >= r.r.getLeft() && p.x <= r.r.getRight() && p.y >= r.r.getTop() && p.y <= r.r.getBottom()));
+  const pool = [...free, ...rooms.slice(1)];
+  const events: Pt[] = [];
+  for (let i = 0; i < nEvents && pool.length; i++) {
+    const r = pool[i % pool.length].r;
+    const cands = [{ x: r.getRight(), y: r.getBottom() }, { x: r.getLeft() + 1, y: r.getBottom() }, { x: r.getRight(), y: r.getTop() + 1 }, { x: r.getLeft() + 1, y: r.getTop() + 1 }];
+    const p = cands.find((c) => grid[c.y]?.[c.x] === 0 && !taken.has(`${c.x},${c.y}`));
+    if (p) { events.push(p); taken.add(`${p.x},${p.y}`); }
+  }
+  const roomRects = rooms.map(({ r }) => ({ x0: r.getLeft(), y0: r.getTop(), x1: r.getRight(), y1: r.getBottom() }));
+  return { w: W, h: H, grid, start, foes: picks, events, rooms: roomRects, decor };
 }
 
 /** Células visíveis a partir de um ponto (sombra precisa do rot.js). */

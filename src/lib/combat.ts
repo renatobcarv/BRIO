@@ -27,7 +27,7 @@ export const CHOICES: { key: ChoiceKey; name: string; desc: string; icon: string
 export function offers(seed: number, room: number): ChoiceKey[] {
   const keys: ChoiceKey[] = ["descansar", "bau", "treinar", "santuario"];
   let h = (seed ^ Math.imul(room + 1, 0x9e3779b1)) >>> 0;
-  const pick = () => { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; h ^= h >>> 13; return h / 4294967296; };
+  const pick = () => { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; h = (h ^ (h >>> 13)) >>> 0; return h / 4294967296; };
   const sorted = keys.map((k) => ({ k, r: pick() })).sort((a, b) => a.r - b.r).map((x) => x.k);
   return sorted.slice(0, pick() < 0.5 ? 2 : 3);
 }
@@ -48,6 +48,8 @@ export type State = {
   pet: Side & { max: number }; foe: Side & { max: number; atk: number; def: number; name: string; beast: BeastId; boss: boolean };
   cds: Partial<Record<ActKey, number>>; potion: boolean; legend: boolean; dodge: boolean; buff: number; charged: boolean;
   intent: Intent; gold: number; cleared: number; seedState: number; seed0: number; path: ChoiceKey[];
+  /** Eventos já resolvidos (índice no mapa) e o bônus de crítico ganho neles. */
+  used: number[]; critBuff: number; found: number;
 };
 export type Ev =
   | { k: "dmg"; to: "pet" | "foe"; v: number; crit?: boolean; blocked?: number } | { k: "heal"; v: number } | { k: "block"; to: "pet" | "foe"; v: number }
@@ -72,14 +74,15 @@ function enterRoom(s: State, d: Dungeon, i: number): State {
 /** Estado inicial da masmorra. */
 export function startState(stats: Stats, hp: number, d: Dungeon, seed: number): State {
   const base: State = { room: 0, phase: "luta", win: false, turn: 0, pet: { hp: Math.max(1, Math.min(stats.maxHp, hp)), max: stats.maxHp, block: 0, bleed: 0, weak: 0, stun: 0 },
-    foe: null as never, cds: {}, potion: true, legend: true, dodge: false, buff: 0, charged: false, intent: null as never, gold: 0, cleared: 0, seedState: seed >>> 0, seed0: seed >>> 0, path: [] };
+    foe: null as never, cds: {}, potion: true, legend: true, dodge: false, buff: 0, charged: false, intent: null as never, gold: 0, cleared: 0, seedState: seed >>> 0, seed0: seed >>> 0, path: [], used: [], critBuff: 0, found: 0 };
   return enterRoom(base, d, 0);
 }
 export const available = (s: State, stage: number) => ACTS.filter((a) => a.stage <= stage).map((a) => ({ ...a, ready: (a.key !== "pocao" || s.potion) && (a.key !== "lendario" || s.legend) && !(s.cds[a.key] ?? 0), left: s.cds[a.key] ?? 0 }));
 
 /** Um passo: uma ação de luta ou uma escolha entre salas. Devolve o novo estado e os eventos para animar. */
-export function step(s0: State, act: ActKey | ChoiceKey, stats: Stats, stage: number, d: Dungeon): { s: State; ev: Ev[] } {
+export function step(s0: State, act: ActKey | ChoiceKey | EventAct, stats: Stats, stage: number, d: Dungeon): { s: State; ev: Ev[] } {
   const ev: Ev[] = []; let s: State = structuredClone(s0);
+  if (typeof act === "string" && act.startsWith("ev:")) return resolveEvent(s0, act as EventAct, d);
   const rnd = () => { const n = next(s.seedState); s.seedState = n.s; return n.v; };
   if (s.phase === "fim") return { s, ev };
 
@@ -100,7 +103,7 @@ export function step(s0: State, act: ActKey | ChoiceKey, stats: Stats, stage: nu
   const f = d.rooms[s.room];
   const rage = stage >= 3 && s.pet.hp < s.pet.max * 0.4 ? 1.5 : 1;
   const hit = (mult: number) => {
-    const crit = rnd() < stats.crit, raw = stats.atk * mult * (1 + s.buff) * rage * (0.9 + rnd() * 0.2) * (crit ? 1.75 : 1) - s.foe.def * 0.5;
+    const crit = rnd() < Math.min(0.75, stats.crit + s.critBuff), raw = stats.atk * mult * (1 + s.buff) * rage * (0.9 + rnd() * 0.2) * (crit ? 1.75 : 1) - s.foe.def * 0.5;
     let dmg = Math.max(1, Math.round(raw)), blocked = 0;
     if (s.foe.block) { blocked = Math.min(s.foe.block, dmg); dmg -= blocked; s.foe.block -= blocked; }
     s.foe.hp = Math.max(0, s.foe.hp - dmg); ev.push({ k: "dmg", to: "foe", v: dmg, crit, blocked: blocked || undefined });
@@ -157,7 +160,7 @@ export function step(s0: State, act: ActKey | ChoiceKey, stats: Stats, stage: nu
 }
 
 /** Refaz a masmorra inteira com as ações enviadas (o servidor usa isto para validar). */
-export function replay(stats: Stats, stage: number, hp: number, d: Dungeon, seed: number, acts: (ActKey | ChoiceKey)[]) {
+export function replay(stats: Stats, stage: number, hp: number, d: Dungeon, seed: number, acts: (ActKey | ChoiceKey | EventAct)[]) {
   let s = startState(stats, hp, d, seed);
   for (const a of acts.slice(0, 600)) { if (s.phase === "fim") break; s = step(s, a, stats, stage, d).s; }
   return s;
@@ -168,3 +171,70 @@ export function rewards(s: State, d: Dungeon) {
   const share = s.win ? 1 : (s.cleared / d.rooms.length) / 2;
   return { gold: Math.round(d.gold * share) + s.gold, essence: Math.round(d.essence * share), hp: s.pet.hp };
 }
+
+// ── Eventos e descobertas da masmorra (como as salas "?" de Slay the Spire): 2–3 escolhas pequenas, risco × recompensa ──
+export type EventAct = `ev:${number}:${string}`;
+export type EventKind = "fonte" | "bau" | "piso" | "viajante" | "altar" | "inscricao" | "cogumelos";
+type Opt = { key: string; label: string; hint: string };
+export const EVENTS: Record<EventKind, { icon: string; title: string; text: string; opts: Opt[] }> = {
+  fonte: { icon: "⛲", title: "Fonte de água límpida", text: "Entre as pedras, um fio de água cristalina corre para uma bacia antiga. O ar aqui é mais leve.", opts: [{ key: "beber", label: "Beber", hint: "Cura 20% da vida" }, { key: "seguir", label: "Seguir em frente", hint: "Nada acontece" }] },
+  bau: { icon: "🧰", title: "Baú coberto de musgo", text: "Um baú esquecido, a tampa presa por raízes. Algo tilinta lá dentro… ou é só o vento?", opts: [{ key: "abrir", label: "Forçar a tampa", hint: "Ouro (75%) ou uma armadilha" }, { key: "seguir", label: "Deixar quieto", hint: "Sem risco" }] },
+  piso: { icon: "🕳️", title: "Piso rachado", text: "As lajotas aqui cedem sob o peso. Pelas frestas, um brilho metálico no escuro.", opts: [{ key: "cavar", label: "Enfiar a pata na fresta", hint: "30% ouro · 70% corte (−8% vida)" }, { key: "seguir", label: "Contornar", hint: "Sem risco" }] },
+  viajante: { icon: "🧭", title: "Explorador ferido", text: "Encostado na parede, um explorador respira com dificuldade. \"Me ajude… e eu te mostro onde eles são fracos.\"", opts: [{ key: "ajudar", label: "Ajudar", hint: "−10% vida · +8% de crítico nesta masmorra" }, { key: "seguir", label: "Seguir", hint: "Nada acontece" }] },
+  altar: { icon: "🗿", title: "Altar de pedra", text: "Um altar rachado com marcas de garras. Quem ofereceu força aqui saiu mais forte.", opts: [{ key: "oferecer", label: "Oferecer força", hint: "−15% vida · +15% de dano" }, { key: "seguir", label: "Recusar", hint: "Nada acontece" }] },
+  inscricao: { icon: "📜", title: "Inscrição na parede", text: "", opts: [{ key: "ler", label: "Ler com atenção", hint: "Uma descoberta para o diário" }] },
+  cogumelos: { icon: "🍄", title: "Cogumelos brilhantes", text: "Um tapete de cogumelos que pulsa em azul. O cheiro é doce demais.", opts: [{ key: "comer", label: "Comer", hint: "50%: cura 25% · 50%: −10% vida" }, { key: "seguir", label: "Ignorar", hint: "Sem risco" }] },
+};
+/** Inscrições: um pouco da história de cada andar. */
+export const LORE: Record<number, string[]> = {
+  1: ["\"O golem não guarda tesouro. Guarda a porta.\"", "Riscos na pedra contam dias: alguém ficou aqui muito tempo."],
+  2: ["\"A matilha caça junto. Quem caça sozinho vira caça.\"", "Marcas de dentes na madeira, sempre na mesma altura."],
+  3: ["\"O javali não recua. Por isso cai.\"", "Lama seca com pegadas de algo grande demais."],
+  4: ["\"A serpe espera. A paciência dela é a arma.\"", "Escamas trocadas formam um caminho no chão."],
+  5: ["\"O rio leva tudo, menos o que é pesado de verdade.\"", "Um anel enferrujado preso numa raiz."],
+  6: ["\"O grifo vê de cima. Para vencê-lo, pense de cima.\"", "Penas douradas grudadas em resina."],
+  7: ["\"Na forja, só o que aguenta o calor vira lâmina.\"", "Um martelo partido ao meio, abandonado com respeito."],
+  8: ["\"Quem chegou ao portão já não é quem entrou.\"", "Nomes gravados na pedra. O último ainda está fresco."],
+};
+/** Eventos deste andar nesta entrada: 4 a 6, sorteados pela semente (o mapa decide onde ficam). */
+export function eventsFor(seed: number, floor: number): EventKind[] {
+  const kinds: EventKind[] = ["fonte", "bau", "piso", "viajante", "altar", "inscricao", "cogumelos"];
+  let h = (seed ^ Math.imul(floor + 7, 0x85ebca6b)) >>> 0;
+  const r = () => { h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0; h = (h ^ (h >>> 16)) >>> 0; return h / 4294967296; };
+  const n = 4 + Math.floor(r() * 3), out: EventKind[] = ["inscricao"];
+  while (out.length < n) out.push(kinds[Math.floor(r() * kinds.length)]);
+  return out;
+}
+
+function resolveEvent(s0: State, act: EventAct, d: Dungeon): { s: State; ev: Ev[] } {
+  const [, iStr, opt] = act.split(":"), i = Number(iStr), list = eventsFor(s0.seed0, d.id), kind = list[i];
+  if (!kind || s0.used.includes(i) || s0.phase === "fim" || !EVENTS[kind].opts.some((o) => o.key === opt)) return { s: s0, ev: [] };
+  const s: State = structuredClone(s0), ev: Ev[] = [];
+  const rnd = () => { const n = next(s.seedState); s.seedState = n.s; return n.v; };
+  const hurt = (p: number) => { const v = Math.max(1, Math.round(s.pet.max * p)); s.pet.hp = Math.max(1, s.pet.hp - v); ev.push({ k: "dmg", to: "pet", v }); };
+  const heal = (p: number) => { const v = Math.round(s.pet.max * p); s.pet.hp = Math.min(s.pet.max, s.pet.hp + v); ev.push({ k: "heal", v }); };
+  const gold = (p: number) => { const v = Math.max(5, Math.round(d.gold * p)); s.gold += v; ev.push({ k: "gold", v }); };
+  s.used.push(i);
+  if (opt === "seguir") { ev.push({ k: "say", t: "Você segue adiante." }); return { s, ev }; }
+  s.found++;
+  if (kind === "fonte") { heal(0.2); ev.push({ k: "say", t: "A água fria fecha as feridas." }); }
+  else if (kind === "bau") { if (rnd() < 0.75) { gold(0.25 + rnd() * 0.2); ev.push({ k: "say", t: "Moedas antigas rolam para fora." }); } else { hurt(0.12); ev.push({ k: "say", t: "Uma lâmina salta da tampa!" }); } }
+  else if (kind === "piso") { if (rnd() < 0.3) { gold(0.3); ev.push({ k: "say", t: "Lá no fundo, um saquinho de ouro." }); } else { hurt(0.08); ev.push({ k: "say", t: "A pedra corta. Nada além de poeira." }); } }
+  else if (kind === "viajante") { hurt(0.1); s.critBuff += 0.08; ev.push({ k: "say", t: "\"Mire nas juntas.\" Seus golpes ficam mais precisos." }); }
+  else if (kind === "altar") { hurt(0.15); s.buff += 0.15; ev.push({ k: "say", t: "O altar aceita. Uma força nova corre pelas garras." }); }
+  else if (kind === "cogumelos") { if (rnd() < 0.5) { heal(0.25); ev.push({ k: "say", t: "Doce e quente. O corpo agradece." }); } else { hurt(0.1); ev.push({ k: "say", t: "Amargo! O estômago revira." }); } }
+  else if (kind === "inscricao") { const l = LORE[d.id] ?? []; ev.push({ k: "say", t: l[(s.seed0 + i) % Math.max(1, l.length)] ?? "Palavras gastas pelo tempo." }); }
+  return { s, ev };
+}
+
+/** Descrição de cada sala ao entrar, por andar: o lugar ganha voz. */
+export const ROOM_TEXT: Record<number, string[]> = {
+  1: ["Pedras soltas estalam sob as patas. O ar cheira a poeira antiga.", "Uma câmara baixa, paredes riscadas por algo pesado.", "Cascalho espalhado como se alguém tivesse arrastado uma montanha por aqui."],
+  2: ["Raízes atravessam o teto. Ao longe, um uivo curto.", "Folhas secas cobrem o chão. Pegadas em círculo, sempre em grupo.", "Um tronco caído serve de ponte. Os olhos no escuro somem quando você olha."],
+  3: ["O chão vira lama. Cada passo faz um som molhado.", "Cheiro de terra revirada. Algo grande fuçou aqui há pouco.", "Pedras cobertas de musgo e marcas de presas."],
+  4: ["Fendas no chão soltam um vapor morno.", "Escamas trocadas brilham entre as pedras.", "Silêncio total. Até a sua respiração parece alta demais."],
+  5: ["A água chega aos tornozelos e corre para o fundo.", "Pedras lisas, uma correnteza que puxa devagar.", "Ossos de peixe empilhados como troféus."],
+  6: ["Vento forte por uma abertura no alto. Penas rodopiam.", "Um ninho vazio, enorme, feito de galhos e metal retorcido.", "Do alto vem uma sombra que passa e volta."],
+  7: ["O calor da forja faz o ar tremer.", "Correntes pendem do teto, ainda quentes ao toque.", "Bigornas gigantes, golpeadas por mãos que não eram humanas."],
+  8: ["Colunas altas, gravadas com nomes de quem não voltou.", "Uma luz fria vem de lugar nenhum.", "O portão está perto. Dá para sentir no peito."],
+};

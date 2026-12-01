@@ -8,13 +8,14 @@ import { layout, type Layout, type Pt } from "@/lib/explore";
 
 type PhaserT = typeof PhaserNS;
 export type Bridge = {
-  onEncounter: (i: number) => void; onPick: (k: string) => void; onSay: (t: string) => void; onMinion?: () => void;
+  onEncounter: (i: number) => void; onPick: (k: string) => void; onSay: (t: string) => void; onMinion?: () => void; onEvent?: (i: number) => void;
 };
 export type DashConfig = {
   seed: number; petUrl: string; foeUrls: string[]; bossIdx: number; minionUrl: string;
+  events: { icon: string }[]; roomText: string[];
   bridge: Bridge;
 };
-export type DashApi = { setStatus: (s: { phase: string; room: number; cleared: number; choices: { k: string; icon: string }[] }) => void; attack: () => void; joystick: (x: number, y: number) => void; pause: (p: boolean) => void; destroy: () => void };
+export type DashApi = { setStatus: (s: { phase: string; room: number; cleared: number; choices: { k: string; icon: string }[]; used: number[] }) => void; attack: () => void; joystick: (x: number, y: number) => void; pause: (p: boolean) => void; destroy: () => void };
 
 const T = 16, SPEED = 125, ATTACK_SPEED = 500, ATTACK_MS = 165, STAGGER_MS = 200, STAGGER_SPEED = 100, COOLDOWN = ATTACK_MS * 2;
 const RADIUS = 7, FOG = 0.8, DROPOFF = [0.7, 0.6, 0.3, 0.1], ALPHA_PER_MS = 0.004;
@@ -35,8 +36,8 @@ function makeTiles(scene: PhaserNS.Scene) {
 
 export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<DashApi> {
   const Phaser: PhaserT = (await import("phaser")).default as unknown as PhaserT;
-  const L: Layout = layout(cfg.seed, cfg.foeUrls.length);
-  let status = { phase: "luta", room: 0, cleared: 0, choices: [] as { k: string; icon: string }[] };
+  const L: Layout = layout(cfg.seed, cfg.foeUrls.length, cfg.events.length);
+  let status = { phase: "luta", room: 0, cleared: 0, choices: [] as { k: string; icon: string }[], used: [] as number[] };
   const joy = { x: 0, y: 0 };
   let wantAttack = false;
 
@@ -48,6 +49,7 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
     fog!: PhaserNS.Tilemaps.TilemapLayer; seen: boolean[][] = []; want: number[][] = []; mrpas!: Mrpas; last = { x: -1, y: -1 };
     foes: PhaserNS.Physics.Arcade.Sprite[] = []; minions!: PhaserNS.Physics.Arcade.Group; choiceObjs: PhaserNS.GameObjects.Text[] = [];
     nextAction = new Map<PhaserNS.GameObjects.GameObject, number>(); lastSay = 0;
+    eventObjs: PhaserNS.GameObjects.Text[] = []; roomNow = -1; roomsSeen = new Set<number>(); eventCool = 0;
     constructor() { super("dd"); }
     preload() {
       this.load.image("pet", cfg.petUrl);
@@ -99,6 +101,15 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
       this.physics.add.collider(this.minions, ground);
       this.physics.add.collider(this.player, this.minions, (_p, m) => this.hitMinion(m as PhaserNS.Physics.Arcade.Sprite));
 
+      // Eventos e descobertas: pulsam no escuro; encostar abre a escolha.
+      L.events.forEach((p, i) => {
+        const e = cfg.events[i]; if (!e) return;
+        const o = this.add.text(p.x * T + T / 2, p.y * T + T / 2, e.icon, { fontSize: "12px" }).setOrigin(0.5).setDepth(6);
+        this.tweens.add({ targets: o, y: o.y - 2, scale: 1.12, yoyo: true, repeat: -1, duration: 800 + i * 90, ease: "Sine.inOut" });
+        this.physics.add.existing(o, true);
+        this.physics.add.overlap(this.player, o, () => { if (!status.used.includes(i) && this.time.now > this.eventCool) { this.eventCool = this.time.now + 1500; cfg.bridge.onEvent?.(i); } });
+        this.eventObjs.push(o);
+      });
       const kb = this.input.keyboard!;
       this.keys = kb.addKeys({ up: "UP", down: "DOWN", left: "LEFT", right: "RIGHT", w: "W", a: "A", s: "S", d: "D", space: "SPACE" }) as Record<string, PhaserNS.Input.Keyboard.Key>;
       const cam = this.cameras.main; cam.setRoundPixels(true); cam.setZoom(3); cam.setBounds(0, 0, L.w * T, L.h * T); cam.startFollow(this.player, true, 0.15, 0.15);
@@ -138,6 +149,7 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
       for (const m of this.minions.getChildren() as PhaserNS.Physics.Arcade.Sprite[]) { const mx = Math.floor(m.x / T), my = Math.floor(m.y / T); m.setAlpha(Math.max(0, 1 - (this.want[my]?.[mx] ?? 1)) * 1.4); }
     }
     applyStatus() {
+      this.eventObjs.forEach((o, i) => { const done = status.used.includes(i); o.setVisible(!done); if (o.body) (o.body as PhaserNS.Physics.Arcade.StaticBody).enable = !done; });
       this.foes.forEach((f, i) => { const dead = i < status.cleared; f.setActive(!dead).setVisible(!dead); if (f.body) (f.body as PhaserNS.Physics.Arcade.Body).enable = !dead; f.setTint(i > status.room ? 0x666666 : 0xffffff); });
       this.choiceObjs.forEach((o) => o.destroy()); this.choiceObjs = [];
       if (status.phase === "escolha") {
@@ -178,6 +190,12 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
         wantAttack = false;
       }
       this.refreshFov(); this.fadeFog(delta);
+      // Narração de cada sala na primeira vez que você entra.
+      const tx = Math.floor(this.player.x / T), ty = Math.floor(this.player.y / T);
+      const ri = L.rooms.findIndex((r) => tx >= r.x0 && tx <= r.x1 && ty >= r.y0 && ty <= r.y1);
+      if (ri !== this.roomNow) { this.roomNow = ri; if (ri > 0 && !this.roomsSeen.has(ri) && cfg.roomText.length) { this.roomsSeen.add(ri); cfg.bridge.onSay(cfg.roomText[(ri + cfg.seed) % cfg.roomText.length]); } }
+      // Inimigos e eventos só aparecem na luz.
+      for (const o of this.eventObjs) { const ex = Math.floor(o.x / T), ey = Math.floor(o.y / T); o.setAlpha(Math.max(0, 1 - (this.want[ey]?.[ex] ?? 1)) * 1.4); }
     }
   }
 

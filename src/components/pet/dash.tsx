@@ -9,7 +9,7 @@ export function Dash({ cfg, apiRef, paused }: { cfg: DashConfig; apiRef: React.M
   useEffect(() => {
     let alive = true, api: DashApi | null = null;
     import("@/game/dungeon-dash").then(({ startDash }) => startDash(host.current!, { ...cfgRef.current, bridge: {
-      onEncounter: (i) => cfgRef.current.bridge.onEncounter(i), onPick: (k) => cfgRef.current.bridge.onPick(k), onSay: (t) => cfgRef.current.bridge.onSay(t), onMinion: () => cfgRef.current.bridge.onMinion?.() } }))
+      onEncounter: (i) => cfgRef.current.bridge.onEncounter(i), onPick: (k) => cfgRef.current.bridge.onPick(k), onSay: (t) => cfgRef.current.bridge.onSay(t), onMinion: () => cfgRef.current.bridge.onMinion?.(), onEvent: (i) => cfgRef.current.bridge.onEvent?.(i) } }))
       .then((a) => { if (!alive) { a.destroy(); return; } api = a; apiRef.current = a; });
     return () => { alive = false; api?.destroy(); apiRef.current = null; };
   }, [apiRef]);

@@ -48,3 +48,15 @@ test("encruzilhadas: 2 ou 3 caminhos, sempre os mesmos para a mesma semente, e c
   const bad = (["descansar", "bau", "treinar", "santuario"] as const).find((k) => !offers(99, s.room).includes(k));
   if (bad) assert.deepEqual(step(s, bad, st, 5, d).s, s);
 });
+import { EVENTS, eventsFor } from "../src/lib/combat.ts";
+test("eventos: sorteio estável, cada um usado uma vez, opção inválida recusada, efeitos aplicados", () => {
+  const list = eventsFor(555, 2); assert.ok(list.length >= 4 && list.length <= 6); assert.deepEqual(eventsFor(555, 2), list); assert.equal(list[0], "inscricao");
+  const st = petStats(3, 0), d = DUNGEONS[1];
+  const s = startState(st, Math.round(st.maxHp / 2), d, 555);
+  const i = list.indexOf("fonte"); 
+  const r = step(s, "ev:0:ler", st, 3, d).s; assert.equal(r.found, 1); assert.deepEqual(r.used, [0]);
+  assert.deepEqual(step(r, "ev:0:ler", st, 3, d).s, r); // não repete
+  assert.deepEqual(step(s, "ev:0:inexistente", st, 3, d).s, s);
+  if (i >= 0) assert.ok(step(s, `ev:${i}:beber`, st, 3, d).s.pet.hp > s.pet.hp);
+  assert.ok(Object.values(EVENTS).every((e) => e.opts.length >= 1 && e.opts.length <= 3));
+});

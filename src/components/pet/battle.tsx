@@ -6,7 +6,7 @@ import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from 
 import { finishDungeon } from "@/app/(app)/mascote-actions";
 import { CreaturePortrait } from "@/components/body/creature-portrait";
 import { PetPortrait } from "./portrait";
-import { ACTS, CHOICES, available, offers, startState, step, type ActKey, type ChoiceKey, type Ev, type State } from "@/lib/combat";
+import { ACTS, CHOICES, EVENTS, ROOM_TEXT, available, eventsFor, offers, startState, step, type ActKey, type ChoiceKey, type EventAct, type Ev, type State } from "@/lib/combat";
 import { DUNGEONS, type Stats } from "@/lib/dungeon";
 import { STAGES } from "@/lib/pet";
 import { TIER } from "@/lib/items";
@@ -39,7 +39,7 @@ function Hp({ v, max, color, label }: { v: number; max: number; color: string; l
 export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name: string; species: string }; gear?: WornGear[]; onClose: () => void }) {
   const d = DUNGEONS.find((x) => x.id === run.id)!;
   const [s, setS] = useState<State>(() => startState(run.stats, run.hp, d, run.seed));
-  const acts = useRef<(ActKey | ChoiceKey)[]>([]);
+  const acts = useRef<(ActKey | ChoiceKey | EventAct)[]>([]);
   const [pops, setPops] = useState<Pop[]>([]);
   const [busy, setBusy] = useState(false);
   const [say, setSay] = useState(`${d.rooms[0].name} bloqueia a passagem.`);
@@ -53,11 +53,14 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
   // Exploração: começa andando; a luta abre ao encostar no inimigo.
   const dash = useRef<DashApi | null>(null);
   const actRef = useRef<(a: ActKey | ChoiceKey) => void>(() => {});
+  const evList = useMemo(() => eventsFor(run.seed, d.id), [run.seed, d.id]);
+  const [evOpen, setEvOpen] = useState<number | null>(null);
   const dashCfg = useMemo<DashConfig>(() => ({
     seed: run.seed, petUrl: `/mascotes/${speciesOf(pet.species).key}/${STAGES[run.stage].key}.webp`,
+    events: evList.map((k) => ({ icon: EVENTS[k].icon })), roomText: ROOM_TEXT[d.id] ?? [],
     foeUrls: d.rooms.map((r) => `/bestiario/${r.beast}.webp`), bossIdx: d.rooms.length - 1, minionUrl: `/bestiario/${d.rooms[0].beast}.webp`,
-    bridge: { onEncounter: () => { sfx("charge"); setEngaged(true); }, onPick: (k) => actRef.current(k as ChoiceKey), onSay: (t) => setSay(t), onMinion: () => sfx("hit") },
-  }), [run.seed, run.stage, pet.species, d.rooms]);
+    bridge: { onEncounter: () => { sfx("charge"); setEngaged(true); }, onPick: (k) => actRef.current(k as ChoiceKey), onSay: (t) => setSay(t), onMinion: () => sfx("hit"), onEvent: (i) => { sfx("step"); setEvOpen(i); } },
+  }), [run.seed, run.stage, pet.species, d.rooms, d.id, evList]);
   const [engaged, setEngaged] = useState(false);
   const exploring = !result && !(engaged && s.phase === "luta");
   useEffect(() => setMuted(sfxOff()), []);
@@ -86,7 +89,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
     }
   };
 
-  const act = async (a: ActKey | ChoiceKey) => {
+  const act = async (a: ActKey | ChoiceKey | EventAct) => {
     if (busy || result) return;
     sfx("click");
     const r = step(s, a, run.stats, run.stage, d);
@@ -98,8 +101,8 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
   };
   actRef.current = (a) => { void act(a); };
   useEffect(() => {
-    dash.current?.setStatus({ phase: s.phase, room: s.room, cleared: s.cleared, choices: s.phase === "escolha" ? offers(run.seed, s.room).map((k) => ({ k, icon: CHOICES.find((c) => c.key === k)!.icon })) : [] });
-  }, [s.phase, s.room, s.cleared, run.seed]);
+    dash.current?.setStatus({ phase: s.phase, room: s.room, cleared: s.cleared, choices: s.phase === "escolha" ? offers(run.seed, s.room).map((k) => ({ k, icon: CHOICES.find((c) => c.key === k)!.icon })) : [], used: s.used });
+  }, [s.phase, s.room, s.cleared, s.used, run.seed]);
   const finish = async () => {
     setBusy(true);
     const r = await finishDungeon(acts.current);
@@ -137,7 +140,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
       {/* Topo: andar e salas */}
       <header className="flex items-center justify-between gap-3 px-4 pt-[calc(env(safe-area-inset-top)+12px)]">
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-bold tracking-[.35em] text-white/60">ANDAR {d.id} · SALA {s.room + 1}/{d.rooms.length}</p>
+          <p className="text-[10px] font-bold tracking-[.35em] text-white/60">ANDAR {d.id} · SALA {s.room + 1}/{d.rooms.length} · ✦ {s.found}/{evList.length}</p>
           <p className="truncate font-display text-lg leading-tight sm:text-xl">{d.name}</p>
         </div>
         <div className="hidden gap-1.5 sm:flex" aria-label={`Sala ${s.room + 1} de ${d.rooms.length}`}>
@@ -150,6 +153,30 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
         </div>
       </header>
       <AnimatePresence>
+        <AnimatePresence>
+          {evOpen !== null && !result && evList[evOpen] && (() => {
+            const k = evList[evOpen], E = EVENTS[k];
+            const text = k === "inscricao" ? "Letras gastas, riscadas na pedra por alguém que passou antes de você." : E.text;
+            return (
+              <motion.div key="ev" className="absolute inset-0 z-30 grid place-items-center bg-black/70 p-5 backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                <motion.div role="dialog" aria-label={E.title} className="w-full max-w-sm rounded-3xl border border-white/15 bg-[#0d0d10f0] p-5 shadow-[0_0_60px_#0008]" initial={{ y: 30, scale: 0.95 }} animate={{ y: 0, scale: 1 }} exit={{ y: 20, opacity: 0 }}>
+                  <p className="text-center text-5xl drop-shadow-[0_0_18px_#ffd60a55]">{E.icon}</p>
+                  <p className="mt-2 text-center text-[10px] font-bold tracking-[.35em] text-white/50">DESCOBERTA</p>
+                  <h3 className="mt-1 text-center font-display text-2xl">{E.title}</h3>
+                  <p className="mt-3 text-center text-[14px] leading-relaxed text-white/75">{text}</p>
+                  <div className="mt-5 grid gap-2">
+                    {E.opts.map((o) => (
+                      <button key={o.key} disabled={busy} className="rounded-2xl border border-white/10 bg-white/[.06] px-4 py-3 text-left transition hover:bg-white/[.12] active:scale-[.98]"
+                        onClick={() => { const i = evOpen; setEvOpen(null); void act(`ev:${i}:${o.key}`); }}>
+                        <span className="block font-bold">{o.label}</span>
+                        <span className="block text-[12px] text-white/55">{o.hint}</span>
+                      </button>))}
+                    <button className="mt-1 text-[12px] text-white/45" onClick={() => setEvOpen(null)}>Voltar depois</button>
+                  </div>
+                </motion.div>
+              </motion.div>);
+          })()}
+        </AnimatePresence>
         {mapOpen && !result && (
           <motion.div className="absolute inset-x-0 top-[calc(env(safe-area-inset-top)+64px)] bottom-[calc(env(safe-area-inset-bottom)+200px)] z-20 overflow-y-auto bg-black/80 px-4 backdrop-blur-md"
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
@@ -207,7 +234,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
         {result ? (
           <motion.div initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="rounded-[14px] border border-white/15 bg-black/70 p-5 text-center backdrop-blur-xl">
             <p className="font-display text-4xl uppercase" style={{ color: result.win ? A : "#ff8a80" }}>{result.error ? "Erro" : result.win ? "Vitória" : "Derrota"}</p>
-            <p className="mt-1 text-[14px] text-white/70">{result.error ?? `+${result.gold} ouro · +${result.essence} essência`}</p>
+            <p className="mt-1 text-[14px] text-white/70">{result.error ?? `+${result.gold} ouro · +${result.essence} essência · ✦ ${s.found}/${evList.length} descobertas`}</p>
             {result.drop && (
               <motion.div initial={{ rotateY: 180, scale: 0.6, opacity: 0 }} animate={{ rotateY: 0, scale: 1, opacity: 1 }} transition={{ delay: 0.4, type: "spring", stiffness: 120 }}
                 className="mx-auto mt-4 w-fit rounded-[12px] border px-4 py-3" style={{ borderColor: TIER[result.drop.tier as keyof typeof TIER].color, boxShadow: `0 0 30px -8px ${TIER[result.drop.tier as keyof typeof TIER].color}` }}>
