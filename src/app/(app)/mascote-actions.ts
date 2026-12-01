@@ -143,3 +143,70 @@ export async function runDungeon(id: number) {
   revalidatePath("/mascote");
   return { result: r, dungeon: d.name };
 }
+
+// ── Masmorra interativa: o jogador escolhe cada ação; o servidor guarda a semente e confere tudo no fim ──
+type Run = { id: number; seed: number; hp: number; stage: number; stats: import("@/lib/dungeon").Stats; at: string };
+async function readPrefs(sb: Awaited<ReturnType<typeof createClient>>) {
+  const { data } = await sb.from("settings").select("prefs").maybeSingle();
+  return (data?.prefs ?? {}) as Record<string, unknown>;
+}
+
+/** Entra na masmorra: confere limites, gasta a entrada do dia e devolve a semente da luta. */
+export async function startDungeon(id: number): Promise<{ error?: string; run?: Run; name?: string }> {
+  const { DUNGEONS, RUNS_PER_DAY } = await import("@/lib/dungeon");
+  const d = DUNGEONS.find((x) => x.id === id); if (!d) return { error: "Masmorra inválida." };
+  const sb = await createClient();
+  const g = await loadGame(sb, await getSettings(sb), todayISO());
+  if (!g.dungeon || !g.pet) return { error: "Adote um mascote primeiro." };
+  if (!g.dungeon.ready) return { error: "Rode o SQL 20261203000000_masmorras.sql no Supabase." };
+  if (g.dungeon.runsToday >= RUNS_PER_DAY) return { error: `O mascote já entrou ${RUNS_PER_DAY} vezes hoje. Ele volta amanhã.` };
+  if (d.id > g.dungeon.best + 1) return { error: "Vença o andar anterior primeiro." };
+  if (g.dungeon.hp < g.dungeon.stats.maxHp * 0.2) return { error: "Vida baixa demais. Deixe o mascote descansar (regenera 25% por hora)." };
+  const run: Run = { id, seed: randomInt(1, 2 ** 31 - 1), hp: g.dungeon.hp, stage: g.dungeon.stage, stats: g.dungeon.stats, at: new Date().toISOString() };
+  const prefs = await readPrefs(sb);
+  const { data: cur } = await sb.from("pets").select("dungeon_runs").maybeSingle();
+  const runs = { ...((cur?.dungeon_runs ?? {}) as Record<string, number>), [todayISO()]: g.dungeon.runsToday + 1 };
+  await sb.from("pets").update({ dungeon_runs: runs }).not("user_id", "is", null);
+  const { error } = await sb.from("settings").update({ prefs: { ...prefs, dungeonRun: run } }).not("id", "is", null);
+  if (error) return { error: error.message };
+  return { run, name: d.name };
+}
+
+/** Sai da masmorra: refaz a luta com as ações enviadas, aplica vida, ouro, essência e o saque do chefe. */
+export async function finishDungeon(acts: string[]): Promise<{ error?: string; win?: boolean; gold?: number; essence?: number; drop?: { id: string; name: string; tier: string } | null }> {
+  const { DUNGEONS } = await import("@/lib/dungeon");
+  const { replay, rewards } = await import("@/lib/combat");
+  const { dungeonDrop } = await import("@/lib/items");
+  const list = z.array(z.string().max(20)).max(600).parse(acts);
+  const sb = await createClient();
+  const prefs = await readPrefs(sb);
+  const run = prefs.dungeonRun as Run | undefined;
+  if (!run) return { error: "Nenhuma masmorra em andamento." };
+  const d = DUNGEONS.find((x) => x.id === run.id)!;
+  const s = replay(run.stats, run.stage, run.hp, d, run.seed, list as never);
+  // Saiu no meio (ou fechou o app): conta como retirada.
+  const r = rewards(s, d);
+  const { data: cur } = await sb.from("pets").select("dungeon_gold,dungeon_best,bonus_essence,bought").maybeSingle();
+  const owned = new Set<string>(((cur?.bought ?? []) as string[]));
+  const dropId = s.win ? dungeonDrop(d.id, run.seed, owned) : null;
+  const g = await loadGame(sb, await getSettings(sb), todayISO());
+  const goldMult = 1 + (g.dungeon?.gear?.gold ?? 0) / 100;
+  const gold = Math.round(r.gold * goldMult);
+  const { error } = await sb.from("pets").update({ hp: Math.max(0, r.hp), hp_at: new Date().toISOString(),
+    dungeon_gold: Number(cur?.dungeon_gold ?? 0) + gold, bonus_essence: Number(cur?.bonus_essence ?? 0) + r.essence,
+    dungeon_best: Math.max(Number(cur?.dungeon_best ?? 0), s.win ? d.id : 0),
+    ...(dropId && !owned.has(dropId) ? { bought: [...owned, dropId] } : {}) }).not("user_id", "is", null);
+  if (error) return { error: error.message };
+  const { dungeonRun: _drop, ...rest } = prefs; void _drop;
+  await sb.from("settings").update({ prefs: rest }).not("id", "is", null);
+  revalidatePath("/mascote");
+  const it = dropId ? gearById(dropId) : null;
+  return { win: s.win, gold, essence: r.essence, drop: it ? { id: it.id, name: it.name, tier: it.tier } : null };
+}
+
+/** Masmorra que ficou aberta (app fechado no meio): permite continuar de onde parou no navegador ou encerrar. */
+export async function pendingDungeon(): Promise<Run | null> {
+  const sb = await createClient();
+  const run = (await readPrefs(sb)).dungeonRun as Run | undefined;
+  return run ?? null;
+}

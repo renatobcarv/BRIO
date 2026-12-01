@@ -1,0 +1,157 @@
+// Combate por turnos com escolha do jogador. Inimigos mostram a intenção antes (como em Slay the Spire); estados (sangramento,
+// fraqueza, atordoamento, bloqueio); salas com escolha entre elas. Determinístico pela semente: o servidor refaz a luta com as
+// mesmas ações e confere o resultado. Puro e testável.
+import type { BeastId } from "./bestiary.ts";
+import type { Dungeon, Foe, Stats } from "./dungeon.ts";
+
+export type ActKey = "atacar" | "defender" | "pocao" | "investida" | "rugido" | "garras" | "sombra" | "lendario";
+export type ChoiceKey = "descansar" | "bau" | "treinar";
+export const ACTS: { key: ActKey; name: string; stage: number; cd: number; desc: string; icon: string }[] = [
+  { key: "atacar", name: "Atacar", stage: 0, cd: 0, desc: "Golpe básico.", icon: "⚔️" },
+  { key: "defender", name: "Defender", stage: 0, cd: 0, desc: "Bloqueia 60% do próximo golpe e contra-ataca leve.", icon: "🛡️" },
+  { key: "pocao", name: "Poção", stage: 0, cd: 0, desc: "Cura 35% da vida. Uma por masmorra.", icon: "🧪" },
+  { key: "investida", name: "Investida", stage: 1, cd: 3, desc: "170% de dano.", icon: "💥" },
+  { key: "rugido", name: "Rugido", stage: 2, cd: 4, desc: "Fraqueza: o inimigo causa 35% menos por 2 turnos.", icon: "📣" },
+  { key: "garras", name: "Garras", stage: 3, cd: 3, desc: "80% de dano + sangramento por 3 turnos.", icon: "🩸" },
+  { key: "sombra", name: "Passo das Sombras", stage: 4, cd: 4, desc: "Esquiva o próximo golpe e atordoa 1 turno.", icon: "🌑" },
+  { key: "lendario", name: "Golpe Lendário", stage: 5, cd: 99, desc: "320% de dano. Uma vez por masmorra.", icon: "⭐" },
+];
+export const CHOICES: { key: ChoiceKey; name: string; desc: string; icon: string }[] = [
+  { key: "descansar", name: "Fogueira", desc: "Recupera 25% da vida.", icon: "🔥" },
+  { key: "bau", name: "Baú antigo", desc: "Ouro extra (às vezes é uma armadilha).", icon: "🧰" },
+  { key: "treinar", name: "Afiar garras", desc: "+12% de dano até o fim da masmorra.", icon: "🗡️" },
+];
+
+export type IntentKind = "ataque" | "pesado" | "rapido" | "defesa" | "veneno" | "carga";
+export type Intent = { kind: IntentKind; dmg: number; hits: number; label: string };
+const PATTERN: Record<string, IntentKind[]> = {
+  golem: ["ataque", "defesa", "pesado"], lobo: ["rapido", "ataque", "rapido"], javali: ["ataque", "carga", "pesado"],
+  serpe: ["veneno", "ataque", "rapido"], crocodilo: ["ataque", "defesa", "pesado"], grifo: ["rapido", "rapido", "pesado"],
+  titan: ["defesa", "carga", "pesado"], juggernaut: ["carga", "pesado", "ataque"], sentinela: ["defesa", "ataque", "veneno"], guardiao: ["veneno", "carga", "pesado", "rapido"],
+};
+const MULT: Record<IntentKind, [number, number]> = { ataque: [1, 1], pesado: [1.9, 1], rapido: [0.6, 2], defesa: [0, 0], veneno: [0.55, 1], carga: [0, 0] };
+const LABEL: Record<IntentKind, string> = { ataque: "Ataque", pesado: "Golpe pesado", rapido: "Golpes rápidos", defesa: "Defende", veneno: "Veneno", carga: "Carregando…" };
+
+type Side = { hp: number; block: number; bleed: number; weak: number; stun: number };
+export type State = {
+  room: number; phase: "luta" | "escolha" | "fim"; win: boolean; turn: number;
+  pet: Side & { max: number }; foe: Side & { max: number; atk: number; def: number; name: string; beast: BeastId; boss: boolean };
+  cds: Partial<Record<ActKey, number>>; potion: boolean; legend: boolean; dodge: boolean; buff: number; charged: boolean;
+  intent: Intent; gold: number; cleared: number; seedState: number;
+};
+export type Ev =
+  | { k: "dmg"; to: "pet" | "foe"; v: number; crit?: boolean; blocked?: number } | { k: "heal"; v: number } | { k: "block"; to: "pet" | "foe"; v: number }
+  | { k: "status"; to: "pet" | "foe"; s: "sangramento" | "fraqueza" | "atordoado" | "esquiva" | "fúria" } | { k: "miss"; to: "pet" | "foe" }
+  | { k: "say"; t: string } | { k: "room"; i: number } | { k: "defeat"; who: "pet" | "foe" } | { k: "gold"; v: number };
+
+function next(seed: number) { const a = (seed + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return { v: ((t ^ (t >>> 14)) >>> 0) / 4294967296, s: a }; }
+
+function intentFor(f: Foe, turn: number, atk: number, charged: boolean): Intent {
+  const pat = PATTERN[f.beast] ?? ["ataque", "ataque", "pesado"];
+  let kind = pat[turn % pat.length];
+  if (charged) kind = "pesado";
+  const [m, hits] = MULT[kind], boost = charged ? 1.35 : 1;
+  return { kind, hits, dmg: Math.round(atk * m * boost), label: charged ? "Golpe devastador" : LABEL[kind] };
+}
+function enterRoom(s: State, d: Dungeon, i: number): State {
+  const f = d.rooms[i];
+  const foe = { hp: f.hp, max: f.hp, atk: f.atk, def: f.def, name: f.name, beast: f.beast, boss: !!f.boss, block: 0, bleed: 0, weak: 0, stun: 0 };
+  return { ...s, room: i, phase: "luta", turn: 0, foe, charged: false, intent: intentFor(f, 0, f.atk, false), pet: { ...s.pet, block: 0, weak: 0 } };
+}
+
+/** Estado inicial da masmorra. */
+export function startState(stats: Stats, hp: number, d: Dungeon, seed: number): State {
+  const base: State = { room: 0, phase: "luta", win: false, turn: 0, pet: { hp: Math.max(1, Math.min(stats.maxHp, hp)), max: stats.maxHp, block: 0, bleed: 0, weak: 0, stun: 0 },
+    foe: null as never, cds: {}, potion: true, legend: true, dodge: false, buff: 0, charged: false, intent: null as never, gold: 0, cleared: 0, seedState: seed >>> 0 };
+  return enterRoom(base, d, 0);
+}
+export const available = (s: State, stage: number) => ACTS.filter((a) => a.stage <= stage).map((a) => ({ ...a, ready: (a.key !== "pocao" || s.potion) && (a.key !== "lendario" || s.legend) && !(s.cds[a.key] ?? 0), left: s.cds[a.key] ?? 0 }));
+
+/** Um passo: uma ação de luta ou uma escolha entre salas. Devolve o novo estado e os eventos para animar. */
+export function step(s0: State, act: ActKey | ChoiceKey, stats: Stats, stage: number, d: Dungeon): { s: State; ev: Ev[] } {
+  const ev: Ev[] = []; let s: State = structuredClone(s0);
+  const rnd = () => { const n = next(s.seedState); s.seedState = n.s; return n.v; };
+  if (s.phase === "fim") return { s, ev };
+
+  if (s.phase === "escolha") {
+    if (act === "descansar") { const h = Math.round(s.pet.max * 0.25); s.pet.hp = Math.min(s.pet.max, s.pet.hp + h); ev.push({ k: "heal", v: h }, { k: "say", t: "O fogo aquece e as feridas fecham." }); }
+    else if (act === "bau") { if (rnd() < 0.2) { const t = Math.round(s.pet.max * 0.12); s.pet.hp = Math.max(1, s.pet.hp - t); ev.push({ k: "dmg", to: "pet", v: t }, { k: "say", t: "Armadilha! Era um mímico." }); } else { const g = Math.round(d.gold * (0.25 + rnd() * 0.25)); s.gold += g; ev.push({ k: "gold", v: g }, { k: "say", t: `O baú tinha ${g} de ouro.` }); } }
+    else if (act === "treinar") { s.buff += 0.12; ev.push({ k: "say", t: "Garras afiadas: mais dano até o fim." }); }
+    else return { s: s0, ev };
+    s = enterRoom(s, d, s.room + 1); ev.push({ k: "room", i: s.room }, { k: "say", t: `${s.foe.boss ? "Chefe: " : ""}${s.foe.name} surge da escuridão.` });
+    return { s, ev };
+  }
+
+  const can = available(s, stage).find((a) => a.key === act);
+  if (!can || !can.ready) return { s: s0, ev };
+  const f = d.rooms[s.room];
+  const rage = stage >= 3 && s.pet.hp < s.pet.max * 0.4 ? 1.5 : 1;
+  const hit = (mult: number) => {
+    const crit = rnd() < stats.crit, raw = stats.atk * mult * (1 + s.buff) * rage * (0.9 + rnd() * 0.2) * (crit ? 1.75 : 1) - s.foe.def * 0.5;
+    let dmg = Math.max(1, Math.round(raw)), blocked = 0;
+    if (s.foe.block) { blocked = Math.min(s.foe.block, dmg); dmg -= blocked; s.foe.block -= blocked; }
+    s.foe.hp = Math.max(0, s.foe.hp - dmg); ev.push({ k: "dmg", to: "foe", v: dmg, crit, blocked: blocked || undefined });
+  };
+
+  // ── Turno do mascote ──
+  if (act === "atacar") hit(1);
+  else if (act === "defender") { s.pet.block = Math.round(stats.atk * 0.5 + s.intent.dmg * 0.6); ev.push({ k: "block", to: "pet", v: s.pet.block }); hit(0.35); }
+  else if (act === "pocao") { const h = Math.round(s.pet.max * 0.35); s.pet.hp = Math.min(s.pet.max, s.pet.hp + h); s.potion = false; ev.push({ k: "heal", v: h }); }
+  else if (act === "investida") hit(1.7);
+  else if (act === "rugido") { s.foe.weak = 2; ev.push({ k: "status", to: "foe", s: "fraqueza" }); hit(0.5); }
+  else if (act === "garras") { hit(0.8); s.foe.bleed = 3; ev.push({ k: "status", to: "foe", s: "sangramento" }); }
+  else if (act === "sombra") { s.dodge = true; s.foe.stun = 1; ev.push({ k: "status", to: "pet", s: "esquiva" }, { k: "status", to: "foe", s: "atordoado" }); }
+  else if (act === "lendario") { hit(3.2); s.legend = false; }
+  if (rage > 1) ev.push({ k: "status", to: "pet", s: "fúria" });
+  const a = ACTS.find((x) => x.key === act)!; if (a.cd && a.cd < 99) s.cds[act as ActKey] = a.cd + 1;
+
+  // Sangramento no inimigo
+  if (s.foe.hp > 0 && s.foe.bleed > 0) { const b = Math.max(1, Math.round(s.foe.max * 0.05)); s.foe.hp = Math.max(0, s.foe.hp - b); s.foe.bleed--; ev.push({ k: "dmg", to: "foe", v: b }); }
+
+  // ── Turno do inimigo (faz exatamente o que a intenção mostrou) ──
+  if (s.foe.hp > 0) {
+    const it = s.intent;
+    if (s.foe.stun > 0) { s.foe.stun--; ev.push({ k: "say", t: `${s.foe.name} está atordoado.` }); s.charged = it.kind === "carga" ? s.charged : s.charged; }
+    else if (it.kind === "defesa") { s.foe.block = Math.round(s.foe.atk * 1.4); ev.push({ k: "block", to: "foe", v: s.foe.block }); }
+    else if (it.kind === "carga") { s.charged = true; ev.push({ k: "say", t: `${s.foe.name} está carregando um golpe devastador!` }); }
+    else {
+      for (let h = 0; h < it.hits; h++) {
+        if (s.dodge) { s.dodge = false; ev.push({ k: "miss", to: "pet" }); continue; }
+        let dmg = Math.max(1, Math.round(it.dmg * (s.foe.weak > 0 ? 0.65 : 1) * (0.9 + rnd() * 0.2) - stats.def * 0.6)), blocked = 0;
+        if (s.pet.block) { blocked = Math.min(s.pet.block, dmg); dmg -= blocked; s.pet.block -= blocked; }
+        s.pet.hp = Math.max(0, s.pet.hp - dmg); ev.push({ k: "dmg", to: "pet", v: dmg, blocked: blocked || undefined });
+        if (s.pet.hp <= 0) break;
+      }
+      if (it.kind === "veneno" && s.pet.hp > 0) { s.pet.bleed = 3; ev.push({ k: "status", to: "pet", s: "sangramento" }); }
+      if (it.kind === "pesado") s.charged = false;
+    }
+    s.foe.weak = Math.max(0, s.foe.weak - 1);
+    if (s.pet.hp > 0 && s.pet.bleed > 0) { const b = Math.max(1, Math.round(s.pet.max * 0.04)); s.pet.hp = Math.max(0, s.pet.hp - b); s.pet.bleed--; ev.push({ k: "dmg", to: "pet", v: b }); }
+  }
+  s.pet.block = 0;
+  for (const k of Object.keys(s.cds) as ActKey[]) s.cds[k] = Math.max(0, (s.cds[k] ?? 0) - 1);
+  s.turn++;
+
+  if (s.pet.hp <= 0) { s.phase = "fim"; s.win = false; ev.push({ k: "defeat", who: "pet" }); return { s, ev }; }
+  if (s.foe.hp <= 0) {
+    s.cleared++; ev.push({ k: "defeat", who: "foe" });
+    if (s.room >= d.rooms.length - 1) { s.phase = "fim"; s.win = true; } else s.phase = "escolha";
+    return { s, ev };
+  }
+  if (s.turn > 60) { s.phase = "fim"; s.win = false; ev.push({ k: "say", t: "O mascote recua, exausto." }); return { s, ev }; }
+  s.intent = intentFor(f, s.turn, s.foe.atk, s.charged);
+  return { s, ev };
+}
+
+/** Refaz a masmorra inteira com as ações enviadas (o servidor usa isto para validar). */
+export function replay(stats: Stats, stage: number, hp: number, d: Dungeon, seed: number, acts: (ActKey | ChoiceKey)[]) {
+  let s = startState(stats, hp, d, seed);
+  for (const a of acts.slice(0, 600)) { if (s.phase === "fim") break; s = step(s, a, stats, stage, d).s; }
+  return s;
+}
+
+/** Recompensa: vitória paga tudo; derrota paga parte do que foi limpo. Ouro dos baús entra junto. */
+export function rewards(s: State, d: Dungeon) {
+  const share = s.win ? 1 : (s.cleared / d.rooms.length) / 2;
+  return { gold: Math.round(d.gold * share) + s.gold, essence: Math.round(d.essence * share), hp: s.pet.hp };
+}

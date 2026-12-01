@@ -77,7 +77,64 @@ export const GEAR: Gear[] = [
   d("ferradura", "Ferradura do Javali", "disciplina", "comum", "Pisa firme no mesmo caminho todo dia."),
   d("balanca-croc", "Balança do Crocodilo", "ordem", "epico", "Paciente: espera o momento certo de agir."),
   d("tesouro-jugg", "Tesouro do Juggernaut", "ordem", "lendario", "Só cai de quem sobrevive à Hell Week."),
+  // ── Saque das masmorras (30): 5 por categoria, do comum ao lendário ──
+  // Garras (Força)
+  d("lasca-brita", "Lasca de Brita", "forca", "comum", "Pedra da Toca do Golem, afiada no atrito."),
+  d("presa-alfa", "Presa do Alfa", "forca", "raro", "Arrancada do líder da matilha no Bosque dos Lobos."),
+  d("dente-obsidiana", "Dente de Obsidiana", "forca", "epico", "Vidro vulcânico da Fenda da Serpe. Corta antes de tocar."),
+  d("martelo-forja", "Martelo da Forja", "forca", "epico", "Ainda quente da Forja do Titã."),
+  d("lamina-guardiao", "Lâmina do Último Guardião", "forca", "lendario", "Só quem cruza o Portão do Guardião a empunha."),
+  // Coração (Vigor)
+  d("raiz-toca", "Raiz da Toca", "vigor", "comum", "Cresce no escuro e não pede luz para viver."),
+  d("pele-lobo", "Pele de Lobo", "vigor", "raro", "Aquece nas noites longas do bosque."),
+  d("lodo-javali", "Lodo Curativo", "vigor", "raro", "Do Lamaçal do Javali: fecha feridas pequenas."),
+  d("escama-rei", "Escama do Rei do Rio", "vigor", "epico", "A couraça de quem domina a correnteza."),
+  d("brasa-tita", "Brasa do Titã", "vigor", "lendario", "Um coração de forja que nunca esfria."),
+  // Olhar (Sabedoria)
+  d("vela-toca", "Vela da Toca", "sabedoria", "comum", "Pouca luz basta para quem sabe onde olhar."),
+  d("olho-alfa", "Olhar do Alfa", "sabedoria", "raro", "Lê a matilha inteira num só relance."),
+  d("pena-anciao", "Pena do Ancião", "sabedoria", "epico", "Do Grifo Ancião: viu mais estações que todos."),
+  d("runa-sentinela", "Runa da Sentinela", "sabedoria", "epico", "Escrita que muda quando você aprende."),
+  d("coroa-guardiao", "Coroa do Guardião", "sabedoria", "lendario", "Pesa como a responsabilidade de quem a usa."),
+  // Patas (Serviço)
+  d("sandalia-brita", "Sandália de Brita", "servico", "comum", "Gasta, mas firme em qualquer chão."),
+  d("rastro-lobo", "Rastro de Lobo", "servico", "raro", "Encontra o caminho até quem precisa."),
+  d("asa-grifo", "Asa do Grifo", "servico", "epico", "Leva longe e rápido o que precisa ser entregue."),
+  d("passo-rio", "Passo do Rio", "servico", "raro", "Atravessa a correnteza sem perder o rumo."),
+  d("trilha-guardiao", "Trilha do Guardião", "servico", "lendario", "Cada passo abre caminho para outros."),
+  // Coleira (Disciplina)
+  d("elo-golem", "Elo do Golem", "disciplina", "comum", "Simples, pesado, constante."),
+  d("cinto-javali", "Cinto do Javali", "disciplina", "raro", "Segura firme quando a vontade escorrega."),
+  d("grilhao-serpe", "Grilhão da Serpe", "disciplina", "epico", "Prende o impulso antes do bote."),
+  d("jugo-tita", "Jugo do Titã", "disciplina", "epico", "O peso que forma ombros fortes."),
+  d("juramento", "Juramento do Portão", "disciplina", "lendario", "Palavra dada no Portão do Guardião não volta atrás."),
+  // Marca (Ordem)
+  d("moeda-toca", "Moeda da Toca", "ordem", "comum", "Achada no fundo do primeiro andar."),
+  d("bolsa-lobo", "Bolsa de Couro", "ordem", "raro", "Guarda o pouco com cuidado de muito."),
+  d("ambar-grifo", "Âmbar do Grifo", "ordem", "raro", "Preserva o que tem valor por gerações."),
+  d("cofre-rio", "Cofre do Rei do Rio", "ordem", "epico", "Tudo o que a correnteza não levou."),
+  d("chave-portao", "Chave do Portão", "ordem", "lendario", "Abre o tesouro de quem chegou até o fim."),
 ];
+
+/** Itens que cada andar pode largar no fim (chefe vencido), do mais comum ao mais raro. */
+export const DUNGEON_LOOT: Record<number, string[]> = {
+  1: ["lasca-brita", "raiz-toca", "vela-toca", "sandalia-brita", "elo-golem", "moeda-toca"],
+  2: ["presa-alfa", "pele-lobo", "olho-alfa", "rastro-lobo", "bolsa-lobo"],
+  3: ["lodo-javali", "cinto-javali", "presa-alfa", "pele-lobo"],
+  4: ["dente-obsidiana", "grilhao-serpe", "passo-rio"],
+  5: ["escama-rei", "cofre-rio", "passo-rio", "dente-obsidiana"],
+  6: ["pena-anciao", "asa-grifo", "ambar-grifo"],
+  7: ["martelo-forja", "jugo-tita", "brasa-tita", "runa-sentinela"],
+  8: ["lamina-guardiao", "coroa-guardiao", "trilha-guardiao", "juramento", "chave-portao"],
+};
+/** Sorteio do saque do chefe (determinístico pela semente): 45% de chance, preferindo o que você ainda não tem. */
+export function dungeonDrop(floor: number, seed: number, owned: Set<string>): string | null {
+  const pool = DUNGEON_LOOT[floor] ?? []; if (!pool.length) return null;
+  const r1 = roll(`drop:${seed}`), r2 = roll(`pick:${seed}`);
+  if (r1 > 0.45) return null;
+  const fresh = pool.filter((id) => !owned.has(id)), list = fresh.length ? fresh : pool;
+  return list[Math.floor(r2 * list.length)];
+}
 export const gearById = (id: string) => GEAR.find((x) => x.id === id);
 
 // ── Evolução e loja ──

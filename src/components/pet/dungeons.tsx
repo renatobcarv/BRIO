@@ -2,7 +2,8 @@
 import Image from "next/image";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { runDungeon } from "@/app/(app)/mascote-actions";
+import { finishDungeon, pendingDungeon, startDungeon } from "@/app/(app)/mascote-actions";
+import { Battle } from "./battle";
 import { CreaturePortrait } from "@/components/body/creature-portrait";
 import { PetPortrait } from "./portrait";
 import { DUNGEONS, RUNS_PER_DAY, SKILLS, power, recommended, type Line, type Stats } from "@/lib/dungeon";
@@ -22,7 +23,10 @@ export function Dungeons({ d, pet }: { d: D; pet: { name: string; species: strin
   const [battle, setBattle] = useState<{ id: number; name: string; r: Result } | null>(null), [k, setK] = useState(0), [err, setErr] = useState(""), [busy, start] = useTransition();
   const p = power(d.stats), left = RUNS_PER_DAY - d.runsToday;
   useEffect(() => { if (!battle || k >= battle.r.log.length) return; const t = setTimeout(() => setK(k + 1), 420); return () => clearTimeout(t); }, [battle, k]);
-  const go = (id: number) => start(async () => { setErr(""); const r = await runDungeon(id); if ("error" in r && r.error) return setErr(r.error); if ("result" in r && r.result) { setBattle({ id, name: r.dungeon, r: r.result }); setK(window.matchMedia("(prefers-reduced-motion: reduce)").matches ? r.result.log.length : 0); } });
+  const [run, setRun] = useState<Awaited<ReturnType<typeof startDungeon>>["run"] | null>(null);
+  const [pending, setPending] = useState(false);
+  useEffect(() => { pendingDungeon().then((r) => setPending(!!r)).catch(() => {}); }, []);
+  const go = (id: number) => start(async () => { setErr(""); const r = await startDungeon(id); if (r.error) return setErr(r.error); if (r.run) setRun(r.run); });
   const floor = battle ? DUNGEONS.find((x) => x.id === battle.id) : null;
   const cur = battle?.r.log[Math.min(k, battle.r.log.length - 1)];
   const foe = cur ? floor?.rooms[cur.foe] : null;
@@ -34,6 +38,12 @@ export function Dungeons({ d, pet }: { d: D; pet: { name: string; species: strin
         <div><p className="label">Masmorras</p><p className="font-display text-2xl mt-1">{pet.name} vai à caça</p></div>
         <p className="text-right text-[12px] text-white/55"><span className="text-[22px] font-bold" style={{ color: A }}>{p}</span> de poder<br />{left > 0 ? `${left} entrada(s) hoje` : "Volta amanhã"}</p>
       </div>
+      {pending && !run && (
+        <div className="relative mt-3 flex items-center justify-between gap-3 rounded-[10px] border border-[#ffb21e55] bg-[#ffb21e14] p-3 text-[13px]">
+          <span>Ficou uma masmorra aberta (o app foi fechado no meio).</span>
+          <button className="btn !min-h-9 text-xs" disabled={busy} onClick={() => start(async () => { await finishDungeon([]); setPending(false); router.refresh(); })}>Encerrar</button>
+        </div>)}
+      {run && <Battle run={run} pet={pet} onClose={() => { setRun(null); setPending(false); router.refresh(); }} />}
       {!d.ready && <p className="text-[13px] mt-3" style={{ color: A }}>Rode o SQL <b>20261203000000_masmorras.sql</b> no Supabase para liberar as masmorras.</p>}
 
       <div className="relative mt-4 grid grid-cols-[88px_1fr] gap-4 items-center">

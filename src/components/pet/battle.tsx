@@ -1,0 +1,195 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import Image from "next/image";
+import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from "motion/react";
+import { finishDungeon } from "@/app/(app)/mascote-actions";
+import { CreaturePortrait } from "@/components/body/creature-portrait";
+import { PetPortrait } from "./portrait";
+import { ACTS, CHOICES, available, startState, step, type ActKey, type ChoiceKey, type Ev, type State } from "@/lib/combat";
+import { DUNGEONS, type Stats } from "@/lib/dungeon";
+import { STAGES } from "@/lib/pet";
+import { TIER } from "@/lib/items";
+
+const A = "#ffb21e", RED = "#ff453a", GREEN = "#30d158", BLUE = "#78aaff";
+type Run = { id: number; seed: number; hp: number; stage: number; stats: Stats };
+type Pop = { id: number; side: "pet" | "foe"; text: string; color: string; big?: boolean };
+const INTENT_ICON: Record<string, string> = { ataque: "⚔️", pesado: "🪓", rapido: "⚡", defesa: "🛡️", veneno: "☠️", carga: "⏳" };
+
+function Hp({ v, max, color, label }: { v: number; max: number; color: string; label: string }) {
+  const pct = Math.max(0, Math.min(100, (v / Math.max(1, max)) * 100));
+  return (
+    <div aria-label={`${label}: ${v} de ${max}`}>
+      <div className="relative h-3 overflow-hidden rounded-full bg-black/60 ring-1 ring-white/15">
+        <motion.i className="absolute inset-y-0 left-0 bg-white/70" animate={{ width: `${pct}%` }} transition={{ delay: 0.35, duration: 0.6 }} />
+        <motion.i className="absolute inset-y-0 left-0" style={{ background: color }} animate={{ width: `${pct}%` }} transition={{ duration: 0.18 }} />
+      </div>
+      <p className="mt-1 text-[11px] font-mono text-white/80">{v}/{max}</p>
+    </div>
+  );
+}
+
+/** Batalha da masmorra em tela cheia: você escolhe cada ação; o inimigo mostra a intenção antes. */
+export function Battle({ run, pet, onClose }: { run: Run; pet: { name: string; species: string }; onClose: () => void }) {
+  const d = DUNGEONS.find((x) => x.id === run.id)!;
+  const [s, setS] = useState<State>(() => startState(run.stats, run.hp, d, run.seed));
+  const acts = useRef<(ActKey | ChoiceKey)[]>([]);
+  const [pops, setPops] = useState<Pop[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [say, setSay] = useState(`${d.rooms[0].name} bloqueia a passagem.`);
+  const [hitSide, setHitSide] = useState<"pet" | "foe" | null>(null);
+  const [result, setResult] = useState<null | { win: boolean; gold: number; essence: number; drop: { id: string; name: string; tier: string } | null; error?: string }>(null);
+  const shake = useAnimationControls(), reduce = useReducedMotion();
+  const popId = useRef(0);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
+  const play = async (evs: Ev[]) => {
+    for (const e of evs) {
+      if (e.k === "dmg") {
+        const big = !!e.crit || e.v >= s.pet.max * 0.18;
+        setHitSide(e.to);
+        if (big && !reduce) { await new Promise((r) => setTimeout(r, 90)); shake.start({ x: [0, -10, 9, -6, 4, 0], transition: { duration: 0.35 } }); }
+        const p = { id: ++popId.current, side: e.to, text: `${e.crit ? "CRÍTICO " : ""}-${e.v}${e.blocked ? ` (🛡${e.blocked})` : ""}`, color: e.to === "foe" ? (e.crit ? A : "#fff") : RED, big };
+        setPops((x) => [...x, p]); setTimeout(() => setPops((x) => x.filter((y) => y.id !== p.id)), 1100);
+        await new Promise((r) => setTimeout(r, 260)); setHitSide(null);
+      } else if (e.k === "heal" || e.k === "block" || e.k === "miss" || e.k === "gold" || e.k === "status") {
+        const side = e.k === "heal" || e.k === "gold" ? "pet" : e.k === "miss" ? "pet" : e.to;
+        const text = e.k === "heal" ? `+${e.v} ❤` : e.k === "block" ? `🛡 ${e.v}` : e.k === "miss" ? "ESQUIVA" : e.k === "gold" ? `+${e.v} ouro` : e.s.toUpperCase();
+        const p = { id: ++popId.current, side, text, color: e.k === "heal" ? GREEN : e.k === "block" ? BLUE : e.k === "gold" ? A : "#d9c3ff" } as Pop;
+        setPops((x) => [...x, p]); setTimeout(() => setPops((x) => x.filter((y) => y.id !== p.id)), 1100);
+        await new Promise((r) => setTimeout(r, 200));
+      } else if (e.k === "say") setSay(e.t);
+      else if (e.k === "defeat") { setSay(e.who === "foe" ? "Inimigo derrotado!" : `${pet.name} caiu.`); await new Promise((r) => setTimeout(r, 500)); }
+    }
+  };
+
+  const act = async (a: ActKey | ChoiceKey) => {
+    if (busy || result) return;
+    const r = step(s, a, run.stats, run.stage, d);
+    if (r.s === s) return;
+    setBusy(true); acts.current.push(a);
+    setS(r.s); await play(r.ev); setBusy(false);
+    if (r.s.phase === "fim") finish();
+  };
+  const finish = async () => {
+    setBusy(true);
+    const r = await finishDungeon(acts.current);
+    setResult(r.error ? { win: false, gold: 0, essence: 0, drop: null, error: r.error } : { win: !!r.win, gold: r.gold ?? 0, essence: r.essence ?? 0, drop: r.drop ?? null });
+    setBusy(false);
+  };
+
+  const pops$ = (side: "pet" | "foe") => (
+    <AnimatePresence>
+      {pops.filter((p) => p.side === side).map((p, i) => (
+        <motion.span key={p.id} className={`pointer-events-none absolute left-1/2 top-24 z-10 -translate-x-1/2 whitespace-nowrap font-black drop-shadow-[0_2px_6px_#000] ${p.big ? "text-3xl" : "text-xl"}`}
+          style={{ color: p.color }} initial={{ y: 10, opacity: 0, scale: 0.6 }} animate={{ y: -40 - i * 18, opacity: 1, scale: p.big ? 1.2 : 1 }} exit={{ opacity: 0, y: -70 }} transition={{ type: "spring", stiffness: 300, damping: 18 }}>
+          {p.text}
+        </motion.span>))}
+    </AnimatePresence>
+  );
+  const chips = (side: { bleed: number; weak: number; stun?: number; block: number }) => (
+    <div className="mt-1 flex min-h-5 flex-wrap justify-center gap-1 text-[10px]">
+      {side.block > 0 && <span className="rounded-full bg-[#78aaff33] px-1.5 text-[#cfe0ff]">🛡 {side.block}</span>}
+      {side.bleed > 0 && <span className="rounded-full bg-[#ff453a33] px-1.5 text-[#ffb3ad]">🩸 {side.bleed}</span>}
+      {side.weak > 0 && <span className="rounded-full bg-white/10 px-1.5">📉 {side.weak}</span>}
+      {!!side.stun && <span className="rounded-full bg-[#ffd60a33] px-1.5 text-[#fff1a8]">💫</span>}
+    </div>
+  );
+
+  if (!mounted) return null;
+  const st = STAGES[run.stage];
+  return createPortal(
+    <motion.div role="dialog" aria-modal aria-label={`Masmorra: ${d.name}`} className="fixed inset-0 z-[90] flex flex-col overflow-hidden bg-black text-white" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+      <Image src={`/cards/masmorras/${d.id}.webp`} fill alt="" unoptimized className="-z-20 object-cover opacity-60" />
+      <span aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(70%_60%_at_50%_45%,transparent,#000_85%),linear-gradient(180deg,#000a,#0000_30%,#000e)]" />
+      <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 film-grain opacity-10" />
+
+      {/* Topo: andar e salas */}
+      <header className="flex items-center justify-between gap-3 px-4 pt-[calc(env(safe-area-inset-top)+12px)]">
+        <div>
+          <p className="text-[10px] font-bold tracking-[.35em] text-white/60">ANDAR {d.id}</p>
+          <p className="font-display text-xl leading-tight">{d.name}</p>
+        </div>
+        <div className="flex gap-1.5" aria-label={`Sala ${s.room + 1} de ${d.rooms.length}`}>
+          {d.rooms.map((r, i) => <span key={i} className="grid h-7 w-7 place-items-center rounded-full text-[11px] font-bold" style={{ background: i < s.cleared ? A : i === s.room ? "#fff" : "#ffffff22", color: i <= s.room ? "#000" : "#fff8" }}>{r.boss ? "👑" : i + 1}</span>)}
+        </div>
+        {!result && <button className="rounded-full bg-black/50 px-3 py-2 text-[12px] text-white/70 backdrop-blur" disabled={busy} onClick={() => { if (confirm("Fugir da masmorra? Você leva só parte do que conquistou.")) finish(); }}>Fugir</button>}
+      </header>
+
+      {/* Arena */}
+      <motion.div animate={shake} className="relative flex flex-1 items-center justify-center px-4">
+        <div className="grid w-full max-w-3xl grid-cols-2 items-end gap-6">
+          <div className="relative text-center">
+            {pops$("pet")}
+            <motion.div animate={hitSide === "pet" ? { x: [-6, 6, 0], filter: ["brightness(2)", "brightness(1)"] } : { x: 0 }} transition={{ duration: 0.25 }}>
+              <PetPortrait species={pet.species} stage={st} size={150} className="mx-auto" adventure />
+            </motion.div>
+            <p className="mt-1 text-[13px] font-semibold">{pet.name}</p>
+            <Hp v={s.pet.hp} max={s.pet.max} color={s.pet.hp < s.pet.max * 0.3 ? RED : GREEN} label="Vida do mascote" />
+            {chips(s.pet)}
+          </div>
+          <div className="relative text-center">
+            {s.phase === "luta" && (
+              <motion.div key={`${s.room}-${s.turn}`} initial={{ y: -8, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="mx-auto mb-2 w-fit rounded-full border px-3 py-1 text-[12px] font-semibold backdrop-blur"
+                style={{ borderColor: s.intent.kind === "pesado" || s.charged ? RED : "#ffffff33", background: "#000a", color: s.intent.kind === "pesado" ? "#ffb3ad" : "#fff" }}
+                title="O que o inimigo vai fazer no próximo turno">
+                {INTENT_ICON[s.intent.kind]} {s.intent.label}{s.intent.dmg ? ` · ${s.intent.dmg}${s.intent.hits > 1 ? `×${s.intent.hits}` : ""}` : ""}
+              </motion.div>)}
+            {pops$("foe")}
+            <motion.div key={s.room} initial={{ x: 60, opacity: 0 }} animate={hitSide === "foe" ? { x: [8, -8, 0], opacity: 1, filter: ["brightness(2.2)", "brightness(1)"] } : { x: 0, opacity: s.foe.hp <= 0 ? 0.25 : 1 }} transition={{ duration: 0.3 }}
+              className="mx-auto size-[150px]" style={{ filter: s.foe.hp <= 0 ? "grayscale(1)" : undefined }}>
+              <CreaturePortrait id={s.foe.beast} className="h-full w-full" />
+            </motion.div>
+            <p className="mt-1 text-[13px] font-semibold">{s.foe.boss ? "👑 " : ""}{s.foe.name}</p>
+            <Hp v={s.foe.hp} max={s.foe.max} color={RED} label="Vida do inimigo" />
+            {chips(s.foe)}
+          </div>
+        </div>
+      </motion.div>
+
+      {/* Narração */}
+      <AnimatePresence mode="wait"><motion.p key={say} className="px-4 text-center text-[14px] text-white/85" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>{say}</motion.p></AnimatePresence>
+
+      {/* Ações / escolhas / resultado */}
+      <footer className="mx-auto w-full max-w-3xl px-4 pb-[calc(env(safe-area-inset-bottom)+16px)] pt-3">
+        {result ? (
+          <motion.div initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="rounded-[14px] border border-white/15 bg-black/70 p-5 text-center backdrop-blur-xl">
+            <p className="font-display text-4xl uppercase" style={{ color: result.win ? A : "#ff8a80" }}>{result.error ? "Erro" : result.win ? "Vitória" : "Derrota"}</p>
+            <p className="mt-1 text-[14px] text-white/70">{result.error ?? `+${result.gold} ouro · +${result.essence} essência`}</p>
+            {result.drop && (
+              <motion.div initial={{ rotateY: 180, scale: 0.6, opacity: 0 }} animate={{ rotateY: 0, scale: 1, opacity: 1 }} transition={{ delay: 0.4, type: "spring", stiffness: 120 }}
+                className="mx-auto mt-4 w-fit rounded-[12px] border px-4 py-3" style={{ borderColor: TIER[result.drop.tier as keyof typeof TIER].color, boxShadow: `0 0 30px -8px ${TIER[result.drop.tier as keyof typeof TIER].color}` }}>
+                <p className="text-[10px] font-bold tracking-[.3em]" style={{ color: TIER[result.drop.tier as keyof typeof TIER].color }}>SAQUE {TIER[result.drop.tier as keyof typeof TIER].label.toUpperCase()}</p>
+                <p className="mt-1 text-[16px] font-semibold">{result.drop.name}</p>
+              </motion.div>)}
+            <button className="btn btn-accent mt-5 w-full" onClick={onClose}>Voltar ao reino</button>
+          </motion.div>
+        ) : s.phase === "escolha" ? (
+          <div>
+            <p className="mb-2 text-center text-[12px] tracking-[.2em] text-white/60">ESCOLHA O CAMINHO</p>
+            <div className="grid grid-cols-3 gap-2">
+              {CHOICES.map((c) => (
+                <motion.button key={c.key} whileTap={{ scale: 0.96 }} disabled={busy} onClick={() => act(c.key)} className="rounded-[12px] border border-white/15 bg-black/60 p-3 text-left backdrop-blur hover:border-white/40">
+                  <span className="text-2xl">{c.icon}</span><span className="mt-1 block text-[14px] font-semibold">{c.name}</span><span className="block text-[11px] text-white/55">{c.desc}</span>
+                </motion.button>))}
+            </div>
+          </div>
+        ) : s.phase === "luta" ? (
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
+            {available(s, run.stage).map((a) => {
+              const meta = ACTS.find((x) => x.key === a.key)!;
+              return (
+                <motion.button key={a.key} whileTap={{ scale: 0.92 }} disabled={busy || !a.ready} onClick={() => act(a.key)} title={meta.desc} aria-label={`${meta.name}: ${meta.desc}`}
+                  className="relative flex min-h-[64px] flex-col items-center justify-center rounded-[12px] border border-white/15 bg-black/60 px-1 backdrop-blur disabled:opacity-40">
+                  <span className="text-xl">{meta.icon}</span><span className="mt-0.5 text-[10.5px] font-semibold leading-tight">{meta.name}</span>
+                  {a.left > 0 && <span className="absolute inset-0 grid place-items-center rounded-[12px] bg-black/70 text-lg font-bold">{a.left}</span>}
+                </motion.button>);
+            })}
+          </div>
+        ) : <p className="text-center text-white/60">Contando os despojos…</p>}
+      </footer>
+    </motion.div>,
+    document.body,
+  );
+}
