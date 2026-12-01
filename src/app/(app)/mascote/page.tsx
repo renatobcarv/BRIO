@@ -1,3 +1,4 @@
+import { gearById } from "@/lib/items";
 import { createClient } from "@/lib/supabase/server";
 import { getSettings } from "@/lib/settings";
 import { loadGame } from "@/lib/game-data";
@@ -24,11 +25,13 @@ export default async function Page() {
   let pet: PetView | null = null, err: string | null = null, items: Awaited<ReturnType<typeof loadGame>>["items"] | null = null, dungeon: Awaited<ReturnType<typeof loadGame>>["dungeon"] = null;
   try { const g = await loadGame(sb, await getSettings(sb), todayISO()); pet = (g.pet as PetView | null) ?? null; items = g.items; dungeon = g.dungeon; }
   catch (e) { err = e instanceof Error ? e.message : String(e); }
+  // Itens equipados para aparecerem no mascote.
+  const worn = Object.entries(items?.equipped ?? {}).flatMap(([slot, v]) => { const it = v && gearById(v.id); return it ? [{ id: it.id, slot, tier: it.tier, name: it.name }] : []; });
   return <>
     {err && <p className="hunt-card p-4 mb-4 text-[13px] text-[#ff8a80]">Não consegui calcular a evolução do mascote agora ({err}). O sorteio funciona normalmente.</p>}
     <PetPage p={pet} ready draws={d.data ?? []} month={todayISO().slice(0, 7)} today={todayISO()}
-      hud={pet && dungeon ? { level: dungeon.stage + 1, stageName: pet.stage.name, progress: pet.progress, hp: dungeon.hp, maxHp: dungeon.stats.maxHp, power: power(dungeon.stats), equipped: Object.keys(items?.equipped ?? {}).length } : null} />
-    {pet && dungeon && <Dungeons d={dungeon} pet={{ name: pet.name, species: pet.species }} />}
+      hud={pet && dungeon ? { level: dungeon.stage + 1, stageName: pet.stage.name, progress: pet.progress, hp: dungeon.hp, maxHp: dungeon.stats.maxHp, power: power(dungeon.stats), equipped: Object.keys(items?.equipped ?? {}).length, gear: worn } : null} />
+    {pet && dungeon && <Dungeons d={dungeon} pet={{ name: pet.name, species: pet.species }} gear={worn} />}
     {pet && items && <Army army={items.army} active={items.active} kills={items.kills} ready={items.ready} pending={items.pending} />}
     {pet && items && <Arsenal {...items} petName={pet.name} pet={dungeon ? { species: pet.species, stage: dungeon.stage } : null} base={dungeon?.base ?? null} />}
   </>;

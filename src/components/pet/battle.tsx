@@ -12,6 +12,7 @@ import { STAGES } from "@/lib/pet";
 import { TIER } from "@/lib/items";
 import { sfx, sfxOff, setSfxOff } from "@/lib/sfx";
 import { DungeonMap } from "./dungeon-map";
+import { PetWithGear, type WornGear } from "./gear-on-pet";
 
 const A = "#ffb21e", RED = "#ff453a", GREEN = "#30d158", BLUE = "#78aaff";
 type Run = { id: number; seed: number; hp: number; stage: number; stats: Stats };
@@ -32,7 +33,7 @@ function Hp({ v, max, color, label }: { v: number; max: number; color: string; l
 }
 
 /** Batalha da masmorra em tela cheia: você escolhe cada ação; o inimigo mostra a intenção antes. */
-export function Battle({ run, pet, onClose }: { run: Run; pet: { name: string; species: string }; onClose: () => void }) {
+export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name: string; species: string }; gear?: WornGear[]; onClose: () => void }) {
   const d = DUNGEONS.find((x) => x.id === run.id)!;
   const [s, setS] = useState<State>(() => startState(run.stats, run.hp, d, run.seed));
   const acts = useRef<(ActKey | ChoiceKey)[]>([]);
@@ -145,7 +146,7 @@ export function Battle({ run, pet, onClose }: { run: Run; pet: { name: string; s
           <div className="relative text-center">
             {pops$("pet")}
             <motion.div animate={hitSide === "pet" ? { x: [-6, 6, 0], filter: ["brightness(2)", "brightness(1)"] } : { x: 0 }} transition={{ duration: 0.25 }}>
-              <PetPortrait species={pet.species} stage={st} size={150} className="mx-auto" adventure />
+              <span className="mx-auto block w-[150px]"><PetWithGear gear={gear} size={150}><PetPortrait species={pet.species} stage={st} size={150} className="mx-auto" adventure /></PetWithGear></span>
             </motion.div>
             <p className="mt-1 text-[13px] font-semibold">{pet.name}</p>
             <Hp v={s.pet.hp} max={s.pet.max} color={s.pet.hp < s.pet.max * 0.3 ? RED : GREEN} label="Vida do mascote" />

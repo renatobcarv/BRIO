@@ -912,3 +912,8 @@ h1.font-display, h2.font-display, h3.font-display, .font-display.text-4xl, .font
 /* Grão de película (Desafios cinematográficos) */
 .film-grain { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); mix-blend-mode: overlay; }
 .poster-title { font-family: var(--font-display); font-weight: 800; letter-spacing: -0.03em; line-height: .92; text-transform: uppercase; }
+
+/* Aura do mascote equipado: pulsa devagar */
+@keyframes pet-aura { 0%, 100% { transform: scale(.94); opacity: .75; } 50% { transform: scale(1.06); opacity: 1; } }
+.pet-aura { animation: pet-aura 3.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .pet-aura { animation: none; } }

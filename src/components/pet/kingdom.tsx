@@ -5,6 +5,7 @@ import { SPECIES, STAGES, speciesOf, type PetStage } from "@/lib/pet";
 import { HABITATS } from "@/lib/pet-habitats";
 import { PetExpedition } from "./expedition";
 import { PetPortrait } from "./portrait";
+import { PetWithGear, type WornGear } from "./gear-on-pet";
 
 const PARTICLES = Array.from({ length: 16 }, (_, i) => ({
   left: `${(i * 37 + 11) % 100}%`,
@@ -54,7 +55,7 @@ const EMPTY_BOND: Bond = { days: 0, last: "" };
 const BOND_LEVELS = ["Conhecendo você", "Confiança", "Cumplicidade", "Laço lendário"];
 
 /** Status do mascote no próprio lar: nível (fase), vida e atalho para equipar. */
-export type PetHud = { level: number; stageName: string; progress: number; hp: number; maxHp: number; power: number; equipped: number };
+export type PetHud = { level: number; stageName: string; progress: number; hp: number; maxHp: number; power: number; equipped: number; gear?: WornGear[] };
 export function PetKingdom({ pet, today, hud }: {
   pet: { id: string; name: string; species: string; stage: PetStage } | null;
   today: string; hud?: PetHud | null;
@@ -167,8 +168,10 @@ export function PetKingdom({ pet, today, hud }: {
           className="pet-habitat-resident absolute left-1/2 z-10 -translate-x-1/2 rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
           aria-label={`Cumprimentar ${own?.name ?? species.name}`} onClick={() => react("greet", REACTIONS[species.key])}>
           <span key={reaction?.id ?? 0} data-pet-reaction={reaction?.kind} className="pet-play-motion relative block">
-            <PetPortrait species={species.key} stage={stage} alt="" size={300} adventure={adventure}
-              className="pet-habitat-animal h-auto w-full" />
+            <PetWithGear gear={own ? hud?.gear ?? [] : []} size={300}>
+              <PetPortrait species={species.key} stage={stage} alt="" size={300} adventure={adventure}
+                className="pet-habitat-animal h-auto w-full" />
+            </PetWithGear>
             {reaction && <span className="pet-play-sparks pointer-events-none absolute inset-0" aria-hidden="true">
               {PARTICLES.slice(0, 7).map((style, i) => <i key={i} style={style} />)}
             </span>}

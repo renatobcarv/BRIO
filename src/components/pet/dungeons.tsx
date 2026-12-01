@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { finishDungeon, pendingDungeon, startDungeon } from "@/app/(app)/mascote-actions";
 import { Battle } from "./battle";
+import type { WornGear } from "./gear-on-pet";
 import { CreaturePortrait } from "@/components/body/creature-portrait";
 import { PetPortrait } from "./portrait";
 import { DUNGEONS, RUNS_PER_DAY, SKILLS, power, recommended, type Line, type Stats } from "@/lib/dungeon";
@@ -18,7 +19,7 @@ function Bar({ v, max, color }: { v: number; max: number; color: string }) {
 }
 
 /** Masmorras: o mascote luta com as habilidades da fase; vida regenera com o tempo. */
-export function Dungeons({ d, pet }: { d: D; pet: { name: string; species: string } }) {
+export function Dungeons({ d, pet, gear = [] }: { d: D; pet: { name: string; species: string }; gear?: WornGear[] }) {
   const router = useRouter();
   const [battle, setBattle] = useState<{ id: number; name: string; r: Result } | null>(null), [k, setK] = useState(0), [err, setErr] = useState(""), [busy, start] = useTransition();
   const p = power(d.stats), left = RUNS_PER_DAY - d.runsToday;
@@ -43,7 +44,7 @@ export function Dungeons({ d, pet }: { d: D; pet: { name: string; species: strin
           <span>Ficou uma masmorra aberta (o app foi fechado no meio).</span>
           <button className="btn !min-h-9 text-xs" disabled={busy} onClick={() => start(async () => { await finishDungeon([]); setPending(false); router.refresh(); })}>Encerrar</button>
         </div>)}
-      {run && <Battle run={run} pet={pet} onClose={() => { setRun(null); setPending(false); router.refresh(); }} />}
+      {run && <Battle run={run} pet={pet} gear={gear} onClose={() => { setRun(null); setPending(false); router.refresh(); }} />}
       {!d.ready && <p className="text-[13px] mt-3" style={{ color: A }}>Rode o SQL <b>20261203000000_masmorras.sql</b> no Supabase para liberar as masmorras.</p>}
 
       <div className="relative mt-4 grid grid-cols-[88px_1fr] gap-4 items-center">
