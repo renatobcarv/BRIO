@@ -11,7 +11,7 @@ export type Bridge = {
   onEncounter: (i: number) => void; onPick: (k: string) => void; onSay: (t: string) => void; onMinion?: () => void; onEvent?: (i: number) => void;
 };
 export type DashConfig = {
-  seed: number; floor: number; petUrl: string; foeUrls: string[]; bossIdx: number; minionUrl: string;
+  seed: number; floor: number; petUrl: string; foeUrls: string[]; bossIdx: number; minionUrl: string; minionUrls?: string[];
   events: { icon: string }[]; roomText: string[];
   bridge: Bridge;
 };
@@ -57,6 +57,7 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
       this.load.image("pet", cfg.petUrl);
       cfg.foeUrls.forEach((u, i) => this.load.image(`foe${i}`, u));
       this.load.image("minion", cfg.minionUrl);
+      (cfg.minionUrls ?? []).forEach((u, i) => this.load.image(`minion${i}`, u));
       // Arte opcional (feita pelo GPT): se existir, substitui o chão e a parede desenhados em código.
       this.load.image("art-chao", "/masmorra/chao.webp"); this.load.image("art-parede", "/masmorra/parede.webp"); this.load.image("art-topo", "/masmorra/topo.webp");
       for (const k of ["chao", "parede", "topo"]) this.load.image(`art-${k}-f`, `/masmorra/${cfg.floor}/${k}.webp`);
@@ -98,7 +99,7 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
       let k = 0;
       for (let y = 1; y < L.h - 1 && k < 14; y++) for (let x = 1; x < L.w - 1 && k < 14; x++) {
         if (L.grid[y][x] !== 0 || (x * 13 + y * 7 + cfg.seed) % 37 !== 0 || Math.abs(x - s.x) + Math.abs(y - s.y) < 6) continue;
-        const m = this.minions.create(x * T + T / 2, y * T + T / 2, "minion") as PhaserNS.Physics.Arcade.Sprite;
+        const m = this.minions.create(x * T + T / 2, y * T + T / 2, (cfg.minionUrls?.length ? `minion${Math.floor(Math.random() * cfg.minionUrls.length)}` : "minion")) as PhaserNS.Physics.Arcade.Sprite;
         m.setDisplaySize(13, 13).setDepth(5); (m.body as PhaserNS.Physics.Arcade.Body).setImmovable(true); k++;
       }
       this.physics.add.collider(this.minions, ground);

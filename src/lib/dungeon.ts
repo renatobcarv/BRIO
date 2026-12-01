@@ -25,7 +25,7 @@ export const skillsOf = (stage: number) => SKILLS.filter((k) => k.stage <= stage
 
 export type Foe = { beast: BeastId; name: string; hp: number; atk: number; def: number; spd: number; boss?: boolean };
 export type Dungeon = { id: number; name: string; level: number; rooms: Foe[]; gold: number; essence: number };
-const F = (beast: BeastId, name: string, lv: number, boss = false): Foe => ({ beast, name, boss, hp: Math.round((15 + lv * 32) * (boss ? 2 : 1) * (lv >= 7 ? 1.5 : lv >= 5 ? 1.2 : 1)), atk: Math.round((2 + lv * 5.5) * (boss ? 1.25 : 1) * (lv >= 7 ? 1.3 : 1)), def: Math.round(lv * 2.2), spd: 8 + lv * 2 });
+const F = (beast: BeastId, name: string, lv: number, boss = false): Foe => ({ beast, name, boss, hp: Math.round((15 + lv * 32) * (boss ? 1.6 : 1) * (lv >= 7 ? 1.5 : lv >= 5 ? 1.1 : 1)), atk: Math.round((2 + lv * 5.5) * (boss ? 1.15 : 1) * (lv >= 7 ? 1.3 : 1)), def: Math.round(lv * 2.2), spd: 8 + lv * 2 });
 /** 8 andares: a dificuldade sobe com o nível; o último de cada um é chefe. */
 export const DUNGEONS: Dungeon[] = [
   { id: 1, name: "Toca do Golem", level: 1, rooms: [F("golem", "Golem de Brita", 1), F("golem", "Golem", 1, true)], gold: 30, essence: 20 },

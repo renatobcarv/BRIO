@@ -55,10 +55,11 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
   const actRef = useRef<(a: ActKey | ChoiceKey) => void>(() => {});
   const evList = useMemo(() => eventsFor(run.seed, d.id, !!run.ally), [run.seed, d.id, run.ally]);
   const [evOpen, setEvOpen] = useState<number | null>(null);
+  const [evOut, setEvOut] = useState<{ title: string; icon: string; lines: string[] } | null>(null);
   const dashCfg = useMemo<DashConfig>(() => ({
     seed: run.seed, floor: d.id, petUrl: `/mascotes/${speciesOf(pet.species).key}/${STAGES[run.stage].key}.webp`,
     events: evList.map((k) => ({ icon: EVENTS[k].icon })), roomText: ROOM_TEXT[d.id] ?? [],
-    foeUrls: d.rooms.map((r) => `/bestiario/${r.beast}.webp`), bossIdx: d.rooms.length - 1, minionUrl: `/bestiario/${d.rooms[0].beast}.webp`,
+    foeUrls: d.rooms.map((r) => `/bestiario/${r.beast}.webp`), bossIdx: d.rooms.length - 1, minionUrl: `/bestiario/${d.rooms[0].beast}.webp`, minionUrls: [...new Set(DUNGEONS.filter((x) => x.id <= d.id).flatMap((x) => x.rooms.filter((r) => !r.boss).map((r) => r.beast)))].map((b) => `/bestiario/${b}.webp`),
     bridge: { onEncounter: () => { sfx("charge"); setEngaged(true); }, onPick: (k) => actRef.current(k as ChoiceKey), onSay: (t) => setSay(t), onMinion: () => sfx("hit"), onEvent: (i) => { sfx("step"); setEvOpen(i); } },
   }), [run.seed, run.stage, pet.species, d.rooms, d.id, evList]);
   const [engaged, setEngaged] = useState(false);
@@ -96,6 +97,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
     if (r.s === s) return;
     setBusy(true); acts.current.push(a);
     setS(r.s); await play(r.ev); setBusy(false);
+    return r.ev;
     if (r.s.phase === "escolha") setEngaged(false);
     if (r.s.phase === "fim") finish();
   };
@@ -167,7 +169,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
                   <div className="mt-5 grid gap-2">
                     {E.opts.map((o) => (
                       <button key={o.key} disabled={busy} className="rounded-2xl border border-white/10 bg-white/[.06] px-4 py-3 text-left transition hover:bg-white/[.12] active:scale-[.98]"
-                        onClick={() => { const i = evOpen; setEvOpen(null); void act(`ev:${i}:${o.key}`); }}>
+                        onClick={async () => { const i = evOpen; setEvOpen(null); const ev = await act(`ev:${i}:${o.key}`); if (ev) setEvOut({ title: E.title, icon: E.icon, lines: ev.map((e) => e.k === "say" ? e.t : e.k === "gold" ? `+${e.v} ouro` : e.k === "heal" ? `+${e.v} de vida` : e.k === "dmg" ? `−${e.v} de vida` : "").filter(Boolean) }); }}>
                         <span className="block font-bold">{o.label}</span>
                         <span className="block text-[12px] text-white/55">{o.hint}</span>
                       </button>))}
@@ -176,6 +178,18 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
                 </motion.div>
               </motion.div>);
           })()}
+        </AnimatePresence>
+        <AnimatePresence>
+          {evOut && !result && (
+            <motion.div key="evout" className="absolute inset-0 z-30 grid place-items-center bg-black/70 p-5 backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <motion.div className="w-full max-w-sm rounded-3xl border border-white/15 bg-[#0d0d10f0] p-5 text-center" initial={{ y: 30, scale: 0.95 }} animate={{ y: 0, scale: 1 }}>
+                <p className="text-5xl">{evOut.icon}</p>
+                <h3 className="mt-2 font-display text-2xl">{evOut.title}</h3>
+                {evOut.lines.map((l, i) => <p key={i} className={i === 0 ? "mt-3 text-[15px] italic leading-relaxed text-white/90" : "mt-1 text-[13px] font-bold text-[#ffb21e]"}>{l}</p>)}
+                <p className="mt-3 text-[11px] text-white/40">Guardado no 📖 diário de descobertas</p>
+                <button className="mt-4 w-full rounded-2xl bg-white/10 py-3 font-bold" onClick={() => setEvOut(null)}>Continuar</button>
+              </motion.div>
+            </motion.div>)}
         </AnimatePresence>
         {mapOpen && !result && (
           <motion.div className="absolute inset-x-0 top-[calc(env(safe-area-inset-top)+64px)] bottom-[calc(env(safe-area-inset-bottom)+200px)] z-20 overflow-y-auto bg-black/80 px-4 backdrop-blur-md"
