@@ -51,7 +51,7 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
     fog!: PhaserNS.Tilemaps.TilemapLayer; seen: boolean[][] = []; want: number[][] = []; mrpas!: Mrpas; last = { x: -1, y: -1 };
     foes: PhaserNS.Physics.Arcade.Sprite[] = []; minions!: PhaserNS.Physics.Arcade.Group; choiceObjs: PhaserNS.GameObjects.Text[] = [];
     nextAction = new Map<PhaserNS.GameObjects.GameObject, number>(); lastSay = 0;
-    eventObjs: PhaserNS.GameObjects.Text[] = []; roomNow = -1; roomsSeen = new Set<number>(); eventCool = 0;
+    eventObjs: PhaserNS.GameObjects.Text[] = []; roomNow = -1; roomsSeen = new Set<number>(); lastEvent = -1;
     constructor() { super("dd"); }
     preload() {
       this.load.image("pet", cfg.petUrl);
@@ -111,7 +111,7 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
         const o = this.add.text(p.x * T + T / 2, p.y * T + T / 2, e.icon, { fontSize: "12px" }).setOrigin(0.5).setDepth(6);
         this.tweens.add({ targets: o, y: o.y - 2, scale: 1.12, yoyo: true, repeat: -1, duration: 800 + i * 90, ease: "Sine.inOut" });
         this.physics.add.existing(o, true);
-        this.physics.add.overlap(this.player, o, () => { if (!status.used.includes(i) && this.time.now > this.eventCool) { this.eventCool = this.time.now + 1500; cfg.bridge.onEvent?.(i); } });
+        this.physics.add.overlap(this.player, o, () => { if (!status.used.includes(i) && this.lastEvent !== i) { this.lastEvent = i; cfg.bridge.onEvent?.(i); } });
         this.eventObjs.push(o);
       });
       const kb = this.input.keyboard!;
@@ -199,6 +199,8 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
       const ri = L.rooms.findIndex((r) => tx >= r.x0 && tx <= r.x1 && ty >= r.y0 && ty <= r.y1);
       if (ri !== this.roomNow) { this.roomNow = ri; if (ri > 0 && !this.roomsSeen.has(ri) && cfg.roomText.length) { this.roomsSeen.add(ri); cfg.bridge.onSay(cfg.roomText[(ri + cfg.seed) % cfg.roomText.length]); } }
       // Inimigos e eventos só aparecem na luz.
+      // "Voltar depois": o evento só reabre depois que você se afasta dele.
+      if (this.lastEvent >= 0) { const o = this.eventObjs[this.lastEvent]; if (!o || Math.hypot(o.x - this.player.x, o.y - this.player.y) > T * 1.5) this.lastEvent = -1; }
       for (const o of this.eventObjs) { const ex = Math.floor(o.x / T), ey = Math.floor(o.y / T); o.setAlpha(Math.max(0, 1 - (this.want[ey]?.[ex] ?? 1)) * 1.4); }
     }
   }
