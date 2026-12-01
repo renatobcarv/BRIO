@@ -1,3 +1,5 @@
+import { PetCare } from "@/components/pet/care";
+import { mood, type Care, type Mood } from "@/lib/pet-care";
 import { gearById } from "@/lib/items";
 import { createClient } from "@/lib/supabase/server";
 import { getSettings } from "@/lib/settings";
@@ -22,15 +24,21 @@ export default async function Page() {
       <p className="text-white/65 mt-2 text-[14px]">No Supabase, abra o SQL Editor e rode o <b>supabase/TUDO.sql</b> (ou só o <b>20261125000000_mascote.sql</b>). Depois recarregue esta página.</p>
       <p className="font-mono text-[11px] text-white/40 mt-3">Detalhe: {(d.error ?? p.error)?.message}</p>
     </section>);
-  let pet: PetView | null = null, err: string | null = null, items: Awaited<ReturnType<typeof loadGame>>["items"] | null = null, dungeon: Awaited<ReturnType<typeof loadGame>>["dungeon"] = null;
-  try { const g = await loadGame(sb, await getSettings(sb), todayISO()); pet = (g.pet as PetView | null) ?? null; items = g.items; dungeon = g.dungeon; }
+  let pet: PetView | null = null, err: string | null = null, items: Awaited<ReturnType<typeof loadGame>>["items"] | null = null, dungeon: Awaited<ReturnType<typeof loadGame>>["dungeon"] = null, weekXp: { date: string; xp: number }[] = [];
+  try { const g = await loadGame(sb, await getSettings(sb), todayISO()); pet = (g.pet as PetView | null) ?? null; items = g.items; dungeon = g.dungeon; weekXp = g.week; }
   catch (e) { err = e instanceof Error ? e.message : String(e); }
+  // Cuidado: humor pela comida e pela sua constância na semana.
+  const { data: setRow } = await sb.from("settings").select("prefs").maybeSingle();
+  const care = ((setRow?.prefs ?? {}) as { petCare?: Care }).petCare ?? {};
+  let careData: { care: Care; m: Mood } | null = null;
+  if (!err) careData = { care, m: mood(care, weekXp) };
   // Itens equipados para aparecerem no mascote.
   const worn = Object.entries(items?.equipped ?? {}).flatMap(([slot, v]) => { const it = v && gearById(v.id); return it ? [{ id: it.id, slot, tier: it.tier, name: it.name }] : []; });
   return <>
     {err && <p className="hunt-card p-4 mb-4 text-[13px] text-[#ff8a80]">Não consegui calcular a evolução do mascote agora ({err}). O sorteio funciona normalmente.</p>}
     <PetPage p={pet} ready draws={d.data ?? []} month={todayISO().slice(0, 7)} today={todayISO()}
       hud={pet && dungeon ? { level: dungeon.stage + 1, stageName: pet.stage.name, progress: pet.progress, hp: dungeon.hp, maxHp: dungeon.stats.maxHp, power: power(dungeon.stats), equipped: Object.keys(items?.equipped ?? {}).length, gear: worn } : null} />
+    {pet && dungeon && items && careData && <PetCare name={pet.name} mood={careData.m} care={careData.care} gold={items.gold} hp={dungeon.hp} maxHp={dungeon.stats.maxHp} />}
     {pet && dungeon && <Dungeons d={dungeon} pet={{ name: pet.name, species: pet.species }} gear={worn} />}
     {pet && items && <Army army={items.army} active={items.active} kills={items.kills} ready={items.ready} pending={items.pending} />}
     {pet && items && <Arsenal {...items} petName={pet.name} pet={dungeon ? { species: pet.species, stage: dungeon.stage } : null} base={dungeon?.base ?? null} />}
