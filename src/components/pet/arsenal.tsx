@@ -55,6 +55,8 @@ export function Arsenal({ owned, levels, gold, drops, kills, equipped, trophies,
   const gearNow = equippedCombat(equipped, levels), now = base ? withGear(base, gearNow) : null;
   const [slot, setSlot] = useState<Attr | null>(null), [tab, setTab] = useState<"equipar" | "loja" | "evoluir">("equipar");
   const [msg, setMsg] = useState(""), [pending, start] = useTransition();
+  const [shopSlot, setShopSlot] = useState<Attr | "todos">("todos"), [shopTier, setShopTier] = useState<keyof typeof TIER | "todos">("todos");
+  const [onlyAfford, setOnlyAfford] = useState(false), [hideOwned, setHideOwned] = useState(true);
   const has = (id: string) => !!owned[id], lv = (id: string) => levels[id] ?? 1;
   const run = (f: () => Promise<string | null>, ok = "") => start(async () => { const e = await f(); setMsg(e ?? ok); if (!e) setSlot(null); });
   const Row = ({ x, children }: { x: Gear; children?: React.ReactNode }) => { const c = TIER[x.tier].color, mine = has(x.id);
@@ -127,13 +129,37 @@ export function Arsenal({ owned, levels, gold, drops, kills, equipped, trophies,
         </div>
       </>}
 
-      {tab === "loja" && <ul className="grid gap-2 mt-4">
-        {GEAR.filter(buyable).sort((a, b) => PRICE[a.tier] - PRICE[b.tier]).map((x) => <Row key={x.id} x={x}>
-          {has(x.id) ? <span className="text-[12px] text-white/45">Já é seu</span>
-            : <button disabled={pending || !ready || gold < PRICE[x.tier]} className="btn btn-accent !min-h-9 !px-3 text-[12px] disabled:opacity-40" onClick={() => run(() => buyItem(x.id), `${x.name} comprado!`)}>◉ {PRICE[x.tier]}</button>}
-        </Row>)}
-        <p className="text-[12px] text-white/45">Itens de conquista não se compram: só se ganham.</p>
-      </ul>}
+      {tab === "loja" && (() => {
+        const list = GEAR.filter(buyable).filter((x) => (shopSlot === "todos" || x.slot === shopSlot) && (shopTier === "todos" || x.tier === shopTier) && (!onlyAfford || gold >= PRICE[x.tier]) && (!hideOwned || !has(x.id)))
+          .sort((a, b) => PRICE[a.tier] - PRICE[b.tier] || a.name.localeCompare(b.name));
+        const groups = SLOTS.map((sl) => ({ ...sl, items: list.filter((x) => x.slot === sl.slot) })).filter((g) => g.items.length);
+        const chip = (on: boolean) => `shrink-0 rounded-full border px-3 py-1.5 text-[12px] font-semibold transition ${on ? "border-[#ffb21e] bg-[#ffb21e] text-black" : "border-white/10 bg-white/[.04] text-white/70"}`;
+        return <div className="mt-4">
+          <p className="text-[11px] font-bold tracking-[.2em] text-white/40">EQUIPAMENTO</p>
+          <div className="-mx-1 mt-1.5 flex gap-1.5 overflow-x-auto px-1 pb-1">
+            <button className={chip(shopSlot === "todos")} onClick={() => setShopSlot("todos")}>Todos</button>
+            {SLOTS.map((sl) => <button key={sl.slot} className={chip(shopSlot === sl.slot)} onClick={() => setShopSlot(sl.slot)}>{sl.label}</button>)}
+          </div>
+          <p className="mt-3 text-[11px] font-bold tracking-[.2em] text-white/40">RARIDADE</p>
+          <div className="-mx-1 mt-1.5 flex gap-1.5 overflow-x-auto px-1 pb-1">
+            <button className={chip(shopTier === "todos")} onClick={() => setShopTier("todos")}>Todas</button>
+            {(Object.keys(TIER) as (keyof typeof TIER)[]).map((t) => <button key={t} className={chip(shopTier === t)} style={shopTier === t ? undefined : { color: TIER[t].color }} onClick={() => setShopTier(t)}>{TIER[t].label} · ◉{PRICE[t]}</button>)}
+          </div>
+          <div className="mt-3 flex flex-wrap gap-3 text-[12px] text-white/70">
+            <label className="flex items-center gap-1.5"><input type="checkbox" checked={onlyAfford} onChange={(e) => setOnlyAfford(e.target.checked)} /> Só o que dá pra comprar</label>
+            <label className="flex items-center gap-1.5"><input type="checkbox" checked={hideOwned} onChange={(e) => setHideOwned(e.target.checked)} /> Esconder os que já tenho</label>
+          </div>
+          {groups.length === 0 && <p className="mt-6 text-center text-[13px] text-white/50">Nada com esses filtros.</p>}
+          {groups.map((g) => <div key={g.slot} className="mt-5">
+            <div className="flex items-center gap-2"><Glyph slot={g.slot} color={A} size={18} /><p className="font-display text-lg">{g.label}</p><span className="text-[11px] text-white/40">{ATTRS[g.slot].label} · {g.items.length}</span>
+              {equipped[g.slot] && <span className="ml-auto truncate text-[11px] text-white/45">Usando: {gearById(equipped[g.slot]!.id)?.name}</span>}</div>
+            <ul className="grid gap-2 mt-2">{g.items.map((x) => <Row key={x.id} x={x}>
+              {has(x.id) ? <span className="text-[12px] text-white/45">Já é seu</span>
+                : <button disabled={pending || !ready || gold < PRICE[x.tier]} className="btn btn-accent !min-h-9 !px-3 text-[12px] disabled:opacity-40" onClick={() => run(() => buyItem(x.id), `${x.name} comprado!`)}>◉ {PRICE[x.tier]}</button>}
+            </Row>)}</ul>
+          </div>)}
+          <p className="mt-4 text-[12px] text-white/45">Itens de conquista não se compram: só se ganham.</p>
+        </div>; })()}
 
       {tab === "evoluir" && <ul className="grid gap-2 mt-4">
         {GEAR.filter((x) => has(x.id)).length === 0 && <p className="text-[13px] text-white/50">Ganhe ou compre um item para poder evoluí-lo.</p>}
