@@ -258,7 +258,17 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
             <button className="btn btn-accent mt-5 w-full" onClick={onClose}>Voltar ao reino</button>
           </motion.div>
         ) : exploring ? (
-          <p className="text-center text-[12px] text-white/50">{s.phase === "escolha" ? "Pise num dos caminhos brilhando onde o inimigo caiu." : "Explore e encontre o próximo inimigo."}</p>
+          s.phase === "escolha" ? (
+            <div>
+              <p className="mb-2 text-center text-[12px] text-white/60">Inimigo vencido! Escolha como seguir para {d.rooms[s.room + 1]?.boss ? "o chefe 👑" : "a próxima sala"}:</p>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {offers(run.seed, s.room).map((k) => { const c = CHOICES.find((x) => x.key === k)!; return (
+                  <motion.button key={k} whileTap={{ scale: 0.95 }} disabled={busy} onClick={() => act(k)} className="rounded-[12px] border border-white/15 bg-black/60 p-2.5 text-center backdrop-blur disabled:opacity-40">
+                    <span className="text-xl">{c.icon}</span><span className="block text-[13px] font-semibold">{c.name}</span><span className="block text-[10.5px] text-white/55">{c.desc}</span>
+                  </motion.button>); })}
+              </div>
+            </div>
+          ) : <p className="text-center text-[12px] text-white/50">Siga a seta ➤ até {d.rooms[s.room]?.boss ? "o chefe 👑" : "o próximo inimigo"} e encoste nele para lutar.</p>
         ) : s.phase === "escolha" ? (
           <div>
             <p className="mb-2 text-center text-[12px] tracking-[.2em] text-white/60">ESCOLHA O CAMINHO</p>

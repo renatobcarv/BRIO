@@ -51,7 +51,7 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
     fog!: PhaserNS.Tilemaps.TilemapLayer; seen: boolean[][] = []; want: number[][] = []; mrpas!: Mrpas; last = { x: -1, y: -1 };
     foes: PhaserNS.Physics.Arcade.Sprite[] = []; minions!: PhaserNS.Physics.Arcade.Group; choiceObjs: PhaserNS.GameObjects.Text[] = [];
     nextAction = new Map<PhaserNS.GameObjects.GameObject, number>(); lastSay = 0;
-    eventObjs: PhaserNS.GameObjects.Text[] = []; roomNow = -1; roomsSeen = new Set<number>(); lastEvent = -1;
+    eventObjs: PhaserNS.GameObjects.Text[] = []; roomNow = -1; roomsSeen = new Set<number>(); lastEvent = -1; arrow!: PhaserNS.GameObjects.Text;
     constructor() { super("dd"); }
     preload() {
       this.load.image("pet", cfg.petUrl);
@@ -114,6 +114,8 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
         this.physics.add.overlap(this.player, o, () => { if (!status.used.includes(i) && this.lastEvent !== i) { this.lastEvent = i; cfg.bridge.onEvent?.(i); } });
         this.eventObjs.push(o);
       });
+      // Seta que aponta para o inimigo da vez.
+      this.arrow = this.add.text(0, 0, "➤", { fontSize: "10px", color: "#ffb21e" }).setOrigin(0.5).setDepth(9);
       const kb = this.input.keyboard!;
       this.keys = kb.addKeys({ up: "UP", down: "DOWN", left: "LEFT", right: "RIGHT", w: "W", a: "A", s: "S", d: "D", space: "SPACE" }) as Record<string, PhaserNS.Input.Keyboard.Key>;
       const cam = this.cameras.main; cam.setRoundPixels(true); cam.setZoom(3); cam.setBounds(0, 0, L.w * T, L.h * T); cam.startFollow(this.player, true, 0.15, 0.15);
@@ -199,6 +201,10 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
       const ri = L.rooms.findIndex((r) => tx >= r.x0 && tx <= r.x1 && ty >= r.y0 && ty <= r.y1);
       if (ri !== this.roomNow) { this.roomNow = ri; if (ri > 0 && !this.roomsSeen.has(ri) && cfg.roomText.length) { this.roomsSeen.add(ri); cfg.bridge.onSay(cfg.roomText[(ri + cfg.seed) % cfg.roomText.length]); } }
       // Inimigos e eventos só aparecem na luz.
+      { const f = L.foes[status.room], show = status.phase === "luta" && !!f;
+        this.arrow.setVisible(show);
+        if (show) { const tx = f.x * T + T / 2, ty = f.y * T + T / 2, ang = Math.atan2(ty - this.player.y, tx - this.player.x), dist = Math.hypot(tx - this.player.x, ty - this.player.y);
+          this.arrow.setPosition(this.player.x + Math.cos(ang) * 14, this.player.y + Math.sin(ang) * 14).setRotation(ang).setAlpha(dist < T * 3 ? 0.25 : 0.95); } }
       // "Voltar depois": o evento só reabre depois que você se afasta dele.
       if (this.lastEvent >= 0) { const o = this.eventObjs[this.lastEvent]; if (!o || Math.hypot(o.x - this.player.x, o.y - this.player.y) > T * 1.5) this.lastEvent = -1; }
       for (const o of this.eventObjs) { const ex = Math.floor(o.x / T), ey = Math.floor(o.y / T); o.setAlpha(Math.max(0, 1 - (this.want[ey]?.[ex] ?? 1)) * 1.4); }
