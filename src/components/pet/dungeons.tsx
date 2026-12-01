@@ -12,7 +12,7 @@ import { DUNGEONS, RUNS_PER_DAY, SKILLS, power, recommended, type Line, type Sta
 import { STAGES } from "@/lib/pet";
 
 const A = "#ffb21e", RED = "#ff453a", GREEN = "#30d158";
-type D = { ready: boolean; stage: number; stats: Stats; hp: number; best: number; runsToday: number };
+type D = { ready: boolean; stage: number; stats: Stats; hp: number; best: number; runsToday: number; skills?: string[] };
 type Result = { win: boolean; cleared: number; hp: number; log: Line[]; gold: number; essence: number };
 
 function Bar({ v, max, color }: { v: number; max: number; color: string }) {
@@ -60,7 +60,7 @@ export function Dungeons({ d, pet, gear = [] }: { d: D; pet: { name: string; spe
       </div>
 
       <div className="relative mt-4"><p className="text-[12px] text-white/55 mb-1.5">Habilidades (cada fase libera uma)</p>
-        <div className="flex flex-wrap gap-1.5">{SKILLS.map((s) => { const on = s.stage <= d.stage; return <span key={s.key} title={s.desc} className="rounded-full px-2.5 py-1 text-[11.5px] border" style={{ borderColor: on ? A + "66" : "rgba(255,255,255,.08)", color: on ? "#fff" : "rgba(255,255,255,.35)" }}>{on ? s.name : `🔒 ${s.name} · ${STAGES[s.stage].name}`}</span>; })}</div></div>
+        <div className="flex flex-wrap gap-1.5">{SKILLS.map((s) => { const on = s.stage <= d.stage || (d.skills ?? []).includes(s.key); return <span key={s.key} title={s.desc} className="rounded-full px-2.5 py-1 text-[11.5px] border" style={{ borderColor: on ? A + "66" : "rgba(255,255,255,.08)", color: on ? "#fff" : "rgba(255,255,255,.35)" }}>{on ? s.name : `🔒 ${s.name} · ${STAGES[s.stage].name}`}</span>; })}</div></div>
 
       {battle ? (
         <div className="relative mt-5 overflow-hidden rounded-2xl border border-white/15 bg-[#110e16]">

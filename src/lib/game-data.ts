@@ -121,9 +121,11 @@ export async function loadGame(sb: SupabaseClient, s: Settings, today: string) {
   const dd = dq.error ? null : dq.data;
   const stageIdx = pet ? Math.max(0, STAGE_KEYS.indexOf((pet as { stage: { key: string } }).stage.key as (typeof STAGE_KEYS)[number])) : 0;
   const gearC = equippedCombat(equipped, eco.levels), essence = Number((pet as { essence?: number } | null)?.essence ?? 0);
-  const base = petStats(stageIdx, essence), stats = petStats(stageIdx, essence, 0, gearC);
+  const { applyTraining } = await import("./upgrades");
+  const train = (s.prefs as { treino?: import("./upgrades").Training } | undefined)?.treino;
+  const base = applyTraining(petStats(stageIdx, essence), train), stats = applyTraining(petStats(stageIdx, essence, 0, gearC), train);
   const dungeon = pet ? { ready: !dq.error, stage: stageIdx, stats, hp: regen((dd?.hp as number | null) ?? null, (dd?.hp_at as string | null) ?? null, stats.maxHp),
-    base, gear: gearC, best: Number(dd?.dungeon_best ?? 0), runsToday: Number(((dd?.dungeon_runs ?? {}) as Record<string, number>)[today] ?? 0) } : null;
+    base, gear: gearC, best: Number(dd?.dungeon_best ?? 0), training: train ?? {}, skills: ((s.prefs as { habilidades?: string[] } | undefined)?.habilidades ?? []), runsToday: Number(((dd?.dungeon_runs ?? {}) as Record<string, number>)[today] ?? 0) } : null;
   return { ...summarize(input), events, pet, petReady: !petQ.error, dungeon, items: { owned: Object.fromEntries(eco.owned), levels: eco.levels, gold: eco.gold + Number(dd?.dungeon_gold ?? 0), drops: eco.drops.slice(0, 12), kills: ks.length, equipped, trophies, ready: !eqQ.error, army: army2, active: active?.id ?? null, pending } };
 }
 export type Game = Awaited<ReturnType<typeof loadGame>>;

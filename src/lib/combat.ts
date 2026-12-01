@@ -49,7 +49,7 @@ export type State = {
   cds: Partial<Record<ActKey, number>>; potion: boolean; legend: boolean; dodge: boolean; buff: number; charged: boolean;
   intent: Intent; gold: number; cleared: number; seedState: number; seed0: number; path: ChoiceKey[];
   /** Eventos já resolvidos (índice no mapa) e o bônus de crítico ganho neles. */
-  used: number[]; critBuff: number; found: number; ally: boolean;
+  used: number[]; critBuff: number; found: number; ally: boolean; skills: string[];
 };
 export type Ev =
   | { k: "dmg"; to: "pet" | "foe"; v: number; crit?: boolean; blocked?: number } | { k: "heal"; v: number } | { k: "block"; to: "pet" | "foe"; v: number }
@@ -72,12 +72,12 @@ function enterRoom(s: State, d: Dungeon, i: number): State {
 }
 
 /** Estado inicial da masmorra. */
-export function startState(stats: Stats, hp: number, d: Dungeon, seed: number, ally = false): State {
+export function startState(stats: Stats, hp: number, d: Dungeon, seed: number, ally = false, skills: string[] = []): State {
   const base: State = { room: 0, phase: "luta", win: false, turn: 0, pet: { hp: Math.max(1, Math.min(stats.maxHp, hp)), max: stats.maxHp, block: 0, bleed: 0, weak: 0, stun: 0 },
-    foe: null as never, cds: {}, potion: true, legend: true, dodge: false, buff: 0, charged: false, intent: null as never, gold: 0, cleared: 0, seedState: seed >>> 0, seed0: seed >>> 0, path: [], used: [], critBuff: 0, found: 0, ally };
+    foe: null as never, cds: {}, potion: true, legend: true, dodge: false, buff: 0, charged: false, intent: null as never, gold: 0, cleared: 0, seedState: seed >>> 0, seed0: seed >>> 0, path: [], used: [], critBuff: 0, found: 0, ally, skills };
   return enterRoom(base, d, 0);
 }
-export const available = (s: State, stage: number) => ACTS.filter((a) => a.stage <= stage).map((a) => ({ ...a, ready: (a.key !== "pocao" || s.potion) && (a.key !== "lendario" || s.legend) && !(s.cds[a.key] ?? 0), left: s.cds[a.key] ?? 0 }));
+export const available = (s: State, stage: number) => ACTS.filter((a) => a.stage <= stage || (s.skills ?? []).includes(a.key)).map((a) => ({ ...a, ready: (a.key !== "pocao" || s.potion) && (a.key !== "lendario" || s.legend) && !(s.cds[a.key] ?? 0), left: s.cds[a.key] ?? 0 }));
 
 /** Um passo: uma ação de luta ou uma escolha entre salas. Devolve o novo estado e os eventos para animar. */
 export function step(s0: State, act: ActKey | ChoiceKey | EventAct, stats: Stats, stage: number, d: Dungeon): { s: State; ev: Ev[] } {
@@ -160,8 +160,8 @@ export function step(s0: State, act: ActKey | ChoiceKey | EventAct, stats: Stats
 }
 
 /** Refaz a masmorra inteira com as ações enviadas (o servidor usa isto para validar). */
-export function replay(stats: Stats, stage: number, hp: number, d: Dungeon, seed: number, acts: (ActKey | ChoiceKey | EventAct)[], ally = false) {
-  let s = startState(stats, hp, d, seed, ally);
+export function replay(stats: Stats, stage: number, hp: number, d: Dungeon, seed: number, acts: (ActKey | ChoiceKey | EventAct)[], ally = false, skills: string[] = []) {
+  let s = startState(stats, hp, d, seed, ally, skills);
   for (const a of acts.slice(0, 600)) { if (s.phase === "fim") break; s = step(s, a, stats, stage, d).s; }
   return s;
 }

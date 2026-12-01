@@ -28,14 +28,14 @@ export type Dungeon = { id: number; name: string; level: number; rooms: Foe[]; g
 const F = (beast: BeastId, name: string, lv: number, boss = false): Foe => ({ beast, name, boss, hp: Math.round((15 + lv * 32) * (boss ? 1.6 : 1) * (lv >= 7 ? 1.5 : lv >= 5 ? 1.1 : 1)), atk: Math.round((2 + lv * 5.5) * (boss ? 1.15 : 1) * (lv >= 7 ? 1.3 : 1)), def: Math.round(lv * 2.2), spd: 8 + lv * 2 });
 /** 8 andares: a dificuldade sobe com o nível; o último de cada um é chefe. */
 export const DUNGEONS: Dungeon[] = [
-  { id: 1, name: "Toca do Golem", level: 1, rooms: [F("golem", "Golem de Brita", 1), F("golem", "Golem", 1, true)], gold: 30, essence: 20 },
-  { id: 2, name: "Bosque dos Lobos", level: 2, rooms: [F("lobo", "Lobo Batedor", 2), F("lobo", "Lobo", 2), F("lobo", "Alfa da Matilha", 2, true)], gold: 50, essence: 35 },
-  { id: 3, name: "Lamaçal do Javali", level: 3, rooms: [F("javali", "Javali Jovem", 3), F("javali", "Javali de Presas", 3, true)], gold: 70, essence: 50 },
-  { id: 4, name: "Fenda da Serpe", level: 4, rooms: [F("serpe", "Serpe Menor", 4), F("serpe", "Serpe", 4), F("serpe", "Serpe de Obsidiana", 4, true)], gold: 100, essence: 70 },
-  { id: 5, name: "Rio do Crocodilo", level: 5, rooms: [F("crocodilo", "Crocodilo", 5), F("crocodilo", "Rei do Rio", 5, true)], gold: 140, essence: 95 },
-  { id: 6, name: "Ninho do Grifo", level: 6, rooms: [F("grifo", "Grifo Jovem", 6), F("grifo", "Grifo", 6), F("grifo", "Grifo Ancião", 6, true)], gold: 190, essence: 130 },
-  { id: 7, name: "Forja do Titã", level: 7, rooms: [F("titan", "Titã de Ferro", 7), F("juggernaut", "Juggernaut", 7, true)], gold: 250, essence: 170 },
-  { id: 8, name: "Portão do Guardião", level: 8, rooms: [F("sentinela", "Sentinela", 8), F("titan", "Titã", 8), F("guardiao", "O Último Guardião", 8, true)], gold: 350, essence: 240 },
+  { id: 1, name: "Toca do Golem", level: 1, rooms: [F("golem", "Golem de Brita", 1), F("golem", "Golem", 1, true)], gold: 48, essence: 20 },
+  { id: 2, name: "Bosque dos Lobos", level: 2, rooms: [F("lobo", "Lobo Batedor", 2), F("lobo", "Lobo", 2), F("lobo", "Alfa da Matilha", 2, true)], gold: 80, essence: 35 },
+  { id: 3, name: "Lamaçal do Javali", level: 3, rooms: [F("javali", "Javali Jovem", 3), F("javali", "Javali de Presas", 3, true)], gold: 112, essence: 50 },
+  { id: 4, name: "Fenda da Serpe", level: 4, rooms: [F("serpe", "Serpe Menor", 4), F("serpe", "Serpe", 4), F("serpe", "Serpe de Obsidiana", 4, true)], gold: 160, essence: 70 },
+  { id: 5, name: "Rio do Crocodilo", level: 5, rooms: [F("crocodilo", "Crocodilo", 5), F("crocodilo", "Rei do Rio", 5, true)], gold: 224, essence: 95 },
+  { id: 6, name: "Ninho do Grifo", level: 6, rooms: [F("grifo", "Grifo Jovem", 6), F("grifo", "Grifo", 6), F("grifo", "Grifo Ancião", 6, true)], gold: 304, essence: 130 },
+  { id: 7, name: "Forja do Titã", level: 7, rooms: [F("titan", "Titã de Ferro", 7), F("juggernaut", "Juggernaut", 7, true)], gold: 400, essence: 170 },
+  { id: 8, name: "Portão do Guardião", level: 8, rooms: [F("sentinela", "Sentinela", 8), F("titan", "Titã", 8), F("guardiao", "O Último Guardião", 8, true)], gold: 560, essence: 240 },
 ];
 /** Poder do mascote e poder recomendado do andar (para avisar antes de entrar). */
 export const power = (s: Stats) => Math.round(s.maxHp * 0.25 + s.atk * 3 + s.def * 2 + s.spd);

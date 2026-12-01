@@ -145,7 +145,7 @@ export async function runDungeon(id: number) {
 }
 
 // ── Masmorra interativa: o jogador escolhe cada ação; o servidor guarda a semente e confere tudo no fim ──
-type Run = { id: number; seed: number; hp: number; stage: number; stats: import("@/lib/dungeon").Stats; at: string; goldBuff?: number; ally?: boolean };
+type Run = { id: number; seed: number; hp: number; stage: number; stats: import("@/lib/dungeon").Stats; at: string; goldBuff?: number; ally?: boolean; skills?: string[] };
 export type Journal = { lore: string[]; kinds: Record<string, number>; explorador: { ajudou: number | null; voltou: boolean } };
 const emptyJournal = (): Journal => ({ lore: [], kinds: {}, explorador: { ajudou: null, voltou: false } });
 async function readPrefs(sb: Awaited<ReturnType<typeof createClient>>) {
@@ -176,7 +176,7 @@ export async function startDungeon(id: number): Promise<{ error?: string; run?: 
   const atkMult = 1 + m.atk + (care.buff?.atk ?? 0);
   const j = (prefs.descobertas as Journal | undefined) ?? emptyJournal();
   const ally = j.explorador.ajudou !== null && j.explorador.ajudou < id && !j.explorador.voltou;
-  const run: Run = { ally, id, seed: randomInt(1, 2 ** 31 - 1), hp: g.dungeon.hp, stage: g.dungeon.stage, stats: { ...g.dungeon.stats, atk: Math.round(g.dungeon.stats.atk * atkMult) }, at: new Date().toISOString(), goldBuff: care.buff?.gold ?? 0 };
+  const run: Run = { ally, skills: (prefs.habilidades as string[] | undefined) ?? [], id, seed: randomInt(1, 2 ** 31 - 1), hp: g.dungeon.hp, stage: g.dungeon.stage, stats: { ...g.dungeon.stats, atk: Math.round(g.dungeon.stats.atk * atkMult) }, at: new Date().toISOString(), goldBuff: care.buff?.gold ?? 0 };
   const { data: cur } = await sb.from("pets").select("dungeon_runs").maybeSingle();
   const runs = { ...((cur?.dungeon_runs ?? {}) as Record<string, number>), [todayISO()]: g.dungeon.runsToday + 1 };
   await sb.from("pets").update({ dungeon_runs: runs }).not("user_id", "is", null);
@@ -196,7 +196,7 @@ export async function finishDungeon(acts: string[]): Promise<{ error?: string; w
   const run = prefs.dungeonRun as Run | undefined;
   if (!run) return { error: "Nenhuma masmorra em andamento." };
   const d = DUNGEONS.find((x) => x.id === run.id)!;
-  const s = replay(run.stats, run.stage, run.hp, d, run.seed, list as never, !!run.ally);
+  const s = replay(run.stats, run.stage, run.hp, d, run.seed, list as never, !!run.ally, run.skills ?? []);
   // Saiu no meio (ou fechou o app): conta como retirada.
   const r = rewards(s, d);
   const { data: cur } = await sb.from("pets").select("dungeon_gold,dungeon_best,bonus_essence,bought").maybeSingle();
@@ -233,6 +233,33 @@ export async function pendingDungeon(): Promise<Run | null> {
   const sb = await createClient();
   const run = (await readPrefs(sb)).dungeonRun as Run | undefined;
   return run ?? null;
+}
+
+// ── Treino de atributos e loja de habilidades (gastam Ouro) ──
+export async function trainAttr(key: string): Promise<string | null> {
+  const { TRAIN, TRAIN_MAX, trainCost } = await import("@/lib/upgrades");
+  const t = TRAIN.find((x) => x.key === key); if (!t) return "Atributo inválido.";
+  const w = await walletState(); if ("err" in w) return w.err!;
+  const prefs = await readPrefs(w.sb), tr = (prefs.treino ?? {}) as Record<string, number>, lv = tr[t.key] ?? 0;
+  if (lv >= TRAIN_MAX) return `${t.name} já está no máximo.`;
+  const cost = trainCost(t.key, lv);
+  if (w.items.gold < cost) return `Ouro insuficiente: custa ${cost}.`;
+  const { error } = await w.sb.from("pets").update({ spent: Number(w.pet.spent ?? 0) + cost }).not("user_id", "is", null);
+  if (error) return error.message;
+  await w.sb.from("settings").update({ prefs: { ...prefs, treino: { ...tr, [t.key]: lv + 1 } } }).not("id", "is", null);
+  return doneItems();
+}
+export async function buySkill(key: string): Promise<string | null> {
+  const { SKILL_PRICE } = await import("@/lib/upgrades");
+  const price = SKILL_PRICE[key]; if (!price) return "Habilidade inválida.";
+  const w = await walletState(); if ("err" in w) return w.err!;
+  const prefs = await readPrefs(w.sb), have = (prefs.habilidades ?? []) as string[];
+  if (have.includes(key)) return "Você já tem essa habilidade.";
+  if (w.items.gold < price) return `Ouro insuficiente: custa ${price}.`;
+  const { error } = await w.sb.from("pets").update({ spent: Number(w.pet.spent ?? 0) + price }).not("user_id", "is", null);
+  if (error) return error.message;
+  await w.sb.from("settings").update({ prefs: { ...prefs, habilidades: [...have, key] } }).not("id", "is", null);
+  return doneItems();
 }
 
 // ── Cuidado: alimentar (gasta Ouro, cura e dá bônus na próxima masmorra) ──

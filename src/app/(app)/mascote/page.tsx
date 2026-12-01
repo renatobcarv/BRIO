@@ -45,6 +45,6 @@ export default async function Page() {
     {pet && dungeon && items && careData && <PetCare name={pet.name} mood={careData.m} care={careData.care} gold={items.gold} hp={dungeon.hp} maxHp={dungeon.stats.maxHp} />}
     {pet && dungeon && <Dungeons d={dungeon} pet={{ name: pet.name, species: pet.species }} gear={worn} />}
     {pet && items && <Army army={items.army} active={items.active} kills={items.kills} ready={items.ready} pending={items.pending} />}
-    {pet && items && <Arsenal {...items} petName={pet.name} pet={dungeon ? { species: pet.species, stage: dungeon.stage } : null} base={dungeon?.base ?? null} />}
+    {pet && items && <Arsenal {...items} petName={pet.name} pet={dungeon ? { species: pet.species, stage: dungeon.stage } : null} base={dungeon?.base ?? null} training={dungeon?.training} skills={dungeon?.skills} />}
   </>;
 }
