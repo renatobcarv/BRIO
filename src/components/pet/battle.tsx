@@ -6,10 +6,12 @@ import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from 
 import { finishDungeon } from "@/app/(app)/mascote-actions";
 import { CreaturePortrait } from "@/components/body/creature-portrait";
 import { PetPortrait } from "./portrait";
-import { ACTS, CHOICES, available, startState, step, type ActKey, type ChoiceKey, type Ev, type State } from "@/lib/combat";
+import { ACTS, CHOICES, available, offers, startState, step, type ActKey, type ChoiceKey, type Ev, type State } from "@/lib/combat";
 import { DUNGEONS, type Stats } from "@/lib/dungeon";
 import { STAGES } from "@/lib/pet";
 import { TIER } from "@/lib/items";
+import { sfx, sfxOff, setSfxOff } from "@/lib/sfx";
+import { DungeonMap } from "./dungeon-map";
 
 const A = "#ffb21e", RED = "#ff453a", GREEN = "#30d158", BLUE = "#78aaff";
 type Run = { id: number; seed: number; hp: number; stage: number; stats: Stats };
@@ -42,30 +44,37 @@ export function Battle({ run, pet, onClose }: { run: Run; pet: { name: string; s
   const shake = useAnimationControls(), reduce = useReducedMotion();
   const popId = useRef(0);
   const [mounted, setMounted] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
+  useEffect(() => setMuted(sfxOff()), []);
   useEffect(() => setMounted(true), []);
 
   const play = async (evs: Ev[]) => {
     for (const e of evs) {
       if (e.k === "dmg") {
         const big = !!e.crit || e.v >= s.pet.max * 0.18;
+        sfx(e.to === "foe" ? (e.crit ? "crit" : "hit") : "hurt");
         setHitSide(e.to);
         if (big && !reduce) { await new Promise((r) => setTimeout(r, 90)); shake.start({ x: [0, -10, 9, -6, 4, 0], transition: { duration: 0.35 } }); }
         const p = { id: ++popId.current, side: e.to, text: `${e.crit ? "CRÍTICO " : ""}-${e.v}${e.blocked ? ` (🛡${e.blocked})` : ""}`, color: e.to === "foe" ? (e.crit ? A : "#fff") : RED, big };
         setPops((x) => [...x, p]); setTimeout(() => setPops((x) => x.filter((y) => y.id !== p.id)), 1100);
         await new Promise((r) => setTimeout(r, 260)); setHitSide(null);
       } else if (e.k === "heal" || e.k === "block" || e.k === "miss" || e.k === "gold" || e.k === "status") {
+        if (e.k !== "status") sfx(e.k);
         const side = e.k === "heal" || e.k === "gold" ? "pet" : e.k === "miss" ? "pet" : e.to;
         const text = e.k === "heal" ? `+${e.v} ❤` : e.k === "block" ? `🛡 ${e.v}` : e.k === "miss" ? "ESQUIVA" : e.k === "gold" ? `+${e.v} ouro` : e.s.toUpperCase();
         const p = { id: ++popId.current, side, text, color: e.k === "heal" ? GREEN : e.k === "block" ? BLUE : e.k === "gold" ? A : "#d9c3ff" } as Pop;
         setPops((x) => [...x, p]); setTimeout(() => setPops((x) => x.filter((y) => y.id !== p.id)), 1100);
         await new Promise((r) => setTimeout(r, 200));
-      } else if (e.k === "say") setSay(e.t);
-      else if (e.k === "defeat") { setSay(e.who === "foe" ? "Inimigo derrotado!" : `${pet.name} caiu.`); await new Promise((r) => setTimeout(r, 500)); }
+      } else if (e.k === "say") { setSay(e.t); if (/carregando/i.test(e.t)) sfx("charge"); if (/mímico/i.test(e.t)) sfx("hurt"); }
+      else if (e.k === "room") sfx("step");
+      else if (e.k === "defeat") { sfx("defeat"); setSay(e.who === "foe" ? "Inimigo derrotado!" : `${pet.name} caiu.`); await new Promise((r) => setTimeout(r, 500)); }
     }
   };
 
   const act = async (a: ActKey | ChoiceKey) => {
     if (busy || result) return;
+    sfx("click");
     const r = step(s, a, run.stats, run.stage, d);
     if (r.s === s) return;
     setBusy(true); acts.current.push(a);
@@ -76,6 +85,7 @@ export function Battle({ run, pet, onClose }: { run: Run; pet: { name: string; s
     setBusy(true);
     const r = await finishDungeon(acts.current);
     setResult(r.error ? { win: false, gold: 0, essence: 0, drop: null, error: r.error } : { win: !!r.win, gold: r.gold ?? 0, essence: r.essence ?? 0, drop: r.drop ?? null });
+    sfx(r.win ? "victory" : "loss"); if (r.drop) setTimeout(() => sfx("loot"), 600);
     setBusy(false);
   };
 
@@ -107,15 +117,27 @@ export function Battle({ run, pet, onClose }: { run: Run; pet: { name: string; s
 
       {/* Topo: andar e salas */}
       <header className="flex items-center justify-between gap-3 px-4 pt-[calc(env(safe-area-inset-top)+12px)]">
-        <div>
-          <p className="text-[10px] font-bold tracking-[.35em] text-white/60">ANDAR {d.id}</p>
-          <p className="font-display text-xl leading-tight">{d.name}</p>
+        <div className="min-w-0 flex-1">
+          <p className="text-[10px] font-bold tracking-[.35em] text-white/60">ANDAR {d.id} · SALA {s.room + 1}/{d.rooms.length}</p>
+          <p className="truncate font-display text-lg leading-tight sm:text-xl">{d.name}</p>
         </div>
-        <div className="flex gap-1.5" aria-label={`Sala ${s.room + 1} de ${d.rooms.length}`}>
+        <div className="hidden gap-1.5 sm:flex" aria-label={`Sala ${s.room + 1} de ${d.rooms.length}`}>
           {d.rooms.map((r, i) => <span key={i} className="grid h-7 w-7 place-items-center rounded-full text-[11px] font-bold" style={{ background: i < s.cleared ? A : i === s.room ? "#fff" : "#ffffff22", color: i <= s.room ? "#000" : "#fff8" }}>{r.boss ? "👑" : i + 1}</span>)}
         </div>
+        <div className="flex gap-1.5">
+        <button aria-label={muted ? "Ligar som" : "Silenciar"} className="rounded-full bg-black/50 px-2.5 py-2 text-[13px] backdrop-blur" onClick={() => { setSfxOff(!muted); setMuted(!muted); }}>{muted ? "🔇" : "🔊"}</button>
+        <button aria-label="Ver mapa" className="rounded-full bg-black/50 px-2.5 py-2 text-[13px] backdrop-blur" onClick={() => setMapOpen((v) => !v)}>🗺️</button>
         {!result && <button className="rounded-full bg-black/50 px-3 py-2 text-[12px] text-white/70 backdrop-blur" disabled={busy} onClick={() => { if (confirm("Fugir da masmorra? Você leva só parte do que conquistou.")) finish(); }}>Fugir</button>}
+        </div>
       </header>
+      <AnimatePresence>
+        {(mapOpen || s.phase === "escolha") && !result && (
+          <motion.div className="absolute inset-x-0 top-[calc(env(safe-area-inset-top)+64px)] bottom-[calc(env(safe-area-inset-bottom)+200px)] z-20 overflow-y-auto bg-black/80 px-4 backdrop-blur-md"
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <p className="pt-3 text-center text-[11px] font-bold tracking-[.3em] text-white/55">{s.phase === "escolha" ? "ESCOLHA O PRÓXIMO CAMINHO NO MAPA" : "MAPA DA MASMORRA"}</p>
+            <DungeonMap d={d} seed={run.seed} room={s.room} cleared={s.cleared} path={s.path} choosing={s.phase === "escolha"} busy={busy} onPick={(k) => { setMapOpen(false); act(k); }} />
+          </motion.div>)}
+      </AnimatePresence>
 
       {/* Arena */}
       <motion.div animate={shake} className="relative flex flex-1 items-center justify-center px-4">
@@ -168,8 +190,8 @@ export function Battle({ run, pet, onClose }: { run: Run; pet: { name: string; s
         ) : s.phase === "escolha" ? (
           <div>
             <p className="mb-2 text-center text-[12px] tracking-[.2em] text-white/60">ESCOLHA O CAMINHO</p>
-            <div className="grid grid-cols-3 gap-2">
-              {CHOICES.map((c) => (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {CHOICES.filter((c) => offers(run.seed, s.room).includes(c.key)).map((c) => (
                 <motion.button key={c.key} whileTap={{ scale: 0.96 }} disabled={busy} onClick={() => act(c.key)} className="rounded-[12px] border border-white/15 bg-black/60 p-3 text-left backdrop-blur hover:border-white/40">
                   <span className="text-2xl">{c.icon}</span><span className="mt-1 block text-[14px] font-semibold">{c.name}</span><span className="block text-[11px] text-white/55">{c.desc}</span>
                 </motion.button>))}

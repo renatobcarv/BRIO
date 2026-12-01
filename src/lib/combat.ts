@@ -5,7 +5,7 @@ import type { BeastId } from "./bestiary.ts";
 import type { Dungeon, Foe, Stats } from "./dungeon.ts";
 
 export type ActKey = "atacar" | "defender" | "pocao" | "investida" | "rugido" | "garras" | "sombra" | "lendario";
-export type ChoiceKey = "descansar" | "bau" | "treinar";
+export type ChoiceKey = "descansar" | "bau" | "treinar" | "santuario";
 export const ACTS: { key: ActKey; name: string; stage: number; cd: number; desc: string; icon: string }[] = [
   { key: "atacar", name: "Atacar", stage: 0, cd: 0, desc: "Golpe básico.", icon: "⚔️" },
   { key: "defender", name: "Defender", stage: 0, cd: 0, desc: "Bloqueia 60% do próximo golpe e contra-ataca leve.", icon: "🛡️" },
@@ -20,7 +20,17 @@ export const CHOICES: { key: ChoiceKey; name: string; desc: string; icon: string
   { key: "descansar", name: "Fogueira", desc: "Recupera 25% da vida.", icon: "🔥" },
   { key: "bau", name: "Baú antigo", desc: "Ouro extra (às vezes é uma armadilha).", icon: "🧰" },
   { key: "treinar", name: "Afiar garras", desc: "+12% de dano até o fim da masmorra.", icon: "🗡️" },
+  { key: "santuario", name: "Santuário", desc: "+15% de vida máxima e cura 10%.", icon: "⛩️" },
 ];
+
+/** Encruzilhadas do mapa: cada entrada sorteia 2 ou 3 caminhos depois de cada sala (determinístico pela semente). */
+export function offers(seed: number, room: number): ChoiceKey[] {
+  const keys: ChoiceKey[] = ["descansar", "bau", "treinar", "santuario"];
+  let h = (seed ^ Math.imul(room + 1, 0x9e3779b1)) >>> 0;
+  const pick = () => { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; h ^= h >>> 13; return h / 4294967296; };
+  const sorted = keys.map((k) => ({ k, r: pick() })).sort((a, b) => a.r - b.r).map((x) => x.k);
+  return sorted.slice(0, pick() < 0.5 ? 2 : 3);
+}
 
 export type IntentKind = "ataque" | "pesado" | "rapido" | "defesa" | "veneno" | "carga";
 export type Intent = { kind: IntentKind; dmg: number; hits: number; label: string };
@@ -37,7 +47,7 @@ export type State = {
   room: number; phase: "luta" | "escolha" | "fim"; win: boolean; turn: number;
   pet: Side & { max: number }; foe: Side & { max: number; atk: number; def: number; name: string; beast: BeastId; boss: boolean };
   cds: Partial<Record<ActKey, number>>; potion: boolean; legend: boolean; dodge: boolean; buff: number; charged: boolean;
-  intent: Intent; gold: number; cleared: number; seedState: number;
+  intent: Intent; gold: number; cleared: number; seedState: number; seed0: number; path: ChoiceKey[];
 };
 export type Ev =
   | { k: "dmg"; to: "pet" | "foe"; v: number; crit?: boolean; blocked?: number } | { k: "heal"; v: number } | { k: "block"; to: "pet" | "foe"; v: number }
@@ -62,7 +72,7 @@ function enterRoom(s: State, d: Dungeon, i: number): State {
 /** Estado inicial da masmorra. */
 export function startState(stats: Stats, hp: number, d: Dungeon, seed: number): State {
   const base: State = { room: 0, phase: "luta", win: false, turn: 0, pet: { hp: Math.max(1, Math.min(stats.maxHp, hp)), max: stats.maxHp, block: 0, bleed: 0, weak: 0, stun: 0 },
-    foe: null as never, cds: {}, potion: true, legend: true, dodge: false, buff: 0, charged: false, intent: null as never, gold: 0, cleared: 0, seedState: seed >>> 0 };
+    foe: null as never, cds: {}, potion: true, legend: true, dodge: false, buff: 0, charged: false, intent: null as never, gold: 0, cleared: 0, seedState: seed >>> 0, seed0: seed >>> 0, path: [] };
   return enterRoom(base, d, 0);
 }
 export const available = (s: State, stage: number) => ACTS.filter((a) => a.stage <= stage).map((a) => ({ ...a, ready: (a.key !== "pocao" || s.potion) && (a.key !== "lendario" || s.legend) && !(s.cds[a.key] ?? 0), left: s.cds[a.key] ?? 0 }));
@@ -74,7 +84,10 @@ export function step(s0: State, act: ActKey | ChoiceKey, stats: Stats, stage: nu
   if (s.phase === "fim") return { s, ev };
 
   if (s.phase === "escolha") {
-    if (act === "descansar") { const h = Math.round(s.pet.max * 0.25); s.pet.hp = Math.min(s.pet.max, s.pet.hp + h); ev.push({ k: "heal", v: h }, { k: "say", t: "O fogo aquece e as feridas fecham." }); }
+    if (!offers(s.seed0, s.room).includes(act as ChoiceKey)) return { s: s0, ev };
+    s.path.push(act as ChoiceKey);
+    if (act === "santuario") { const up = Math.round(s.pet.max * 0.15); s.pet.max += up; const h = Math.round(s.pet.max * 0.1); s.pet.hp = Math.min(s.pet.max, s.pet.hp + up + h); ev.push({ k: "heal", v: up + h }, { k: "say", t: "O santuário fortalece o corpo." }); }
+    else if (act === "descansar") { const h = Math.round(s.pet.max * 0.25); s.pet.hp = Math.min(s.pet.max, s.pet.hp + h); ev.push({ k: "heal", v: h }, { k: "say", t: "O fogo aquece e as feridas fecham." }); }
     else if (act === "bau") { if (rnd() < 0.2) { const t = Math.round(s.pet.max * 0.12); s.pet.hp = Math.max(1, s.pet.hp - t); ev.push({ k: "dmg", to: "pet", v: t }, { k: "say", t: "Armadilha! Era um mímico." }); } else { const g = Math.round(d.gold * (0.25 + rnd() * 0.25)); s.gold += g; ev.push({ k: "gold", v: g }, { k: "say", t: `O baú tinha ${g} de ouro.` }); } }
     else if (act === "treinar") { s.buff += 0.12; ev.push({ k: "say", t: "Garras afiadas: mais dano até o fim." }); }
     else return { s: s0, ev };
