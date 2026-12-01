@@ -56,3 +56,7 @@ A lógica de negócio fica em `src/lib/*.ts`, pura e testável (`tests/`). Migra
 
 ## Licença
 [MIT](LICENSE) © 2026 Renato Barros
+
+## Créditos de terceiros
+- **Masmorra explorável** adaptada de [Dungeon Dash](https://github.com/mipearson/dungeondash), © 2018 Michael Pearson, licença MIT. O tileset original (fongoose) **não** é usado: a arte do BRIO é própria.
+- [Phaser](https://phaser.io) (MIT), [rot.js](https://github.com/ondras/rot.js) (BSD-3-Clause) e [mrpas](https://www.npmjs.com/package/mrpas) (BSD-2-Clause).
