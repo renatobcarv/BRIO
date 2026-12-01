@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { finishDungeon, pendingDungeon, startDungeon } from "@/app/(app)/mascote-actions";
 import { Battle } from "./battle";
+import { DiscoveryJournal } from "./journal";
 import type { WornGear } from "./gear-on-pet";
 import { CreaturePortrait } from "@/components/body/creature-portrait";
 import { PetPortrait } from "./portrait";
@@ -45,6 +46,7 @@ export function Dungeons({ d, pet, gear = [] }: { d: D; pet: { name: string; spe
           <button className="btn !min-h-9 text-xs" disabled={busy} onClick={() => start(async () => { await finishDungeon([]); setPending(false); router.refresh(); })}>Encerrar</button>
         </div>)}
       {run && <Battle run={run} pet={pet} gear={gear} onClose={() => { setRun(null); setPending(false); router.refresh(); }} />}
+      <DiscoveryJournal best={d.best} />
       {!d.ready && <p className="text-[13px] mt-3" style={{ color: A }}>Rode o SQL <b>20261203000000_masmorras.sql</b> no Supabase para liberar as masmorras.</p>}
 
       <div className="relative mt-4 grid grid-cols-[88px_1fr] gap-4 items-center">

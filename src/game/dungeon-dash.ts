@@ -11,7 +11,7 @@ export type Bridge = {
   onEncounter: (i: number) => void; onPick: (k: string) => void; onSay: (t: string) => void; onMinion?: () => void; onEvent?: (i: number) => void;
 };
 export type DashConfig = {
-  seed: number; petUrl: string; foeUrls: string[]; bossIdx: number; minionUrl: string;
+  seed: number; floor: number; petUrl: string; foeUrls: string[]; bossIdx: number; minionUrl: string;
   events: { icon: string }[]; roomText: string[];
   bridge: Bridge;
 };
@@ -30,7 +30,9 @@ function makeTiles(scene: PhaserNS.Scene) {
   px(4 * T, 0, T, T, "#000");
   // Se a arte existir em public/masmorra, ela entra no lugar do desenho.
   const put = (key: string, frames: number[]) => { if (!scene.textures.exists(key)) return; const img = scene.textures.get(key).getSourceImage() as HTMLImageElement; for (const f of frames) g.drawImage(img, f * T, 0, T, T); };
-  put("art-chao", [0, 1]); put("art-topo", [2]); put("art-parede", [3]);
+  // A arte do andar (public/masmorra/<andar>/) vence a arte geral.
+  const pick = (k: string) => (scene.textures.exists(`${k}-f`) ? `${k}-f` : k);
+  put(pick("art-chao"), [0, 1]); put(pick("art-topo"), [2]); put(pick("art-parede"), [3]);
   c.refresh();
 }
 
@@ -57,6 +59,7 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
       this.load.image("minion", cfg.minionUrl);
       // Arte opcional (feita pelo GPT): se existir, substitui o chão e a parede desenhados em código.
       this.load.image("art-chao", "/masmorra/chao.webp"); this.load.image("art-parede", "/masmorra/parede.webp"); this.load.image("art-topo", "/masmorra/topo.webp");
+      for (const k of ["chao", "parede", "topo"]) this.load.image(`art-${k}-f`, `/masmorra/${cfg.floor}/${k}.webp`);
       this.load.on("loaderror", () => { /* arte ainda não existe: usa o desenho em código */ });
     }
     create() {

@@ -18,7 +18,7 @@ import { speciesOf } from "@/lib/pet";
 import { PetWithGear, type WornGear } from "./gear-on-pet";
 
 const A = "#ffb21e", RED = "#ff453a", GREEN = "#30d158", BLUE = "#78aaff";
-type Run = { id: number; seed: number; hp: number; stage: number; stats: Stats };
+type Run = { id: number; seed: number; hp: number; stage: number; stats: Stats; ally?: boolean };
 type Pop = { id: number; side: "pet" | "foe"; text: string; color: string; big?: boolean };
 const INTENT_ICON: Record<string, string> = { ataque: "⚔️", pesado: "🪓", rapido: "⚡", defesa: "🛡️", veneno: "☠️", carga: "⏳" };
 
@@ -38,7 +38,7 @@ function Hp({ v, max, color, label }: { v: number; max: number; color: string; l
 /** Batalha da masmorra em tela cheia: você escolhe cada ação; o inimigo mostra a intenção antes. */
 export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name: string; species: string }; gear?: WornGear[]; onClose: () => void }) {
   const d = DUNGEONS.find((x) => x.id === run.id)!;
-  const [s, setS] = useState<State>(() => startState(run.stats, run.hp, d, run.seed));
+  const [s, setS] = useState<State>(() => startState(run.stats, run.hp, d, run.seed, !!run.ally));
   const acts = useRef<(ActKey | ChoiceKey | EventAct)[]>([]);
   const [pops, setPops] = useState<Pop[]>([]);
   const [busy, setBusy] = useState(false);
@@ -53,10 +53,10 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
   // Exploração: começa andando; a luta abre ao encostar no inimigo.
   const dash = useRef<DashApi | null>(null);
   const actRef = useRef<(a: ActKey | ChoiceKey) => void>(() => {});
-  const evList = useMemo(() => eventsFor(run.seed, d.id), [run.seed, d.id]);
+  const evList = useMemo(() => eventsFor(run.seed, d.id, !!run.ally), [run.seed, d.id, run.ally]);
   const [evOpen, setEvOpen] = useState<number | null>(null);
   const dashCfg = useMemo<DashConfig>(() => ({
-    seed: run.seed, petUrl: `/mascotes/${speciesOf(pet.species).key}/${STAGES[run.stage].key}.webp`,
+    seed: run.seed, floor: d.id, petUrl: `/mascotes/${speciesOf(pet.species).key}/${STAGES[run.stage].key}.webp`,
     events: evList.map((k) => ({ icon: EVENTS[k].icon })), roomText: ROOM_TEXT[d.id] ?? [],
     foeUrls: d.rooms.map((r) => `/bestiario/${r.beast}.webp`), bossIdx: d.rooms.length - 1, minionUrl: `/bestiario/${d.rooms[0].beast}.webp`,
     bridge: { onEncounter: () => { sfx("charge"); setEngaged(true); }, onPick: (k) => actRef.current(k as ChoiceKey), onSay: (t) => setSay(t), onMinion: () => sfx("hit"), onEvent: (i) => { sfx("step"); setEvOpen(i); } },

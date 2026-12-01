@@ -60,3 +60,16 @@ test("eventos: sorteio estável, cada um usado uma vez, opção inválida recusa
   if (i >= 0) assert.ok(step(s, `ev:${i}:beber`, st, 3, d).s.pet.hp > s.pet.hp);
   assert.ok(Object.values(EVENTS).every((e) => e.opts.length >= 1 && e.opts.length <= 3));
 });
+
+test("explorador ajudado volta mais fundo e entra no diário", async () => {
+  const { eventsFor, startState, step, discoveries } = await import("../src/lib/combat.ts");
+  const { DUNGEONS } = await import("../src/lib/dungeon.ts");
+  const d = DUNGEONS[2], st = { maxHp: 100, atk: 10, def: 5, spd: 5 } as never;
+  assert.equal(eventsFor(7, d.id, true)[1], "retorno");
+  let s = startState(st, 50, d, 7, true);
+  s = step(s, "ev:1:aceitar", st, 0, d).s;
+  assert.ok(s.pet.hp > 50 && s.gold > 0);
+  s = step(s, "ev:0:ler", st, 0, d).s;
+  const f = discoveries(s, d, ["ev:1:aceitar", "ev:0:ler"]);
+  assert.ok(f.returned && f.lore.length === 1);
+});

@@ -145,7 +145,9 @@ export async function runDungeon(id: number) {
 }
 
 // ── Masmorra interativa: o jogador escolhe cada ação; o servidor guarda a semente e confere tudo no fim ──
-type Run = { id: number; seed: number; hp: number; stage: number; stats: import("@/lib/dungeon").Stats; at: string; goldBuff?: number };
+type Run = { id: number; seed: number; hp: number; stage: number; stats: import("@/lib/dungeon").Stats; at: string; goldBuff?: number; ally?: boolean };
+export type Journal = { lore: string[]; kinds: Record<string, number>; explorador: { ajudou: number | null; voltou: boolean } };
+const emptyJournal = (): Journal => ({ lore: [], kinds: {}, explorador: { ajudou: null, voltou: false } });
 async function readPrefs(sb: Awaited<ReturnType<typeof createClient>>) {
   const { data } = await sb.from("settings").select("prefs").maybeSingle();
   return (data?.prefs ?? {}) as Record<string, unknown>;
@@ -168,7 +170,9 @@ export async function startDungeon(id: number): Promise<{ error?: string; run?: 
   const care = (prefs.petCare ?? {}) as { fedAt?: string; buff?: { atk?: number; gold?: number } | null; meals?: number };
   const m = mood(care, (g as unknown as { week?: { date: string; xp: number }[] }).week ?? []);
   const atkMult = 1 + m.atk + (care.buff?.atk ?? 0);
-  const run: Run = { id, seed: randomInt(1, 2 ** 31 - 1), hp: g.dungeon.hp, stage: g.dungeon.stage, stats: { ...g.dungeon.stats, atk: Math.round(g.dungeon.stats.atk * atkMult) }, at: new Date().toISOString(), goldBuff: care.buff?.gold ?? 0 };
+  const j = (prefs.descobertas as Journal | undefined) ?? emptyJournal();
+  const ally = j.explorador.ajudou !== null && j.explorador.ajudou < id && !j.explorador.voltou;
+  const run: Run = { ally, id, seed: randomInt(1, 2 ** 31 - 1), hp: g.dungeon.hp, stage: g.dungeon.stage, stats: { ...g.dungeon.stats, atk: Math.round(g.dungeon.stats.atk * atkMult) }, at: new Date().toISOString(), goldBuff: care.buff?.gold ?? 0 };
   const { data: cur } = await sb.from("pets").select("dungeon_runs").maybeSingle();
   const runs = { ...((cur?.dungeon_runs ?? {}) as Record<string, number>), [todayISO()]: g.dungeon.runsToday + 1 };
   await sb.from("pets").update({ dungeon_runs: runs }).not("user_id", "is", null);
@@ -180,7 +184,7 @@ export async function startDungeon(id: number): Promise<{ error?: string; run?: 
 /** Sai da masmorra: refaz a luta com as ações enviadas, aplica vida, ouro, essência e o saque do chefe. */
 export async function finishDungeon(acts: string[]): Promise<{ error?: string; win?: boolean; gold?: number; essence?: number; drop?: { id: string; name: string; tier: string } | null }> {
   const { DUNGEONS } = await import("@/lib/dungeon");
-  const { replay, rewards } = await import("@/lib/combat");
+  const { replay, rewards, discoveries } = await import("@/lib/combat");
   const { dungeonDrop } = await import("@/lib/items");
   const list = z.array(z.string().max(20)).max(600).parse(acts);
   const sb = await createClient();
@@ -188,7 +192,7 @@ export async function finishDungeon(acts: string[]): Promise<{ error?: string; w
   const run = prefs.dungeonRun as Run | undefined;
   if (!run) return { error: "Nenhuma masmorra em andamento." };
   const d = DUNGEONS.find((x) => x.id === run.id)!;
-  const s = replay(run.stats, run.stage, run.hp, d, run.seed, list as never);
+  const s = replay(run.stats, run.stage, run.hp, d, run.seed, list as never, !!run.ally);
   // Saiu no meio (ou fechou o app): conta como retirada.
   const r = rewards(s, d);
   const { data: cur } = await sb.from("pets").select("dungeon_gold,dungeon_best,bonus_essence,bought").maybeSingle();
@@ -203,10 +207,21 @@ export async function finishDungeon(acts: string[]): Promise<{ error?: string; w
     ...(dropId && !owned.has(dropId) ? { bought: [...owned, dropId] } : {}) }).not("user_id", "is", null);
   if (error) return { error: error.message };
   const { dungeonRun: _drop, ...rest } = prefs; void _drop;
+  // Diário de descobertas: guarda o que foi lido e vivido, e o destino do explorador.
+  const found = discoveries(s, d, list), j = (prefs.descobertas as Journal | undefined) ?? emptyJournal();
+  const kinds = { ...j.kinds }; for (const k of found.kinds) kinds[k] = (kinds[k] ?? 0) + 1;
+  const explorador = found.returned ? { ...j.explorador, voltou: true } : found.helped ? { ajudou: d.id, voltou: false } : j.explorador;
+  rest.descobertas = { lore: [...new Set([...j.lore, ...found.lore])], kinds, explorador } satisfies Journal;
   await sb.from("settings").update({ prefs: rest }).not("id", "is", null);
   revalidatePath("/mascote");
   const it = dropId ? gearById(dropId) : null;
   return { win: s.win, gold, essence: r.essence, drop: it ? { id: it.id, name: it.name, tier: it.tier } : null };
+}
+
+/** Diário de descobertas do jogador. */
+export async function getJournal(): Promise<Journal> {
+  const sb = await createClient();
+  return ((await readPrefs(sb)).descobertas as Journal | undefined) ?? emptyJournal();
 }
 
 /** Masmorra que ficou aberta (app fechado no meio): permite continuar de onde parou no navegador ou encerrar. */

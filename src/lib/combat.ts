@@ -49,7 +49,7 @@ export type State = {
   cds: Partial<Record<ActKey, number>>; potion: boolean; legend: boolean; dodge: boolean; buff: number; charged: boolean;
   intent: Intent; gold: number; cleared: number; seedState: number; seed0: number; path: ChoiceKey[];
   /** Eventos já resolvidos (índice no mapa) e o bônus de crítico ganho neles. */
-  used: number[]; critBuff: number; found: number;
+  used: number[]; critBuff: number; found: number; ally: boolean;
 };
 export type Ev =
   | { k: "dmg"; to: "pet" | "foe"; v: number; crit?: boolean; blocked?: number } | { k: "heal"; v: number } | { k: "block"; to: "pet" | "foe"; v: number }
@@ -72,9 +72,9 @@ function enterRoom(s: State, d: Dungeon, i: number): State {
 }
 
 /** Estado inicial da masmorra. */
-export function startState(stats: Stats, hp: number, d: Dungeon, seed: number): State {
+export function startState(stats: Stats, hp: number, d: Dungeon, seed: number, ally = false): State {
   const base: State = { room: 0, phase: "luta", win: false, turn: 0, pet: { hp: Math.max(1, Math.min(stats.maxHp, hp)), max: stats.maxHp, block: 0, bleed: 0, weak: 0, stun: 0 },
-    foe: null as never, cds: {}, potion: true, legend: true, dodge: false, buff: 0, charged: false, intent: null as never, gold: 0, cleared: 0, seedState: seed >>> 0, seed0: seed >>> 0, path: [], used: [], critBuff: 0, found: 0 };
+    foe: null as never, cds: {}, potion: true, legend: true, dodge: false, buff: 0, charged: false, intent: null as never, gold: 0, cleared: 0, seedState: seed >>> 0, seed0: seed >>> 0, path: [], used: [], critBuff: 0, found: 0, ally };
   return enterRoom(base, d, 0);
 }
 export const available = (s: State, stage: number) => ACTS.filter((a) => a.stage <= stage).map((a) => ({ ...a, ready: (a.key !== "pocao" || s.potion) && (a.key !== "lendario" || s.legend) && !(s.cds[a.key] ?? 0), left: s.cds[a.key] ?? 0 }));
@@ -160,8 +160,8 @@ export function step(s0: State, act: ActKey | ChoiceKey | EventAct, stats: Stats
 }
 
 /** Refaz a masmorra inteira com as ações enviadas (o servidor usa isto para validar). */
-export function replay(stats: Stats, stage: number, hp: number, d: Dungeon, seed: number, acts: (ActKey | ChoiceKey | EventAct)[]) {
-  let s = startState(stats, hp, d, seed);
+export function replay(stats: Stats, stage: number, hp: number, d: Dungeon, seed: number, acts: (ActKey | ChoiceKey | EventAct)[], ally = false) {
+  let s = startState(stats, hp, d, seed, ally);
   for (const a of acts.slice(0, 600)) { if (s.phase === "fim") break; s = step(s, a, stats, stage, d).s; }
   return s;
 }
@@ -174,7 +174,7 @@ export function rewards(s: State, d: Dungeon) {
 
 // ── Eventos e descobertas da masmorra (como as salas "?" de Slay the Spire): 2–3 escolhas pequenas, risco × recompensa ──
 export type EventAct = `ev:${number}:${string}`;
-export type EventKind = "fonte" | "bau" | "piso" | "viajante" | "altar" | "inscricao" | "cogumelos";
+export type EventKind = "fonte" | "bau" | "piso" | "viajante" | "altar" | "inscricao" | "cogumelos" | "retorno";
 type Opt = { key: string; label: string; hint: string };
 export const EVENTS: Record<EventKind, { icon: string; title: string; text: string; opts: Opt[] }> = {
   fonte: { icon: "⛲", title: "Fonte de água límpida", text: "Entre as pedras, um fio de água cristalina corre para uma bacia antiga. O ar aqui é mais leve.", opts: [{ key: "beber", label: "Beber", hint: "Cura 20% da vida" }, { key: "seguir", label: "Seguir em frente", hint: "Nada acontece" }] },
@@ -183,6 +183,7 @@ export const EVENTS: Record<EventKind, { icon: string; title: string; text: stri
   viajante: { icon: "🧭", title: "Explorador ferido", text: "Encostado na parede, um explorador respira com dificuldade. \"Me ajude… e eu te mostro onde eles são fracos.\"", opts: [{ key: "ajudar", label: "Ajudar", hint: "−10% vida · +8% de crítico nesta masmorra" }, { key: "seguir", label: "Seguir", hint: "Nada acontece" }] },
   altar: { icon: "🗿", title: "Altar de pedra", text: "Um altar rachado com marcas de garras. Quem ofereceu força aqui saiu mais forte.", opts: [{ key: "oferecer", label: "Oferecer força", hint: "−15% vida · +15% de dano" }, { key: "seguir", label: "Recusar", hint: "Nada acontece" }] },
   inscricao: { icon: "📜", title: "Inscrição na parede", text: "", opts: [{ key: "ler", label: "Ler com atenção", hint: "Uma descoberta para o diário" }] },
+  retorno: { icon: "🏕️", title: "O explorador voltou", text: "Um acampamento pequeno, uma fogueira baixa. É o explorador que você ajudou lá em cima. \"Eu disse que não ia esquecer.\" Ele estende uma bolsa e um mapa rabiscado.", opts: [{ key: "aceitar", label: "Aceitar a ajuda", hint: "Cura 25% · ouro · +5% de crítico" }] },
   cogumelos: { icon: "🍄", title: "Cogumelos brilhantes", text: "Um tapete de cogumelos que pulsa em azul. O cheiro é doce demais.", opts: [{ key: "comer", label: "Comer", hint: "50%: cura 25% · 50%: −10% vida" }, { key: "seguir", label: "Ignorar", hint: "Sem risco" }] },
 };
 /** Inscrições: um pouco da história de cada andar. */
@@ -197,17 +198,19 @@ export const LORE: Record<number, string[]> = {
   8: ["\"Quem chegou ao portão já não é quem entrou.\"", "Nomes gravados na pedra. O último ainda está fresco."],
 };
 /** Eventos deste andar nesta entrada: 4 a 6, sorteados pela semente (o mapa decide onde ficam). */
-export function eventsFor(seed: number, floor: number): EventKind[] {
+export function eventsFor(seed: number, floor: number, ally = false): EventKind[] {
   const kinds: EventKind[] = ["fonte", "bau", "piso", "viajante", "altar", "inscricao", "cogumelos"];
   let h = (seed ^ Math.imul(floor + 7, 0x85ebca6b)) >>> 0;
   const r = () => { h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0; h = (h ^ (h >>> 16)) >>> 0; return h / 4294967296; };
   const n = 4 + Math.floor(r() * 3), out: EventKind[] = ["inscricao"];
   while (out.length < n) out.push(kinds[Math.floor(r() * kinds.length)]);
+  // Quem você ajudou num andar acima reaparece mais fundo.
+  if (ally) out[1] = "retorno";
   return out;
 }
 
 function resolveEvent(s0: State, act: EventAct, d: Dungeon): { s: State; ev: Ev[] } {
-  const [, iStr, opt] = act.split(":"), i = Number(iStr), list = eventsFor(s0.seed0, d.id), kind = list[i];
+  const [, iStr, opt] = act.split(":"), i = Number(iStr), list = eventsFor(s0.seed0, d.id, s0.ally), kind = list[i];
   if (!kind || s0.used.includes(i) || s0.phase === "fim" || !EVENTS[kind].opts.some((o) => o.key === opt)) return { s: s0, ev: [] };
   const s: State = structuredClone(s0), ev: Ev[] = [];
   const rnd = () => { const n = next(s.seedState); s.seedState = n.s; return n.v; };
@@ -223,6 +226,7 @@ function resolveEvent(s0: State, act: EventAct, d: Dungeon): { s: State; ev: Ev[
   else if (kind === "viajante") { hurt(0.1); s.critBuff += 0.08; ev.push({ k: "say", t: "\"Mire nas juntas.\" Seus golpes ficam mais precisos." }); }
   else if (kind === "altar") { hurt(0.15); s.buff += 0.15; ev.push({ k: "say", t: "O altar aceita. Uma força nova corre pelas garras." }); }
   else if (kind === "cogumelos") { if (rnd() < 0.5) { heal(0.25); ev.push({ k: "say", t: "Doce e quente. O corpo agradece." }); } else { hurt(0.1); ev.push({ k: "say", t: "Amargo! O estômago revira." }); } }
+  else if (kind === "retorno") { heal(0.25); gold(0.35); s.critBuff += 0.05; ev.push({ k: "say", t: "\"Os fracos deles ficam do lado esquerdo.\" Ele some de novo no escuro." }); }
   else if (kind === "inscricao") { const l = LORE[d.id] ?? []; ev.push({ k: "say", t: l[(s.seed0 + i) % Math.max(1, l.length)] ?? "Palavras gastas pelo tempo." }); }
   return { s, ev };
 }
@@ -238,3 +242,18 @@ export const ROOM_TEXT: Record<number, string[]> = {
   7: ["O calor da forja faz o ar tremer.", "Correntes pendem do teto, ainda quentes ao toque.", "Bigornas gigantes, golpeadas por mãos que não eram humanas."],
   8: ["Colunas altas, gravadas com nomes de quem não voltou.", "Uma luz fria vem de lugar nenhum.", "O portão está perto. Dá para sentir no peito."],
 };
+
+/** O que esta entrada deixou para o diário: inscrições lidas, eventos vividos e o destino do explorador. */
+export function discoveries(s: State, d: Dungeon, acts: string[]) {
+  const list = eventsFor(s.seed0, d.id, s.ally), lore: string[] = [], kinds: string[] = [];
+  let helped = false, returned = false;
+  for (const a of acts) {
+    const m = /^ev:(\d+):(\w+)$/.exec(a); if (!m) continue;
+    const i = Number(m[1]), kind = list[i]; if (!kind || !s.used.includes(i) || m[2] === "seguir") continue;
+    kinds.push(kind);
+    if (kind === "inscricao") { const l = LORE[d.id] ?? []; if (l.length) lore.push(`${d.id}:${(s.seed0 + i) % l.length}`); }
+    if (kind === "viajante") helped = true;
+    if (kind === "retorno") returned = true;
+  }
+  return { lore, kinds, helped, returned };
+}
