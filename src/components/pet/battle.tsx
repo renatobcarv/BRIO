@@ -8,6 +8,7 @@ import { CreaturePortrait } from "@/components/body/creature-portrait";
 import { PetPortrait } from "./portrait";
 import { ACTS, CHOICES, EVENTS, ROOM_TEXT, available, groundItem, eventsFor, offers, startState, step, type ActKey, type ChoiceKey, type EventAct, type FieldAct, type Ev, type State } from "@/lib/combat";
 import { SkillFx } from "./skill-fx";
+import { TurnDie } from "./turn-die";
 import { DUNGEONS, type Stats } from "@/lib/dungeon";
 import { STAGES } from "@/lib/pet";
 import { TIER } from "@/lib/items";
@@ -64,6 +65,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
     bridge: { onEncounter: () => { sfx("charge"); setEngaged(true); }, onPick: (k) => actRef.current(k as ChoiceKey), onSay: (t) => setSay(t), onMinion: () => sfx("hit"), onHurt: () => fieldRef.current("m"), onLoot: (k) => fieldRef.current(k), onEvent: (i) => { sfx("step"); setEvOpen(i); } },
   }), [run.seed, run.stage, pet.species, d.rooms, d.id, evList]);
   const [engaged, setEngaged] = useState(false);
+  const [rollId, setRollId] = useState(0);
   const [fx, setFx] = useState<{ a: ActKey; id: number } | null>(null);
   const sRef = useRef(s); sRef.current = s;
   const resultRef = useRef(result); resultRef.current = result;
@@ -102,14 +104,15 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
         const p = { id: ++popId.current, side, text, color: e.k === "heal" ? GREEN : e.k === "block" ? BLUE : e.k === "gold" ? A : "#d9c3ff" } as Pop;
         setPops((x) => [...x, p]); setTimeout(() => setPops((x) => x.filter((y) => y.id !== p.id)), 1100);
         await new Promise((r) => setTimeout(r, 200));
-      } else if (e.k === "fx") { setFx({ a: e.a, id: ++popId.current }); await new Promise((r) => setTimeout(r, 220)); }
+      } else if (e.k === "roll") { setRollId((n) => n + 1); }
+      else if (e.k === "fx") { setFx({ a: e.a, id: ++popId.current }); await new Promise((r) => setTimeout(r, 220)); }
       else if (e.k === "say") { setSay(e.t); if (/carregando/i.test(e.t)) sfx("charge"); if (/mímico/i.test(e.t)) sfx("hurt"); }
       else if (e.k === "room") sfx("step");
       else if (e.k === "defeat") { sfx("defeat"); setSay(e.who === "foe" ? "Inimigo derrotado!" : `${pet.name} caiu.`); await new Promise((r) => setTimeout(r, 500)); }
     }
   };
 
-  const act = async (a: ActKey | ChoiceKey | EventAct) => {
+  const act = async (a: ActKey | ChoiceKey | EventAct | "rr") => {
     if (busy || result) return;
     sfx("click");
     const r = step(s, a, run.stats, run.stage, d);
@@ -312,7 +315,8 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
                 </motion.button>))}
             </div>
           </div>
-        ) : s.phase === "luta" ? (
+        ) : s.phase === "luta" ? (<>
+          <TurnDie v={s.die} rollId={rollId + s.room * 1000} rerolls={s.rerolls} disabled={busy} onReroll={() => act("rr")} />
           <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
             {available(s, run.stage).map((a) => {
               const meta = ACTS.find((x) => x.key === a.key)!;
@@ -323,7 +327,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
                   {a.left > 0 && <span className="absolute inset-0 grid place-items-center rounded-[12px] bg-black/70 text-lg font-bold">{a.left}</span>}
                 </motion.button>);
             })}
-          </div>
+          </div></>
         ) : <p className="text-center text-white/60">Contando os despojos…</p>}
       </footer>
     </motion.div>,
