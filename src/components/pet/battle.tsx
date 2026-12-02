@@ -13,7 +13,7 @@ import { ArenaAir, RageAura, Shadow, SpeechBubble } from "./arena-fx";
 import { DUNGEONS, type Stats } from "@/lib/dungeon";
 import { STAGES } from "@/lib/pet";
 import { TIER } from "@/lib/items";
-import { sfx, sfxOff, setSfxOff } from "@/lib/sfx";
+import { bossMusicRage, bossMusicStart, bossMusicStop, sfx, sfxOff, setSfxOff } from "@/lib/sfx";
 import { DungeonMap } from "./dungeon-map";
 import { Dash } from "./dash";
 import type { DashApi, DashConfig } from "@/game/dungeon-dash";
@@ -93,7 +93,8 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
   const [dashReady, setDashReady] = useState(0);
   const exploring = !result && !(engaged && s.phase === "luta");
   useEffect(() => setMuted(sfxOff()), []);
-  useEffect(() => setMounted(true), []);
+  useEffect(() => { setMounted(true); return () => bossMusicStop(); }, []);
+  useEffect(() => { if (result) bossMusicStop(); }, [result]);
 
   const play = async (evs: Ev[]) => {
     for (const e of evs) {
@@ -116,12 +117,13 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
         setPops((x) => [...x, p]); setTimeout(() => setPops((x) => x.filter((y) => y.id !== p.id)), 1100);
         await new Promise((r) => setTimeout(r, 200));
       } else if (e.k === "line") { speak(e.t); await new Promise((r) => setTimeout(r, 700)); }
-      else if (e.k === "phase2") { sfx("charge"); if (!reduce) { setCritFlash((n) => n + 1); shake.start({ x: [0, -16, 14, -10, 8, -4, 0], transition: { duration: 0.6 } }); } await new Promise((r) => setTimeout(r, 650)); }
+      else if (e.k === "phase2") { sfx("charge"); bossMusicRage(); if (!reduce) { setCritFlash((n) => n + 1); shake.start({ x: [0, -16, 14, -10, 8, -4, 0], transition: { duration: 0.6 } }); } await new Promise((r) => setTimeout(r, 650)); }
       else if (e.k === "roll") { setRollId((n) => n + 1); }
       else if (e.k === "fx") { setFx({ a: e.a, id: ++popId.current }); await new Promise((r) => setTimeout(r, 220)); }
       else if (e.k === "say") { setSay(e.t); if (/carregando/i.test(e.t)) sfx("charge"); if (/mímico/i.test(e.t)) sfx("hurt"); }
-      else if (e.k === "room") { sfx("step"); const f = d.rooms[e.i]; if (f?.boss && !reduce) { sfx("charge"); setBossCard(f.name); await new Promise((r) => setTimeout(r, 1700)); setBossCard(null); } if (f?.boss) speak(BOSS_LINES[f.beast]?.[0] ?? "Você chegou longe demais."); }
-      else if (e.k === "defeat") { sfx("defeat"); setSay(e.who === "foe" ? "Inimigo derrotado!" : `${pet.name} caiu.`); await new Promise((r) => setTimeout(r, 500)); }
+      else if (e.k === "room") { sfx("step"); const f = d.rooms[e.i]; if (f?.boss) bossMusicStart(d.id);
+        if (f?.boss && !reduce) { sfx("charge"); setBossCard(f.name); await new Promise((r) => setTimeout(r, 1700)); setBossCard(null); } if (f?.boss) speak(BOSS_LINES[f.beast]?.[0] ?? "Você chegou longe demais."); }
+      else if (e.k === "defeat") { if (e.who === "pet" || s.foe.boss) bossMusicStop(); sfx("defeat"); setSay(e.who === "foe" ? "Inimigo derrotado!" : `${pet.name} caiu.`); await new Promise((r) => setTimeout(r, 500)); }
     }
   };
 
@@ -186,7 +188,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
           {d.rooms.map((r, i) => <span key={i} className="grid h-7 w-7 place-items-center rounded-full text-[11px] font-bold" style={{ background: i < s.cleared ? A : i === s.room ? "#fff" : "#ffffff22", color: i <= s.room ? "#000" : "#fff8" }}>{r.boss ? "👑" : i + 1}</span>)}
         </div>
         <div className="flex gap-1.5">
-        <button aria-label={muted ? "Ligar som" : "Silenciar"} className="rounded-full bg-black/50 px-2.5 py-2 text-[13px] backdrop-blur" onClick={() => { setSfxOff(!muted); setMuted(!muted); }}>{muted ? "🔇" : "🔊"}</button>
+        <button aria-label={muted ? "Ligar som" : "Silenciar"} className="rounded-full bg-black/50 px-2.5 py-2 text-[13px] backdrop-blur" onClick={() => { setSfxOff(!muted); setMuted(!muted); if (!muted) bossMusicStop(); else if (s.foe.boss && s.phase === "luta") bossMusicStart(d.id); }}>{muted ? "🔇" : "🔊"}</button>
         <button aria-label="Ver mapa" className="rounded-full bg-black/50 px-2.5 py-2 text-[13px] backdrop-blur" onClick={() => setMapOpen((v) => !v)}>🗺️</button>
         {!result && <button className="rounded-full bg-black/50 px-3 py-2 text-[12px] text-white/70 backdrop-blur" disabled={busy} onClick={() => { if (confirm("Fugir da masmorra? Você leva só parte do que conquistou.")) finish(); }}>Fugir</button>}
         </div>

@@ -2,6 +2,7 @@
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
   { id: "2026-12-02-chefes", date: "2026-12-02", title: "Chefes com segunda fase e falas", items: [
+    "Trilha sonora própria dos chefes, que acelera e ganha tambores na fúria (cada andar num tom).",
     "Abaixo de metade da vida, o chefe entra em fúria: +30% de ataque, só golpes fortes, aura vermelha e selo FASE 2.",
     "Cada chefe fala na entrada, ao entrar em fúria e ao cair.",
     "Arena viva: partículas no ar com a cor de cada andar, sombras no chão e personagens respirando.",
