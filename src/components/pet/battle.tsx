@@ -13,7 +13,7 @@ import { ArenaAir, RageAura, Shadow, SpeechBubble } from "./arena-fx";
 import { DUNGEONS, type Stats } from "@/lib/dungeon";
 import { STAGES } from "@/lib/pet";
 import { TIER } from "@/lib/items";
-import { bossMusicRage, bossMusicStart, bossMusicStop, sfx, sfxOff, setSfxOff } from "@/lib/sfx";
+import { ambientStart, ambientStop, bossMusicRage, bossMusicStart, bossMusicStop, sfx, victoryJingle, sfxOff, setSfxOff } from "@/lib/sfx";
 import { DungeonMap } from "./dungeon-map";
 import { Dash } from "./dash";
 import type { DashApi, DashConfig } from "@/game/dungeon-dash";
@@ -93,7 +93,9 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
   const [dashReady, setDashReady] = useState(0);
   const exploring = !result && !(engaged && s.phase === "luta");
   useEffect(() => setMuted(sfxOff()), []);
-  useEffect(() => { setMounted(true); return () => bossMusicStop(); }, []);
+  useEffect(() => { setMounted(true); return () => { bossMusicStop(); ambientStop(); }; }, []);
+  // Música calma enquanto explora; some na luta e no resultado.
+  useEffect(() => { if (exploring && !muted && !(s.foe.boss && s.phase === "luta")) ambientStart(d.id); else ambientStop(); }, [exploring, muted, s.foe.boss, s.phase, d.id]);
   useEffect(() => { if (result) bossMusicStop(); }, [result]);
 
   const play = async (evs: Ev[]) => {
@@ -148,7 +150,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
     try { r = await finishDungeon(acts.current); }
     catch { setBusy(false); setSay("A conexão falhou ao guardar a masmorra. Toque em “Receber recompensa” para tentar de novo."); return; }
     setResult(r.error ? { win: false, gold: 0, essence: 0, drop: null, error: r.error } : { win: !!r.win, gold: r.gold ?? 0, essence: r.essence ?? 0, drop: r.drop ?? null });
-    sfx(r.win ? "victory" : "loss"); if (r.drop) setTimeout(() => sfx("loot"), 600);
+    if (r.win) victoryJingle(); else sfx("loss"); if (r.drop) setTimeout(() => sfx("loot"), 600);
     setBusy(false);
   };
 
