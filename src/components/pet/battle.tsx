@@ -16,6 +16,7 @@ import { BAG } from "@/lib/bag";
 import { Art } from "./art";
 import { modsFor } from "@/lib/modes";
 import { MAP_NAMES, mapKindFor } from "@/lib/explore";
+import { applyMapMods, MAP_MODS, mapQuantity, ORBS, type MapItem } from "@/lib/atlas";
 import { ArenaAir, RageAura, Shadow, SpeechBubble } from "./arena-fx";
 import { DUNGEONS, abyssDepth, getDungeon, heatName, type Stats } from "@/lib/dungeon";
 import { STAGES } from "@/lib/pet";
@@ -28,7 +29,7 @@ import { speciesOf } from "@/lib/pet";
 import { PetWithGear, type WornGear } from "./gear-on-pet";
 
 const A = "#ffb21e", RED = "#ff453a", GREEN = "#30d158", BLUE = "#78aaff";
-type Run = { id: number; seed: number; hp: number; stage: number; stats: Stats; ally?: boolean; skills?: string[]; mode?: "normal" | "heroico"; date?: string; helper?: string; bag?: Record<string, number>; meta?: string[] };
+type Run = { id: number; seed: number; hp: number; stage: number; stats: Stats; ally?: boolean; skills?: string[]; mode?: "normal" | "heroico"; date?: string; helper?: string; bag?: Record<string, number>; meta?: string[]; map?: MapItem };
 type Pop = { id: number; side: "pet" | "foe"; text: string; color: string; big?: boolean };
 const INTENT_ICON: Record<string, string> = { ataque: "⚔️", pesado: "🪓", rapido: "⚡", defesa: "🛡️", veneno: "☠️", carga: "⏳" };
 
@@ -69,7 +70,7 @@ function Hp({ v, max, color, label }: { v: number; max: number; color: string; l
 export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name: string; species: string }; gear?: WornGear[]; onClose: () => void }) {
   const d = getDungeon(run.id)!;
   const isAbyss = run.id > 100 && run.id < 200, isMap = run.id > 200;
-  const [s, setS] = useState<State>(() => startState(run.stats, run.hp, d, run.seed, !!run.ally, run.skills ?? [], { ...modsFor(run.mode ?? "normal", run.date ?? new Date().toISOString().slice(0, 10)), helper: run.helper, bag: run.bag, meta: run.meta ?? [] }));
+  const [s, setS] = useState<State>(() => startState(run.stats, run.hp, d, run.seed, !!run.ally, run.skills ?? [], (() => { const b = { ...modsFor(run.mode ?? "normal", run.date ?? new Date().toISOString().slice(0, 10)), helper: run.helper, bag: run.bag, meta: run.meta ?? [] }; return run.map ? applyMapMods(b, run.map) : b; })()));
   const acts = useRef<(ActKey | ChoiceKey | EventAct | FieldAct | `use:${string}` | `lv:${string}` | "chest" | "greed")[]>([]);
   const [pops, setPops] = useState<Pop[]>([]);
   const [busy, setBusy] = useState(false);
@@ -82,7 +83,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
   const lineTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const speak = (t: string) => { setLine({ t, id: ++popId.current }); if (lineTimer.current) clearTimeout(lineTimer.current); lineTimer.current = setTimeout(() => setLine(null), 2600); };
   const zoom = useAnimationControls();
-  const [result, setResult] = useState<null | { win: boolean; gold: number; essence: number; drop: { id: string; name: string; tier: string } | null; error?: string; missions?: { icon: string; text: string; gold: number }[]; silver?: number; runLv?: number }>(null);
+  const [result, setResult] = useState<null | { win: boolean; gold: number; essence: number; drop: { id: string; name: string; tier: string } | null; error?: string; missions?: { icon: string; text: string; gold: number }[]; silver?: number; runLv?: number; atlasLoot?: { maps: number; orbs: Record<string, number>; tierUp: boolean } | null }>(null);
   const shake = useAnimationControls(), reduce = useReducedMotion();
   const popId = useRef(0);
   const [mounted, setMounted] = useState(false);
@@ -192,7 +193,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
     let r: Awaited<ReturnType<typeof finishDungeon>>;
     try { r = await finishDungeon(acts.current); }
     catch { setBusy(false); setSay("A conexão falhou ao guardar a masmorra. Toque em “Receber recompensa” para tentar de novo."); return; }
-    setResult(r.error ? { win: false, gold: 0, essence: 0, drop: null, error: r.error } : { win: !!r.win, gold: r.gold ?? 0, essence: r.essence ?? 0, drop: r.drop ?? null, missions: r.missions ?? [], silver: r.silver ?? 0, runLv: r.runLv ?? 1 });
+    setResult(r.error ? { win: false, gold: 0, essence: 0, drop: null, error: r.error } : { win: !!r.win, gold: r.gold ?? 0, essence: r.essence ?? 0, drop: r.drop ?? null, missions: r.missions ?? [], silver: r.silver ?? 0, runLv: r.runLv ?? 1, atlasLoot: r.atlasLoot ?? null });
     if (r.win) victoryJingle(); else sfx("loss"); if (r.drop) setTimeout(() => sfx("loot"), 600);
     setBusy(false);
   };
@@ -229,7 +230,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
       {/* Topo: andar e salas */}
       <header className="flex items-center justify-between gap-3 border-b border-white/10 bg-black/55 px-4 pb-2.5 pt-[calc(env(safe-area-inset-top)+12px)] backdrop-blur-md">
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-bold tracking-[.35em] text-white/60">{s.mods?.label?.length ? `${s.mods.label.join(" · ")} · ` : ""}{isAbyss ? `🔥 ${heatName(abyssDepth(d.id - 100, s.room)).toUpperCase()} · PROFUNDIDADE ${abyssDepth(d.id - 100, s.room)}` : `ANDAR ${d.id}`} · SALA {isAbyss ? (s.room % 3) + 1 : s.room + 1}/{isAbyss ? 3 : d.rooms.length} · ✦ {s.found}/{evList.length}</p>
+          <p className="text-[10px] font-bold tracking-[.35em] text-white/60">{s.mods?.label?.length ? `${s.mods.label.join(" · ")} · ` : ""}{isAbyss ? `🔥 ${heatName(abyssDepth(d.id - 100, s.room)).toUpperCase()} · PROFUNDIDADE ${abyssDepth(d.id - 100, s.room)}` : isMap && run.map ? `🗺️ MAPA TIER ${run.map.tier} · ${run.map.rarity.toUpperCase()} · +${mapQuantity(run.map)}% SAQUE` : `ANDAR ${d.id}`} · SALA {isAbyss ? (s.room % 3) + 1 : s.room + 1}/{isAbyss ? 3 : d.rooms.length} · ✦ {s.found}/{evList.length}</p>
           <p className="truncate font-display text-lg leading-tight sm:text-xl">{d.name}</p>
         </div>
         <div className="hidden gap-1.5 sm:flex" aria-label={`Sala ${s.room + 1} de ${d.rooms.length}`}>
@@ -319,6 +320,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
             <p className="mt-1 text-[10px] text-white/50">Encostar nos bichos tira vida · ⚡ investida derruba</p>
             <div className="mt-2 border-t border-white/10 pt-2">
               <p className="text-[10px] font-bold tracking-[.2em] text-white/45">🗺️ {MAP_NAMES[mapKindFor(d.id, (run.seed + depthIdx * 7919) >>> 0)].toUpperCase()}</p>
+              {run.map?.mods.map((k) => <p key={k} className="text-[10.5px] text-[#d8b4fe]">• {MAP_MODS.find((x) => x.key === k)?.text}</p>)}
               {obj && obj.total > 0 && <p className="mt-0.5 text-[12px]" style={{ color: obj.done >= obj.total ? "#30d158" : "#ffd78d" }}>{obj.done >= obj.total ? "✓ Arena do chefe aberta" : `🗿 Acenda os altares: ${obj.done}/${obj.total}`}</p>}
               <p className="text-[11px] text-white/55">{s.phase === "luta" ? (d.rooms[s.room]?.boss ? "👑 Derrote o chefe" : "⚔️ Encontre o próximo inimigo") : s.phase === "escolha" ? "Escolha o caminho" : ""}</p>
             </div>
@@ -403,6 +405,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
                 <p className="mt-1 text-[16px] font-semibold">{result.drop.name}</p>
               </motion.div>)}
             {!result.error && <p className="mt-2 text-[13px]"><span className="text-[#64d2ff]">Run: nível {result.runLv}</span> · <span className="text-[#d6dce4]">🥈 +{result.silver} de Prata</span></p>}
+            {result.atlasLoot && <div className="mt-3 rounded-lg bg-[#bf5af218] px-3 py-2 text-[13px]">🗺️ O guardião derrubou <b>{result.atlasLoot.maps}</b> mapa(s){result.atlasLoot.tierUp ? " (um de tier acima!)" : ""}{Object.entries(result.atlasLoot.orbs).map(([k, n]) => ` · ${ORBS[k as keyof typeof ORBS].icon} ${n}`).join("")}</div>}
             {!!result.missions?.length && <div className="mt-4 space-y-1.5 text-left">{result.missions.map((m, i) => (
               <motion.p key={i} initial={{ x: -20, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: 0.8 + i * 0.2 }} className="flex items-center gap-2 rounded-lg bg-[#30d15818] px-3 py-2 text-[13px]">
                 <span>{m.icon}</span><span className="flex-1">Missão cumprida: {m.text}</span><b style={{ color: A }}>+{m.gold}</b></motion.p>))}</div>}

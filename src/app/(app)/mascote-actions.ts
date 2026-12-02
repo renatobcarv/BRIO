@@ -125,7 +125,7 @@ export async function attemptTame(key: string, ok: boolean): Promise<string | nu
 }
 
 // ── Masmorra interativa: o jogador escolhe cada ação; o servidor guarda a semente e confere tudo no fim ──
-type Run = { id: number; seed: number; hp: number; stage: number; stats: import("@/lib/dungeon").Stats; at: string; goldBuff?: number; ally?: boolean; skills?: string[]; mode?: "normal" | "heroico"; date?: string; helper?: string; bag?: Record<string, number>; meta?: string[] };
+type Run = { id: number; seed: number; hp: number; stage: number; stats: import("@/lib/dungeon").Stats; at: string; goldBuff?: number; ally?: boolean; skills?: string[]; mode?: "normal" | "heroico"; date?: string; helper?: string; bag?: Record<string, number>; meta?: string[]; map?: import("@/lib/atlas").MapItem };
 export type Journal = { lore: string[]; kinds: Record<string, number>; explorador: { ajudou: number | null; voltou: boolean } };
 const emptyJournal = (): Journal => ({ lore: [], kinds: {}, explorador: { ajudou: null, voltou: false } });
 async function readPrefs(sb: Awaited<ReturnType<typeof createClient>>) {
@@ -134,11 +134,11 @@ async function readPrefs(sb: Awaited<ReturnType<typeof createClient>>) {
 }
 
 /** Entra na masmorra: confere limites, gasta a entrada do dia e devolve a semente da luta. */
-export async function startDungeon(id: number, mode: "normal" | "heroico" = "normal"): Promise<{ error?: string; run?: Run; name?: string }> {
+export async function startDungeon(id: number, mode: "normal" | "heroico" = "normal", mapId?: string): Promise<{ error?: string; run?: Run; name?: string }> {
   if (mode !== "normal" && mode !== "heroico") return { error: "Modo inválido." };
   const { RUNS_PER_DAY, getDungeon, ABYSS_BASE } = await import("@/lib/dungeon");
   const d = getDungeon(id); if (!d || id > ABYSS_BASE + 500) return { error: "Masmorra inválida." };
-  const isAbyss = id > ABYSS_BASE && id < 200;
+  const isAbyss = id > ABYSS_BASE && id < 200, isMap = id > 200;
   const sb = await createClient();
   const g = await loadGame(sb, await getSettings(sb), todayISO());
   if (!g.dungeon || !g.pet) return { error: "Adote um mascote primeiro." };
@@ -149,7 +149,16 @@ export async function startDungeon(id: number, mode: "normal" | "heroico" = "nor
   if (owner) g.dungeon.hp = g.dungeon.stats.maxHp;
   if (!owner && g.dungeon.runsToday >= RUNS_PER_DAY) return { error: `O mascote já entrou ${RUNS_PER_DAY} vezes hoje. Ele volta amanhã.` };
   const prefs0 = await readPrefs(sb), abyssBest = Number((prefs0.abismo as { best?: number } | undefined)?.best ?? 0);
-  if (isAbyss) { if (g.dungeon.best < 3) return { error: "O Abismo abre depois do andar 3." }; const st = id - ABYSS_BASE; if (!(st === 1 || (st % 5 === 0 && st <= abyssBest))) return { error: "Comece na profundidade 1 ou num checkpoint que você já alcançou (5, 10, 15…)." }; if (mode !== "normal") return { error: "O Abismo não tem modo Heroico." }; }
+  // Atlas: o mapa precisa estar no seu baú de mapas; ele é consumido ao entrar.
+  let mapItem: import("@/lib/atlas").MapItem | undefined, atlasLeft: unknown;
+  if (isMap) {
+    if (g.dungeon.best < 3) return { error: "O Atlas abre depois do andar 3." };
+    const { EMPTY_ATLAS } = await import("@/lib/atlas"); const at = { ...EMPTY_ATLAS, ...((prefs0.atlas ?? {}) as object) } as typeof EMPTY_ATLAS;
+    mapItem = at.maps.find((m) => m.id === mapId && 200 + m.tier === id); if (!mapItem) return { error: "Esse mapa não está no seu Atlas." };
+    atlasLeft = { ...at, maps: at.maps.filter((m) => m.id !== mapId) };
+  }
+  if (isMap) { /* sem andar exigido além do Atlas */ }
+  else if (isAbyss) { if (g.dungeon.best < 3) return { error: "O Abismo abre depois do andar 3." }; const st = id - ABYSS_BASE; if (!(st === 1 || (st % 5 === 0 && st <= abyssBest))) return { error: "Comece na profundidade 1 ou num checkpoint que você já alcançou (5, 10, 15…)." }; if (mode !== "normal") return { error: "O Abismo não tem modo Heroico." }; }
   else if (d.id > g.dungeon.best + 1) return { error: "Vença o andar anterior primeiro." };
   if (!isAbyss && mode === "heroico" && d.id > g.dungeon.best) return { error: "O modo Heroico abre depois que você vence o andar no Normal." };
   if (g.dungeon.hp < g.dungeon.stats.maxHp * 0.2) return { error: "Vida baixa demais. Deixe o mascote descansar (regenera 25% por hora)." };
@@ -170,18 +179,18 @@ export async function startDungeon(id: number, mode: "normal" | "heroico" = "nor
   const { packFor } = await import("@/lib/bag");
   const inv = (prefs0.mochila ?? {}) as Record<string, number>, pack = packFor(inv) as Record<string, number>;
   const meta = ((prefs0.legado as { owned?: string[] } | undefined)?.owned ?? []);
-  const run: Run = { meta, bag: pack, helper, mode, date: todayISO(), ally, skills: (prefs.habilidades as string[] | undefined) ?? [], id, seed: randomInt(1, 2 ** 31 - 1), hp: g.dungeon.hp, stage: g.dungeon.stage, stats: { ...g.dungeon.stats, atk: Math.round(g.dungeon.stats.atk * atkMult) }, at: new Date().toISOString(), goldBuff: care.buff?.gold ?? 0 };
+  const run: Run = { map: mapItem, meta, bag: pack, helper, mode, date: todayISO(), ally, skills: (prefs.habilidades as string[] | undefined) ?? [], id, seed: randomInt(1, 2 ** 31 - 1), hp: g.dungeon.hp, stage: g.dungeon.stage, stats: { ...g.dungeon.stats, atk: Math.round(g.dungeon.stats.atk * atkMult) }, at: new Date().toISOString(), goldBuff: care.buff?.gold ?? 0 };
   const { data: cur } = await sb.from("pets").select("dungeon_runs").maybeSingle();
   const runs = { ...((cur?.dungeon_runs ?? {}) as Record<string, number>), [todayISO()]: g.dungeon.runsToday + 1 };
   await sb.from("pets").update({ dungeon_runs: runs }).not("user_id", "is", null);
   const invLeft = Object.fromEntries(Object.entries(inv).map(([k, n]) => [k, Math.max(0, n - (pack[k] ?? 0))]));
-  const { error } = await sb.from("settings").update({ prefs: { ...prefs, mochila: invLeft, dungeonRun: run, petCare: { ...care, buff: null } } }).not("id", "is", null);
+  const { error } = await sb.from("settings").update({ prefs: { ...prefs, ...(atlasLeft ? { atlas: atlasLeft } : {}), mochila: invLeft, dungeonRun: run, petCare: { ...care, buff: null } } }).not("id", "is", null);
   if (error) return { error: error.message };
   return { run, name: d.name };
 }
 
 /** Sai da masmorra: refaz a luta com as ações enviadas, aplica vida, ouro, essência e o saque do chefe. */
-export async function finishDungeon(acts: string[]): Promise<{ error?: string; win?: boolean; gold?: number; essence?: number; drop?: { id: string; name: string; tier: string } | null; missions?: { icon: string; text: string; gold: number }[]; silver?: number; runLv?: number }> {
+export async function finishDungeon(acts: string[]): Promise<{ error?: string; win?: boolean; gold?: number; essence?: number; drop?: { id: string; name: string; tier: string } | null; missions?: { icon: string; text: string; gold: number }[]; silver?: number; runLv?: number; atlasLoot?: { maps: number; orbs: Record<string, number>; tierUp: boolean } | null }> {
   const { replay, rewards, discoveries } = await import("@/lib/combat");
   const { modsFor } = await import("@/lib/modes");
   const { dungeonDrop } = await import("@/lib/items");
@@ -192,12 +201,14 @@ export async function finishDungeon(acts: string[]): Promise<{ error?: string; w
   if (!run) return { error: "Nenhuma masmorra em andamento." };
   const { getDungeon, ABYSS_BASE } = await import("@/lib/dungeon");
   const d = getDungeon(run.id)!, isAbyss = run.id > ABYSS_BASE && run.id < 200;
-  const s = replay(run.stats, run.stage, run.hp, d, run.seed, list as never, !!run.ally, run.skills ?? [], { ...modsFor(run.mode ?? "normal", run.date ?? todayISO()), helper: run.helper, bag: run.bag, meta: run.meta ?? [] });
+  const baseMods = { ...modsFor(run.mode ?? "normal", run.date ?? todayISO()), helper: run.helper, bag: run.bag, meta: run.meta ?? [] };
+  const mods = run.map ? (await import("@/lib/atlas")).applyMapMods(baseMods, run.map) : baseMods;
+  const s = replay(run.stats, run.stage, run.hp, d, run.seed, list as never, !!run.ally, run.skills ?? [], mods);
   // Saiu no meio (ou fechou o app): conta como retirada.
   const r = rewards(s, d);
   const { data: cur } = await sb.from("pets").select("dungeon_gold,dungeon_best,bonus_essence,bought,spent").maybeSingle();
   const owned = new Set<string>(((cur?.bought ?? []) as string[]));
-  const lootFloor = isAbyss ? Math.min(12, 2 + Math.floor((run.id - ABYSS_BASE) / 2)) : run.mode === "heroico" ? Math.min(12, d.id + 2) : d.id;
+  const lootFloor = run.map ? Math.min(12, 2 + run.map.tier) : isAbyss ? Math.min(12, 2 + Math.floor((run.id - ABYSS_BASE) / 2)) : run.mode === "heroico" ? Math.min(12, d.id + 2) : d.id;
   const dropId = s.win || (isAbyss && s.cleared >= 3) ? dungeonDrop(isAbyss ? Math.min(12, 2 + Math.floor(reachedEarly(run.id, s.cleared) / 2)) : lootFloor, run.seed, owned, run.mode === "heroico") : null;
   // Item achado no chão do mapa: vale mesmo sem vencer o chefe (você carregou ele até a saída).
   const groundId = s.field?.i ? dungeonDrop(lootFloor, (run.seed ^ 0x9e3779b9) >>> 0, new Set([...owned, ...(dropId ? [dropId] : [])])) : null;
@@ -211,7 +222,7 @@ export async function finishDungeon(acts: string[]): Promise<{ error?: string; w
   const gold = Math.round(r.gold * goldMult) + newly.reduce((a, m) => a + m.gold, 0);
   const { error } = await sb.from("pets").update({ hp: Math.max(0, r.hp), hp_at: new Date().toISOString(),
     dungeon_gold: Number(cur?.dungeon_gold ?? 0) + gold, ...(Number((g.items as { debt?: number } | undefined)?.debt ?? 0) > 0 ? { spent: Math.max(0, Number(cur?.spent ?? 0) - Number((g.items as { debt?: number }).debt)) } : {}), bonus_essence: Number(cur?.bonus_essence ?? 0) + r.essence,
-    dungeon_best: Math.max(Number(cur?.dungeon_best ?? 0), s.win && !isAbyss ? d.id : 0),
+    dungeon_best: Math.max(Number(cur?.dungeon_best ?? 0), s.win && !isAbyss && !run.map ? d.id : 0),
     ...((dropId && !owned.has(dropId)) || (groundId && !owned.has(groundId)) ? { bought: [...new Set([...owned, ...(dropId ? [dropId] : []), ...(groundId ? [groundId] : [])])] } : {}) }).not("user_id", "is", null);
   if (error) return { error: error.message };
   const { dungeonRun: _drop, ...rest } = prefs; void _drop;
@@ -224,6 +235,20 @@ export async function finishDungeon(acts: string[]): Promise<{ error?: string; w
   // Legado: Prata e estatísticas permanentes.
   { const { addRun, EMPTY_LEGACY } = await import("@/lib/legacy"); const l = (prefs.legado as typeof EMPTY_LEGACY | undefined) ?? EMPTY_LEGACY;
     rest.legado = addRun({ ...EMPTY_LEGACY, ...l, stats: { ...EMPTY_LEGACY.stats, ...(l.stats ?? {}) } }, s, isAbyss ? reachedEarly(run.id, s.cleared) : 0); }
+  // Atlas: o chefe do mapa derruba mais mapas e orbes.
+  let atlasLoot: { maps: number; orbs: Record<string, number>; tierUp: boolean } | null = null;
+  if (run.map && s.win) {
+    const { EMPTY_ATLAS, mapLoot, STASH } = await import("@/lib/atlas");
+    const at = { ...EMPTY_ATLAS, ...((prefs.atlas ?? {}) as object) } as typeof EMPTY_ATLAS, loot = mapLoot(run.map, run.seed), orbs = { ...at.orbs };
+    for (const [k, n] of Object.entries(loot.orbs)) orbs[k as keyof typeof orbs] = (orbs[k as keyof typeof orbs] ?? 0) + (n ?? 0);
+    rest.atlas = { ...at, maps: [...at.maps, ...loot.maps].slice(0, STASH), orbs, best: Math.max(at.best, run.map.tier), done: at.done + 1 };
+    atlasLoot = { maps: loot.maps.length, orbs: loot.orbs as Record<string, number>, tierUp: loot.maps.some((m) => m.tier > run.map!.tier) };
+  }
+  // Sem mapa, sem farm: chefes dos andares e do Abismo às vezes derrubam um mapa de tier baixo.
+  if (!run.map && s.tally.bosses > 0 && (prefs.atlas || g.dungeon?.best && g.dungeon.best >= 3)) {
+    const { EMPTY_ATLAS, STASH } = await import("@/lib/atlas"); const at = { ...EMPTY_ATLAS, ...(((rest.atlas ?? prefs.atlas) ?? {}) as object) } as typeof EMPTY_ATLAS;
+    if (randomInt(0, 100) < 45) { const tier = Math.max(1, Math.min(4, Math.floor((isAbyss ? reachedEarly(run.id, s.cleared) : d.id) / 3) + 1)); rest.atlas = { ...at, maps: [...at.maps, { id: `b${run.seed.toString(36)}`, tier, rarity: "normal", mods: [] }].slice(0, STASH) }; atlasLoot = { maps: 1, orbs: {}, tierUp: false }; }
+  }
   rest.missoes = { date: today, done: [...doneBefore, ...newly.map((m) => m.key)] };
   // Cada missão cumprida também dá 1 bilhete de sorteio de classe.
   if (newly.length) { const c = (prefs.classes as { owned?: string[]; active?: string | null; tickets?: number } | undefined) ?? {}; rest.classes = { owned: c.owned ?? [], active: c.active ?? null, tickets: (c.tickets ?? 0) + newly.length }; }
@@ -236,7 +261,7 @@ export async function finishDungeon(acts: string[]): Promise<{ error?: string; w
   revalidatePath("/mascote");
   const it = dropId ? gearById(dropId) : groundId ? gearById(groundId) : null;
   const { silverOf } = await import("@/lib/legacy");
-  return { silver: silverOf(s), runLv: s.run?.lv ?? 1, win: s.win, gold, essence: r.essence, drop: it ? { id: it.id, name: it.name, tier: it.tier } : null, missions: newly.map((m) => ({ icon: m.icon, text: m.text, gold: m.gold })) };
+  return { atlasLoot, silver: silverOf(s), runLv: s.run?.lv ?? 1, win: s.win, gold, essence: r.essence, drop: it ? { id: it.id, name: it.name, tier: it.tier } : null, missions: newly.map((m) => ({ icon: m.icon, text: m.text, gold: m.gold })) };
 }
 
 const reachedEarly = (id: number, cleared: number) => id - 100 - 1 + Math.floor(cleared / 3);
@@ -281,6 +306,24 @@ export async function buyBagItem(key: string): Promise<string | null> {
   inv[key] = (inv[key] ?? 0) + 1;
   await w.sb.from("settings").update({ prefs: { ...prefs, mochila: inv } }).not("id", "is", null);
   return doneItems();
+}
+
+/** Atlas de mapas: na primeira vez, 3 mapas de presente. */
+export async function getAtlas() {
+  const { EMPTY_ATLAS, starterMaps } = await import("@/lib/atlas");
+  const sb = await createClient(), prefs = await readPrefs(sb);
+  if (!prefs.atlas) { const at = { ...EMPTY_ATLAS, maps: starterMaps(), orbs: { transmutacao: 2, alquimia: 1, caos: 0 } }; await sb.from("settings").update({ prefs: { ...prefs, atlas: at } }).not("id", "is", null); return at; }
+  return { ...EMPTY_ATLAS, ...(prefs.atlas as object) } as typeof EMPTY_ATLAS;
+}
+export async function craftMap(mapId: string, orb: string): Promise<string | null> {
+  const { EMPTY_ATLAS, ORBS, craft } = await import("@/lib/atlas");
+  if (!(orb in ORBS)) return "Orbe inválido.";
+  const sb = await createClient(), prefs = await readPrefs(sb), at = { ...EMPTY_ATLAS, ...((prefs.atlas ?? {}) as object) } as typeof EMPTY_ATLAS;
+  const k = orb as keyof typeof at.orbs; if ((at.orbs[k] ?? 0) < 1) return `Você não tem ${ORBS[k].name}.`;
+  const m = at.maps.find((x) => x.id === mapId); if (!m) return "Mapa não encontrado.";
+  const r = craft(m, k, randomInt(1, 2 ** 31 - 1)); if (typeof r === "string") return r;
+  await sb.from("settings").update({ prefs: { ...prefs, atlas: { ...at, orbs: { ...at.orbs, [k]: at.orbs[k] - 1 }, maps: at.maps.map((x) => (x.id === mapId ? r : x)) } } }).not("id", "is", null);
+  return null;
 }
 
 /** Legado (metaprogressão). */

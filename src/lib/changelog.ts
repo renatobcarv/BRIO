@@ -1,6 +1,13 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-02-atlas", date: "2026-12-02", title: "Atlas de Mapas (o farm)", items: [
+    "🗺️ Mapas são itens com tier (1 a 16) e raridade (normal, mágico, raro). Você ganha 3 de presente para começar.",
+    "Modificadores deixam o mapa mais perigoso e aumentam o saque (quantidade %).",
+    "Orbes: Transmutação (vira mágico), Alquimia (vira raro), Caos (sorteia os modificadores de novo).",
+    "O guardião do mapa derruba mais mapas (às vezes de tier acima) e orbes: rode, sustente e suba de tier.",
+    "Correção: o ouro voltou a subir (uma dívida antiga das compras zerava o saldo).",
+  ] },
   { id: "2026-12-02-mapas", date: "2026-12-02", title: "Mapas com propósito", items: [
     "4 tipos de mapa: Caverna orgânica, Ruínas com salões, Fortaleza em linha até a arena do chefe e Labirinto.",
     "Objetivo em cada mapa: acenda os altares 🗿 para abrir a arena do chefe.",

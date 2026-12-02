@@ -133,3 +133,16 @@ test("run: XP sobe de nível, bônus multiplicam, baú encarece e ganância endu
   a.gold = 10000; const c0 = chestCost(a, d); const b = step(a, "chest", st, 5, d).s; assert.ok(chestCost(b, d) > c0 && b.run.picks === a.run.picks + 1);
   const g = step(b, "greed", st, 5, d).s; assert.equal(g.run.greed, 1); assert.ok(g.gold > b.gold);
 });
+
+test("atlas: craft, saque de mapas e mapa como masmorra", async () => {
+  const { craft, mapLoot, mapQuantity, applyMapMods, starterMaps } = await import("../src/lib/atlas.ts");
+  const { getDungeon, mapDungeon } = await import("../src/lib/dungeon.ts");
+  const { NO_MODS } = await import("../src/lib/modes.ts");
+  const m = starterMaps()[0]; assert.equal(m.tier, 1);
+  const r = craft(m, "alquimia", 7); assert.ok(typeof r !== "string" && r.rarity === "raro" && r.mods.length >= 3);
+  assert.equal(typeof craft(m, "caos", 7), "string");
+  if (typeof r !== "string") { assert.ok(mapQuantity(r) > 0); const mods = applyMapMods(NO_MODS, r); assert.ok(mods.foe >= 1 || mods.foeAtk >= 1);
+    let total = 0; for (let s = 1; s <= 50; s++) total += mapLoot(r, s).maps.length; assert.ok(total >= 50, "sustenta o atlas"); }
+  assert.equal(getDungeon(205)!.name, "Mapa · Tier 5"); assert.ok(mapDungeon(10).rooms[3].hp > mapDungeon(1).rooms[3].hp);
+  assert.ok(getDungeon(105)!.name.startsWith("Abismo"));
+});
