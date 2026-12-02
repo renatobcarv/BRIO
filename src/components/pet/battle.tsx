@@ -31,6 +31,26 @@ type Run = { id: number; seed: number; hp: number; stage: number; stats: Stats; 
 type Pop = { id: number; side: "pet" | "foe"; text: string; color: string; big?: boolean };
 const INTENT_ICON: Record<string, string> = { ataque: "⚔️", pesado: "🪓", rapido: "⚡", defesa: "🛡️", veneno: "☠️", carga: "⏳" };
 
+function RoomChoices({ choices, disabled, onChoose }: { choices: ChoiceKey[]; disabled: boolean; onChoose: (key: ChoiceKey) => void }) {
+  return (
+    <div className="flex flex-wrap justify-center gap-2">
+      {choices.map((key) => {
+        const choice = CHOICES.find((item) => item.key === key)!;
+        return (
+          <motion.button key={key} type="button" whileTap={{ scale: 0.96 }} disabled={disabled} onClick={() => onChoose(key)}
+            className="group flex min-w-0 basis-[calc(50%-4px)] flex-col items-center rounded-xl border border-white/15 bg-[#121016] p-2 text-center hover:border-[#ffb21e]/60 focus-visible:outline-2 focus-visible:outline-[#ffb21e] disabled:opacity-40 sm:basis-[calc(25%-6px)]">
+            <span aria-hidden="true" className="relative grid size-14 place-items-center overflow-hidden rounded-lg bg-black sm:size-16">
+              <Art src={`/cards/caminhos/${key}.webp`} className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-105 motion-reduce:transition-none" fallback={<span className="text-xl">{choice.icon}</span>} />
+            </span>
+            <span className="mt-1.5 text-[13px] font-semibold">{choice.name}</span>
+            <span className="mt-0.5 text-[11px] leading-snug text-white/70">{choice.desc}</span>
+          </motion.button>
+        );
+      })}
+    </div>
+  );
+}
+
 function Hp({ v, max, color, label }: { v: number; max: number; color: string; label: string }) {
   const pct = Math.max(0, Math.min(100, (v / Math.max(1, max)) * 100));
   return (
@@ -389,12 +409,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
                 <button disabled={busy || s.run.greed >= 10} onClick={() => act("greed")} className="rounded-xl border border-[#ff453a55] bg-[#ff453a14] px-3 py-2 text-[12.5px] font-bold disabled:opacity-40">💰 Santuário da Ganância <span className="font-normal text-white/50">(+ouro, inimigos +5%)</span></button>
               </div>
               <p className="mb-2 text-center text-[12px] text-white/60">Inimigo vencido! Escolha como seguir para {d.rooms[s.room + 1]?.boss ? "o chefe 👑" : "a próxima sala"}:</p>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {offers(run.seed, s.room).map((k) => { const c = CHOICES.find((x) => x.key === k)!; return (
-                  <motion.button key={k} whileTap={{ scale: 0.95 }} disabled={busy} onClick={() => act(k)} className="rounded-[12px] border border-white/15 bg-black/60 p-2.5 text-center backdrop-blur disabled:opacity-40">
-                    <span className="text-xl">{c.icon}</span><span className="block text-[13px] font-semibold">{c.name}</span><span className="block text-[10.5px] text-white/55">{c.desc}</span>
-                  </motion.button>); })}
-              </div>
+              <RoomChoices choices={offers(run.seed, s.room)} disabled={busy} onChoose={act} />
             </div>
           ) : s.phase === "fim" ? (
             <div className="text-center">
@@ -405,12 +420,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
         ) : s.phase === "escolha" ? (
           <div>
             <p className="mb-2 text-center text-[12px] tracking-[.2em] text-white/60">ESCOLHA O CAMINHO</p>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {CHOICES.filter((c) => offers(run.seed, s.room).includes(c.key)).map((c) => (
-                <motion.button key={c.key} whileTap={{ scale: 0.96 }} disabled={busy} onClick={() => act(c.key)} className="rounded-[12px] border border-white/15 bg-black/60 p-3 text-left backdrop-blur hover:border-white/40">
-                  <span className="text-2xl">{c.icon}</span><span className="mt-1 block text-[14px] font-semibold">{c.name}</span><span className="block text-[11px] text-white/55">{c.desc}</span>
-                </motion.button>))}
-            </div>
+            <RoomChoices choices={offers(run.seed, s.room)} disabled={busy} onChoose={act} />
           </div>
         ) : s.phase === "luta" ? (<>
           <TurnDie v={s.die} rollId={rollId + s.room * 1000} rerolls={s.rerolls} disabled={busy} onReroll={() => act("rr")} />
