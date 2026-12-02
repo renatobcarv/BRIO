@@ -9,7 +9,9 @@ import { PetPage, type PetView } from "@/components/pet/pet";
 import { Arsenal } from "@/components/pet/arsenal";
 import { Army } from "@/components/pet/army";
 import { Dungeons } from "@/components/pet/dungeons";
-import { power } from "@/lib/dungeon";
+import { power, RUNS_PER_DAY } from "@/lib/dungeon";
+import { PetDashboard } from "@/components/pet/dashboard";
+
 
 export const dynamic = "force-dynamic";
 export default async function Page() {
@@ -38,13 +40,21 @@ export default async function Page() {
   if (!err) careData = { care, m: mood(care, weekXp) };
   // Itens equipados para aparecerem no mascote.
   const worn = Object.entries(items?.equipped ?? {}).flatMap(([slot, v]) => { const it = v && gearById(v.id); return it ? [{ id: it.id, slot, tier: it.tier, name: it.name }] : []; });
+  const hudLegacy = pet && dungeon ? { level: dungeon.stage + 1, stageName: pet.stage.name, progress: pet.progress, hp: dungeon.hp, maxHp: dungeon.stats.maxHp, power: power(dungeon.stats), equipped: Object.keys(items?.equipped ?? {}).length, gear: worn } : null;
+  const hud = pet && dungeon && items ? { name: pet.name, species: pet.species, stageIdx: dungeon.stage, stageName: pet.stage.name, nextName: pet.next?.name ?? null, progress: pet.progress, essence: pet.essence,
+    hp: dungeon.hp, maxHp: dungeon.stats.maxHp, power: power(dungeon.stats), gold: items.gold, mood: careData ? careData.m : null,
+    runsLeft: Math.max(0, RUNS_PER_DAY - dungeon.runsToday), runsMax: RUNS_PER_DAY, best: dungeon.best, gear: worn, stats: dungeon.stats } : null;
+  const reino = <PetPage p={pet} ready draws={d.data ?? []} month={todayISO().slice(0, 7)} today={todayISO()} hud={hudLegacy} />;
+  if (!pet) return <>{err && <p className="hunt-card p-4 mb-4 text-[13px] text-[#ff8a80]">Não consegui calcular a evolução do mascote agora ({err}).</p>}{reino}</>;
+  const tabs = [
+    { key: "masmorras", label: "Masmorras", icon: "⚔️", node: dungeon ? <Dungeons d={dungeon} pet={{ name: pet.name, species: pet.species }} gear={worn} /> : null },
+    { key: "arsenal", label: "Arsenal", icon: "🗡️", node: items ? <Arsenal {...items} petName={pet.name} pet={dungeon ? { species: pet.species, stage: dungeon.stage } : null} base={dungeon?.base ?? null} training={dungeon?.training} skills={dungeon?.skills} /> : null },
+    { key: "reino", label: "Reino", icon: "🏰", node: reino },
+    { key: "cuidar", label: "Cuidar", icon: "🍖", node: dungeon && items && careData ? <PetCare name={pet.name} mood={careData.m} care={careData.care} gold={items.gold} hp={dungeon.hp} maxHp={dungeon.stats.maxHp} /> : null },
+    { key: "exercito", label: "Feras", icon: "🐺", badge: items?.pending?.length ? String(items.pending.length) : undefined, node: items ? <Army army={items.army} active={items.active} kills={items.kills} ready={items.ready} pending={items.pending} /> : null },
+  ].filter((t) => t.node);
   return <>
     {err && <p className="hunt-card p-4 mb-4 text-[13px] text-[#ff8a80]">Não consegui calcular a evolução do mascote agora ({err}). O sorteio funciona normalmente.</p>}
-    <PetPage p={pet} ready draws={d.data ?? []} month={todayISO().slice(0, 7)} today={todayISO()}
-      hud={pet && dungeon ? { level: dungeon.stage + 1, stageName: pet.stage.name, progress: pet.progress, hp: dungeon.hp, maxHp: dungeon.stats.maxHp, power: power(dungeon.stats), equipped: Object.keys(items?.equipped ?? {}).length, gear: worn } : null} />
-    {pet && dungeon && items && careData && <PetCare name={pet.name} mood={careData.m} care={careData.care} gold={items.gold} hp={dungeon.hp} maxHp={dungeon.stats.maxHp} />}
-    {pet && dungeon && <Dungeons d={dungeon} pet={{ name: pet.name, species: pet.species }} gear={worn} />}
-    {pet && items && <Army army={items.army} active={items.active} kills={items.kills} ready={items.ready} pending={items.pending} />}
-    {pet && items && <Arsenal {...items} petName={pet.name} pet={dungeon ? { species: pet.species, stage: dungeon.stage } : null} base={dungeon?.base ?? null} training={dungeon?.training} skills={dungeon?.skills} />}
+    <PetDashboard hud={hud} tabs={tabs} />
   </>;
 }

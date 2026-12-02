@@ -1,6 +1,12 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-02-painel", date: "2026-12-02", title: "Novo painel do mascote", items: [
+    "Ficha de personagem com nível, anel de evolução, vida, atributos e poder.",
+    "Ouro, essência e bilhetes sempre à vista; resumo do dia com entradas, missões, clima, Abismo e ranking.",
+    "Áreas em abas: Masmorras, Arsenal, Reino, Cuidar e Feras.",
+    "No PC a página usa a tela toda, com a ficha fixa ao lado.",
+  ] },
   { id: "2026-12-02-ranking", date: "2026-12-02", title: "Ranking semanal", items: [
     "🏆 Ranking da semana nas masmorras: profundidade do Abismo, chefes e vitórias. Zera toda segunda.",
     "Aparece só o nome do mascote: nada de e-mail ou dados pessoais.",
