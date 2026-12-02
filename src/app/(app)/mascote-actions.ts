@@ -122,7 +122,7 @@ export async function attemptTame(key: string, ok: boolean): Promise<string | nu
 }
 
 // ── Masmorra interativa: o jogador escolhe cada ação; o servidor guarda a semente e confere tudo no fim ──
-type Run = { id: number; seed: number; hp: number; stage: number; stats: import("@/lib/dungeon").Stats; at: string; goldBuff?: number; ally?: boolean; skills?: string[] };
+type Run = { id: number; seed: number; hp: number; stage: number; stats: import("@/lib/dungeon").Stats; at: string; goldBuff?: number; ally?: boolean; skills?: string[]; mode?: "normal" | "heroico"; date?: string };
 export type Journal = { lore: string[]; kinds: Record<string, number>; explorador: { ajudou: number | null; voltou: boolean } };
 const emptyJournal = (): Journal => ({ lore: [], kinds: {}, explorador: { ajudou: null, voltou: false } });
 async function readPrefs(sb: Awaited<ReturnType<typeof createClient>>) {
@@ -131,7 +131,8 @@ async function readPrefs(sb: Awaited<ReturnType<typeof createClient>>) {
 }
 
 /** Entra na masmorra: confere limites, gasta a entrada do dia e devolve a semente da luta. */
-export async function startDungeon(id: number): Promise<{ error?: string; run?: Run; name?: string }> {
+export async function startDungeon(id: number, mode: "normal" | "heroico" = "normal"): Promise<{ error?: string; run?: Run; name?: string }> {
+  if (mode !== "normal" && mode !== "heroico") return { error: "Modo inválido." };
   const { DUNGEONS, RUNS_PER_DAY } = await import("@/lib/dungeon");
   const d = DUNGEONS.find((x) => x.id === id); if (!d) return { error: "Masmorra inválida." };
   const sb = await createClient();
@@ -144,6 +145,7 @@ export async function startDungeon(id: number): Promise<{ error?: string; run?: 
   if (owner) g.dungeon.hp = g.dungeon.stats.maxHp;
   if (!owner && g.dungeon.runsToday >= RUNS_PER_DAY) return { error: `O mascote já entrou ${RUNS_PER_DAY} vezes hoje. Ele volta amanhã.` };
   if (d.id > g.dungeon.best + 1) return { error: "Vença o andar anterior primeiro." };
+  if (mode === "heroico" && d.id > g.dungeon.best) return { error: "O modo Heroico abre depois que você vence o andar no Normal." };
   if (g.dungeon.hp < g.dungeon.stats.maxHp * 0.2) return { error: "Vida baixa demais. Deixe o mascote descansar (regenera 25% por hora)." };
   const prefs = await readPrefs(sb);
   // Humor e comida mexem no ataque desta entrada; o bônus da comida é gasto aqui.
@@ -153,7 +155,7 @@ export async function startDungeon(id: number): Promise<{ error?: string; run?: 
   const atkMult = 1 + m.atk + (care.buff?.atk ?? 0);
   const j = (prefs.descobertas as Journal | undefined) ?? emptyJournal();
   const ally = j.explorador.ajudou !== null && j.explorador.ajudou < id && !j.explorador.voltou;
-  const run: Run = { ally, skills: (prefs.habilidades as string[] | undefined) ?? [], id, seed: randomInt(1, 2 ** 31 - 1), hp: g.dungeon.hp, stage: g.dungeon.stage, stats: { ...g.dungeon.stats, atk: Math.round(g.dungeon.stats.atk * atkMult) }, at: new Date().toISOString(), goldBuff: care.buff?.gold ?? 0 };
+  const run: Run = { mode, date: todayISO(), ally, skills: (prefs.habilidades as string[] | undefined) ?? [], id, seed: randomInt(1, 2 ** 31 - 1), hp: g.dungeon.hp, stage: g.dungeon.stage, stats: { ...g.dungeon.stats, atk: Math.round(g.dungeon.stats.atk * atkMult) }, at: new Date().toISOString(), goldBuff: care.buff?.gold ?? 0 };
   const { data: cur } = await sb.from("pets").select("dungeon_runs").maybeSingle();
   const runs = { ...((cur?.dungeon_runs ?? {}) as Record<string, number>), [todayISO()]: g.dungeon.runsToday + 1 };
   await sb.from("pets").update({ dungeon_runs: runs }).not("user_id", "is", null);
@@ -166,6 +168,7 @@ export async function startDungeon(id: number): Promise<{ error?: string; run?: 
 export async function finishDungeon(acts: string[]): Promise<{ error?: string; win?: boolean; gold?: number; essence?: number; drop?: { id: string; name: string; tier: string } | null }> {
   const { DUNGEONS } = await import("@/lib/dungeon");
   const { replay, rewards, discoveries } = await import("@/lib/combat");
+  const { modsFor } = await import("@/lib/modes");
   const { dungeonDrop } = await import("@/lib/items");
   const list = z.array(z.string().max(20)).max(600).parse(acts);
   const sb = await createClient();
@@ -173,12 +176,12 @@ export async function finishDungeon(acts: string[]): Promise<{ error?: string; w
   const run = prefs.dungeonRun as Run | undefined;
   if (!run) return { error: "Nenhuma masmorra em andamento." };
   const d = DUNGEONS.find((x) => x.id === run.id)!;
-  const s = replay(run.stats, run.stage, run.hp, d, run.seed, list as never, !!run.ally, run.skills ?? []);
+  const s = replay(run.stats, run.stage, run.hp, d, run.seed, list as never, !!run.ally, run.skills ?? [], modsFor(run.mode ?? "normal", run.date ?? todayISO()));
   // Saiu no meio (ou fechou o app): conta como retirada.
   const r = rewards(s, d);
   const { data: cur } = await sb.from("pets").select("dungeon_gold,dungeon_best,bonus_essence,bought").maybeSingle();
   const owned = new Set<string>(((cur?.bought ?? []) as string[]));
-  const dropId = s.win ? dungeonDrop(d.id, run.seed, owned) : null;
+  const dropId = s.win ? dungeonDrop(run.mode === "heroico" ? Math.min(8, d.id + 2) : d.id, run.seed, owned, run.mode === "heroico") : null;
   // Item achado no chão do mapa: vale mesmo sem vencer o chefe (você carregou ele até a saída).
   const groundId = s.field?.i ? dungeonDrop(d.id, (run.seed ^ 0x9e3779b9) >>> 0, new Set([...owned, ...(dropId ? [dropId] : [])])) : null;
   const g = await loadGame(sb, await getSettings(sb), todayISO());

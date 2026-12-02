@@ -9,6 +9,7 @@ import { PetPortrait } from "./portrait";
 import { ACTS, CHOICES, EVENTS, ROOM_TEXT, BOSS_LINES, available, groundItem, eventsFor, offers, startState, step, type ActKey, type ChoiceKey, type EventAct, type FieldAct, type Ev, type State } from "@/lib/combat";
 import { SkillFx } from "./skill-fx";
 import { TurnDie } from "./turn-die";
+import { modsFor } from "@/lib/modes";
 import { ArenaAir, RageAura, Shadow, SpeechBubble } from "./arena-fx";
 import { DUNGEONS, type Stats } from "@/lib/dungeon";
 import { STAGES } from "@/lib/pet";
@@ -21,7 +22,7 @@ import { speciesOf } from "@/lib/pet";
 import { PetWithGear, type WornGear } from "./gear-on-pet";
 
 const A = "#ffb21e", RED = "#ff453a", GREEN = "#30d158", BLUE = "#78aaff";
-type Run = { id: number; seed: number; hp: number; stage: number; stats: Stats; ally?: boolean; skills?: string[] };
+type Run = { id: number; seed: number; hp: number; stage: number; stats: Stats; ally?: boolean; skills?: string[]; mode?: "normal" | "heroico"; date?: string };
 type Pop = { id: number; side: "pet" | "foe"; text: string; color: string; big?: boolean };
 const INTENT_ICON: Record<string, string> = { ataque: "⚔️", pesado: "🪓", rapido: "⚡", defesa: "🛡️", veneno: "☠️", carga: "⏳" };
 
@@ -41,7 +42,7 @@ function Hp({ v, max, color, label }: { v: number; max: number; color: string; l
 /** Batalha da masmorra em tela cheia: você escolhe cada ação; o inimigo mostra a intenção antes. */
 export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name: string; species: string }; gear?: WornGear[]; onClose: () => void }) {
   const d = DUNGEONS.find((x) => x.id === run.id)!;
-  const [s, setS] = useState<State>(() => startState(run.stats, run.hp, d, run.seed, !!run.ally, run.skills ?? []));
+  const [s, setS] = useState<State>(() => startState(run.stats, run.hp, d, run.seed, !!run.ally, run.skills ?? [], modsFor(run.mode ?? "normal", run.date ?? new Date().toISOString().slice(0, 10))));
   const acts = useRef<(ActKey | ChoiceKey | EventAct | FieldAct)[]>([]);
   const [pops, setPops] = useState<Pop[]>([]);
   const [busy, setBusy] = useState(false);
@@ -183,7 +184,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
       {/* Topo: andar e salas */}
       <header className="flex items-center justify-between gap-3 px-4 pt-[calc(env(safe-area-inset-top)+12px)]">
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-bold tracking-[.35em] text-white/60">ANDAR {d.id} · SALA {s.room + 1}/{d.rooms.length} · ✦ {s.found}/{evList.length}</p>
+          <p className="text-[10px] font-bold tracking-[.35em] text-white/60">{s.mods?.label?.length ? `${s.mods.label.join(" · ")} · ` : ""}ANDAR {d.id} · SALA {s.room + 1}/{d.rooms.length} · ✦ {s.found}/{evList.length}</p>
           <p className="truncate font-display text-lg leading-tight sm:text-xl">{d.name}</p>
         </div>
         <div className="hidden gap-1.5 sm:flex" aria-label={`Sala ${s.room + 1} de ${d.rooms.length}`}>

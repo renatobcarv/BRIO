@@ -45,4 +45,4 @@ export const recommended = (d: Dungeon) => Math.round(d.rooms.reduce((a, f) => a
 /** Vida regenera 25% da máxima por hora; nas lutas, não passa da máxima. */
 export const regen = (hp: number | null, at: string | null, maxHp: number, now = Date.now()) =>
   hp == null || !at ? maxHp : Math.min(maxHp, Math.round(hp + ((now - Date.parse(at)) / 36e5) * maxHp * 0.25));
-export const RUNS_PER_DAY = 3;
+export const RUNS_PER_DAY = 6;

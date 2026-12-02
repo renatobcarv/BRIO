@@ -3,6 +3,7 @@
 // mesmas ações e confere o resultado. Puro e testável.
 import type { BeastId } from "./bestiary.ts";
 import type { Dungeon, Foe, Stats } from "./dungeon.ts";
+import { NO_MODS, type Mods } from "./modes.ts";
 
 export type ActKey = "atacar" | "defender" | "pocao" | "investida" | "rugido" | "garras" | "sombra" | "lendario" | "regenerar" | "toxina" | "contra" | "rajada" | "grito";
 /** Ações da exploração: encostar num bicho sem atacar (dano) ou derrubá-lo com a investida (ouro). */
@@ -63,7 +64,7 @@ export type State = {
   intent: Intent; gold: number; cleared: number; seedState: number; seed0: number; path: ChoiceKey[];
   /** Eventos já resolvidos (índice no mapa) e o bônus de crítico ganho neles. */
   used: number[]; critBuff: number; found: number; ally: boolean; skills: string[];
-  die: number; rerolls: number; regen: number; toxin: number; counter: boolean; rally: number; field: { m: number; k: number; h: number; i: number };
+  die: number; rerolls: number; mods: Mods; regen: number; toxin: number; counter: boolean; rally: number; field: { m: number; k: number; h: number; i: number };
 };
 export type Ev =
   | { k: "dmg"; to: "pet" | "foe"; v: number; crit?: boolean; blocked?: number } | { k: "heal"; v: number } | { k: "block"; to: "pet" | "foe"; v: number }
@@ -81,15 +82,16 @@ function intentFor(f: Foe, turn: number, atk: number, charged: boolean, enraged 
 }
 function enterRoom(s: State, d: Dungeon, i: number): State {
   const f = d.rooms[i];
-  const foe = { hp: f.hp, max: f.hp, atk: f.atk, def: f.def, name: f.name, beast: f.beast, boss: !!f.boss, block: 0, bleed: 0, weak: 0, stun: 0 };
+  const mm = s.mods ?? NO_MODS, fhp = Math.round(f.hp * mm.foe);
+  const foe = { hp: fhp, max: fhp, atk: Math.round(f.atk * mm.foeAtk), def: f.def, name: f.name, beast: f.beast, boss: !!f.boss, block: 0, bleed: 0, weak: 0, stun: 0 };
   const r = next(s.seedState);
-  return { ...s, seedState: r.s, die: 1 + Math.floor(r.v * 20), room: i, phase: "luta", turn: 0, foe, charged: false, intent: intentFor(f, 0, f.atk, false), pet: { ...s.pet, block: 0, weak: 0 } };
+  return { ...s, seedState: r.s, die: 1 + Math.floor(r.v * 20), room: i, phase: "luta", turn: 0, foe, charged: false, intent: intentFor(f, 0, foe.atk, false), pet: { ...s.pet, block: 0, weak: 0 } };
 }
 
 /** Estado inicial da masmorra. */
-export function startState(stats: Stats, hp: number, d: Dungeon, seed: number, ally = false, skills: string[] = []): State {
+export function startState(stats: Stats, hp: number, d: Dungeon, seed: number, ally = false, skills: string[] = [], mods: Mods = NO_MODS): State {
   const base: State = { room: 0, phase: "luta", win: false, turn: 0, pet: { hp: Math.max(1, Math.min(stats.maxHp, hp)), max: stats.maxHp, block: 0, bleed: 0, weak: 0, stun: 0 },
-    foe: null as never, cds: {}, potion: true, legend: true, dodge: false, buff: 0, charged: false, intent: null as never, gold: 0, cleared: 0, seedState: seed >>> 0, seed0: seed >>> 0, path: [], used: [], critBuff: 0, found: 0, ally, skills, regen: 0, toxin: 0, counter: false, rally: 0, field: { m: 0, k: 0, h: 0, i: 0 }, die: 10, rerolls: 3 };
+    foe: null as never, cds: {}, potion: true, legend: true, dodge: false, buff: 0, charged: false, intent: null as never, gold: 0, cleared: 0, seedState: seed >>> 0, seed0: seed >>> 0, path: [], used: [], critBuff: 0, found: 0, ally, skills, regen: 0, toxin: 0, counter: false, rally: 0, field: { m: 0, k: 0, h: 0, i: 0 }, die: 10, rerolls: 3, mods };
   return enterRoom(base, d, 0);
 }
 export const available = (s: State, stage: number) => ACTS.filter((a) => a.stage <= stage || (s.skills ?? []).includes(a.key)).map((a) => ({ ...a, ready: (a.key !== "pocao" || s.potion) && (a.key !== "lendario" || s.legend) && !(s.cds[a.key] ?? 0), left: s.cds[a.key] ?? 0 }));
@@ -138,13 +140,13 @@ export function step(s0: State, act: ActKey | ChoiceKey | EventAct | FieldAct, s
   // ── Turno do mascote ──
   if (act === "atacar") hit(1);
   else if (act === "defender") { s.pet.block = Math.round((stats.atk * 0.5 + s.intent.dmg * 0.6) * Math.max(0.5, dm)); ev.push({ k: "block", to: "pet", v: s.pet.block }); hit(0.35); }
-  else if (act === "pocao") { const h = Math.round(s.pet.max * 0.35); s.pet.hp = Math.min(s.pet.max, s.pet.hp + h); s.potion = false; ev.push({ k: "heal", v: h }); }
+  else if (act === "pocao") { const h = Math.round(s.pet.max * 0.35 * (s.mods?.heal ?? 1)); s.pet.hp = Math.min(s.pet.max, s.pet.hp + h); s.potion = false; ev.push({ k: "heal", v: h }); }
   else if (act === "investida") hit(1.7);
   else if (act === "rugido") { s.foe.weak = 2; ev.push({ k: "status", to: "foe", s: "fraqueza" }); hit(0.5); }
   else if (act === "garras") { hit(0.8); s.foe.bleed = 3; ev.push({ k: "status", to: "foe", s: "sangramento" }); }
   else if (act === "sombra") { s.dodge = true; s.foe.stun = 1; ev.push({ k: "status", to: "pet", s: "esquiva" }, { k: "status", to: "foe", s: "atordoado" }); }
   else if (act === "lendario") { hit(3.2); s.legend = false; }
-  else if (act === "regenerar") { const h = Math.round(s.pet.max * 0.12); s.pet.hp = Math.min(s.pet.max, s.pet.hp + h); s.regen = 3; ev.push({ k: "heal", v: h }); }
+  else if (act === "regenerar") { const h = Math.round(s.pet.max * 0.12 * (s.mods?.heal ?? 1)); s.pet.hp = Math.min(s.pet.max, s.pet.hp + h); s.regen = 3; ev.push({ k: "heal", v: h }); }
   else if (act === "toxina") { hit(0.6); s.toxin = 4; ev.push({ k: "say", t: `${s.foe.name} foi envenenado.` }); }
   else if (act === "contra") { s.pet.block = Math.round(s.intent.dmg * s.intent.hits * 0.5); s.counter = true; ev.push({ k: "block", to: "pet", v: s.pet.block }); }
   else if (act === "rajada") { hit(0.55); if (s.foe.hp > 0) hit(0.55); if (s.foe.hp > 0) hit(0.55); }
@@ -166,7 +168,7 @@ export function step(s0: State, act: ActKey | ChoiceKey | EventAct | FieldAct, s
     else {
       for (let h = 0; h < it.hits; h++) {
         if (s.dodge) { s.dodge = false; ev.push({ k: "miss", to: "pet" }); continue; }
-        if (stats.dodge && rnd() < stats.dodge / 100) { ev.push({ k: "miss", to: "pet" }); continue; }
+        if ((stats.dodge || s.mods?.dodge) && rnd() < ((stats.dodge ?? 0) + (s.mods?.dodge ?? 0)) / 100) { ev.push({ k: "miss", to: "pet" }); continue; }
         let dmg = Math.max(1, Math.round(it.dmg * (s.foe.weak > 0 ? 0.65 : 1) * (0.9 + rnd() * 0.2) - stats.def * 0.6)), blocked = 0;
         if (s.pet.block) { blocked = Math.min(s.pet.block, dmg); dmg -= blocked; s.pet.block -= blocked; }
         if (s.counter && blocked > 0 && s.foe.hp > 0) { s.foe.hp = Math.max(0, s.foe.hp - blocked); ev.push({ k: "dmg", to: "foe", v: blocked }); }
@@ -182,7 +184,7 @@ export function step(s0: State, act: ActKey | ChoiceKey | EventAct | FieldAct, s
   }
   if (stats.regen && s.pet.hp > 0) { const h = Math.round(stats.regen); s.pet.hp = Math.min(s.pet.max, s.pet.hp + h); if (h) ev.push({ k: "heal", v: h }); }
   s.pet.block = 0; s.counter = false; s.rally = Math.max(0, s.rally - 1);
-  if (s.regen > 0 && s.pet.hp > 0) { const h = Math.round(s.pet.max * 0.06); s.pet.hp = Math.min(s.pet.max, s.pet.hp + h); s.regen--; ev.push({ k: "heal", v: h }); }
+  if (s.regen > 0 && s.pet.hp > 0) { const h = Math.round(s.pet.max * 0.06 * (s.mods?.heal ?? 1)); s.pet.hp = Math.min(s.pet.max, s.pet.hp + h); s.regen--; ev.push({ k: "heal", v: h }); }
   for (const k of Object.keys(s.cds) as ActKey[]) s.cds[k] = Math.max(0, (s.cds[k] ?? 0) - 1);
   s.turn++;
 
@@ -206,8 +208,8 @@ export function step(s0: State, act: ActKey | ChoiceKey | EventAct | FieldAct, s
 }
 
 /** Refaz a masmorra inteira com as ações enviadas (o servidor usa isto para validar). */
-export function replay(stats: Stats, stage: number, hp: number, d: Dungeon, seed: number, acts: (ActKey | ChoiceKey | EventAct | FieldAct)[], ally = false, skills: string[] = []) {
-  let s = startState(stats, hp, d, seed, ally, skills);
+export function replay(stats: Stats, stage: number, hp: number, d: Dungeon, seed: number, acts: (ActKey | ChoiceKey | EventAct | FieldAct)[], ally = false, skills: string[] = [], mods: Mods = NO_MODS) {
+  let s = startState(stats, hp, d, seed, ally, skills, mods);
   for (const a of acts.slice(0, 600)) { if (s.phase === "fim") break; s = step(s, a, stats, stage, d).s; }
   return s;
 }
@@ -215,7 +217,8 @@ export function replay(stats: Stats, stage: number, hp: number, d: Dungeon, seed
 /** Recompensa: vitória paga tudo; derrota paga parte do que foi limpo. Ouro dos baús entra junto. */
 export function rewards(s: State, d: Dungeon) {
   const share = s.win ? 1 : (s.cleared / d.rooms.length) / 2;
-  return { gold: Math.round(d.gold * share) + s.gold, essence: Math.round(d.essence * share), hp: s.pet.hp };
+  const m = s.mods ?? NO_MODS;
+  return { gold: Math.round((d.gold * share + s.gold) * m.gold), essence: Math.round(d.essence * share * m.essence), hp: s.pet.hp };
 }
 
 // ── Eventos e descobertas da masmorra (como as salas "?" de Slay the Spire): 2–3 escolhas pequenas, risco × recompensa ──

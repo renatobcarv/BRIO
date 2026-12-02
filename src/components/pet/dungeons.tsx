@@ -9,6 +9,8 @@ import type { WornGear } from "./gear-on-pet";
 import { PetPortrait } from "./portrait";
 import { DUNGEONS, RUNS_PER_DAY, SKILLS, power, recommended, type Stats } from "@/lib/dungeon";
 import { STAGES } from "@/lib/pet";
+import { MODES, weatherOf } from "@/lib/modes";
+const todayLocal = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 const A = "#ffb21e", RED = "#ff453a", GREEN = "#30d158";
 type D = { ready: boolean; stage: number; stats: Stats; hp: number; best: number; runsToday: number; skills?: string[] };
@@ -25,7 +27,9 @@ export function Dungeons({ d, pet, gear = [] }: { d: D; pet: { name: string; spe
   const [run, setRun] = useState<Awaited<ReturnType<typeof startDungeon>>["run"] | null>(null);
   const [pending, setPending] = useState(false);
   useEffect(() => { pendingDungeon().then((r) => setPending(!!r)).catch(() => {}); }, []);
-  const go = (id: number) => start(async () => { setErr(""); const r = await startDungeon(id); if (r.error) return setErr(r.error); if (r.run) setRun(r.run); });
+  const [mode, setMode] = useState<"normal" | "heroico">("normal");
+  const wx = weatherOf(todayLocal());
+  const go = (id: number) => start(async () => { setErr(""); const r = await startDungeon(id, mode); if (r.error) return setErr(r.error); if (r.run) setRun(r.run); });
   return (
     <section className="hunt-card p-5 mt-6 relative overflow-hidden">
       <div aria-hidden className="absolute -left-16 -top-16 h-56 w-56 rounded-full" style={{ background: `radial-gradient(circle, ${RED}22, transparent 70%)` }} />
@@ -55,8 +59,21 @@ export function Dungeons({ d, pet, gear = [] }: { d: D; pet: { name: string; spe
       <div className="relative mt-4"><p className="text-[12px] text-white/55 mb-1.5">Habilidades (cada fase libera uma)</p>
         <div className="flex flex-wrap gap-1.5">{SKILLS.map((s) => { const on = s.stage <= d.stage || (d.skills ?? []).includes(s.key); return <span key={s.key} title={s.desc} className="rounded-full px-2.5 py-1 text-[11.5px] border" style={{ borderColor: on ? A + "66" : "rgba(255,255,255,.08)", color: on ? "#fff" : "rgba(255,255,255,.35)" }}>{on ? s.name : `🔒 ${s.name} · ${STAGES[s.stage].name}`}</span>; })}</div></div>
 
+      {/* Clima do dia e modo */}
+      <div className="relative mt-5 grid gap-2 sm:grid-cols-[1.3fr_1fr]">
+        <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[.04] p-3">
+          <span className="text-3xl">{wx.icon}</span>
+          <div><p className="text-[10px] font-bold tracking-[.25em] text-white/45">CLIMA DE HOJE</p><p className="text-[14px] font-semibold">{wx.name}</p><p className="text-[12px] text-white/60">{wx.desc}</p></div>
+        </div>
+        <div className="grid grid-cols-2 gap-1 rounded-xl bg-white/[.05] p-1" role="radiogroup" aria-label="Modo">
+          {(Object.keys(MODES) as ("normal" | "heroico")[]).map((m) => (
+            <button key={m} role="radio" aria-checked={mode === m} onClick={() => setMode(m)} className={`rounded-lg p-2 text-left transition ${mode === m ? (m === "heroico" ? "bg-[#ff453a] text-black" : "bg-[#f5f5f7] text-black") : "text-white/70"}`}>
+              <span className="block text-[13px] font-bold">{MODES[m].icon} {MODES[m].name}</span><span className="block text-[10.5px] leading-tight opacity-75">{MODES[m].desc}</span>
+            </button>))}
+        </div>
+      </div>
       {(
-        <div className="relative mt-5 grid gap-3 sm:grid-cols-2">
+        <div className="relative mt-3 grid gap-3 sm:grid-cols-2">
           {DUNGEONS.map((x) => {
             const rec = recommended(x);
             const locked = x.id > d.best + 1;
@@ -71,8 +88,8 @@ export function Dungeons({ d, pet, gear = [] }: { d: D; pet: { name: string; spe
                 <h3 className="mt-0.5 font-display text-xl leading-tight text-white">{x.name}</h3>
                 <p className={`mt-1 text-xs ${p < rec ? "text-[#ffb7af]" : "text-white/80"}`}>Poder recomendado {rec} · {x.rooms.length} salas</p>
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs text-[#ffd78d]">{x.gold} ouro · {x.essence} essência</p>
-                  <button className="btn btn-accent !min-h-10 !px-3 text-xs disabled:opacity-50" disabled={busy || locked || !d.ready || left <= 0 || d.hp <= 0} onClick={() => go(x.id)}>{locked ? "Bloqueado" : "Entrar"}</button>
+                  <p className="text-xs text-[#ffd78d]">{Math.round(x.gold * MODES[mode].gold)} ouro · {Math.round(x.essence * MODES[mode].essence)} essência{mode === "heroico" && done ? " · item garantido" : ""}</p>
+                  <button className="btn btn-accent !min-h-10 !px-3 text-xs disabled:opacity-50" disabled={busy || locked || !d.ready || left <= 0 || d.hp <= 0 || (mode === "heroico" && !done)} onClick={() => go(x.id)}>{locked ? "Bloqueado" : mode === "heroico" ? (done ? "💀 Heroico" : "Vença no Normal") : "Entrar"}</button>
                 </div>
               </article>
             );

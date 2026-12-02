@@ -128,10 +128,10 @@ export const DUNGEON_LOOT: Record<number, string[]> = {
   8: ["lamina-guardiao", "coroa-guardiao", "trilha-guardiao", "juramento", "chave-portao"],
 };
 /** Sorteio do saque do chefe (determinístico pela semente): 45% de chance, preferindo o que você ainda não tem. */
-export function dungeonDrop(floor: number, seed: number, owned: Set<string>): string | null {
+export function dungeonDrop(floor: number, seed: number, owned: Set<string>, guaranteed = false): string | null {
   const pool = DUNGEON_LOOT[floor] ?? []; if (!pool.length) return null;
   const r1 = roll(`drop:${seed}`), r2 = roll(`pick:${seed}`);
-  if (r1 > 0.45) return null;
+  if (!guaranteed && r1 > 0.45) return null;
   const fresh = pool.filter((id) => !owned.has(id)), list = fresh.length ? fresh : pool;
   return list[Math.floor(r2 * list.length)];
 }

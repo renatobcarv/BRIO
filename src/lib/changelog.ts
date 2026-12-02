@@ -1,6 +1,11 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-02-modos", date: "2026-12-02", title: "Modo Heroico, clima do dia e mais entradas", items: [
+    "6 entradas por dia (eram 3).",
+    "💀 Modo Heroico nos andares já vencidos: inimigos +45%, ouro ×2, essência ×1,5 e item garantido no chefe (de um andar mais alto).",
+    "Clima do dia: Lua de Sangue, Névoa, Fartura, Águas Vivas, Fúria das Feras, Calmaria ou Eclipse. Cada um muda as regras.",
+  ] },
   { id: "2026-12-02-atributos", date: "2026-12-02", title: "4 atributos novos e itens únicos", items: [
     "Roubo de vida: cura uma parte do dano que você causa.",
     "Espinhos: o inimigo leva de volta uma parte do dano que causa em você.",
