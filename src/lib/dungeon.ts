@@ -64,7 +64,17 @@ export function abyss(n: number): Dungeon {
 }
 /** Profundidade atual numa descida que começou em `start`. */
 export const abyssDepth = (start: number, room: number) => start + Math.floor(room / 3);
-export const getDungeon = (id: number) => (id > ABYSS_BASE ? abyss(id - ABYSS_BASE) : DUNGEONS.find((x) => x.id === id));
+/** Mapa do Atlas (id 200 + tier): 4 salas, a última é o chefe; cada tier é bem mais forte. */
+export const MAP_BASE = 200;
+export function mapDungeon(tier: number): Dungeon {
+  const t = Math.max(1, Math.min(16, Math.floor(tier))), lv = 2 + t * 0.8, rooms: Foe[] = [];
+  const pick = (j: number) => ABYSS_BEASTS[(t * 5 + j * 4) % ABYSS_BEASTS.length];
+  const hard = (f: Foe): Foe => ({ ...f, hp: Math.round(f.hp * Math.pow(1.22, t - 1)), atk: Math.round(f.atk * Math.pow(1.13, t - 1)) });
+  for (let j = 0; j < 3; j++) rooms.push(hard(F(pick(j), `${NICK[pick(j)]} do Mapa ${t}`, lv)));
+  rooms.push(hard(F(pick(3), `Guardião do Mapa · Tier ${t}`, lv + 0.6, true)));
+  return { id: MAP_BASE + t, name: `Mapa · Tier ${t}`, level: Math.round(lv), rooms, gold: Math.round(80 + t * 45), essence: Math.round(40 + t * 20) };
+}
+export const getDungeon = (id: number) => (id > MAP_BASE ? mapDungeon(id - MAP_BASE) : id > ABYSS_BASE ? abyss(id - ABYSS_BASE) : DUNGEONS.find((x) => x.id === id));
 
 /** Poder do mascote e poder recomendado do andar (para avisar antes de entrar). */
 export const power = (s: Stats) => Math.round(s.maxHp * 0.25 + s.atk * 3 + s.def * 2 + s.spd);

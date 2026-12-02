@@ -61,6 +61,9 @@ async function walletState() {
   if (error) return { sb, err: "Rode o SQL dos itens (20261127000000_itens.sql) no Supabase." } as const;
   if (!pet) return { sb, err: "Adote um mascote primeiro." } as const;
   const g = await loadGame(sb, await getSettings(sb), todayISO());
+  // Dívida antiga (compras de quando o ouro não descontava): perdoada, para o saldo voltar a subir.
+  const debt = Number((g.items as { debt?: number } | undefined)?.debt ?? 0);
+  if (debt > 0) { const spent = Math.max(0, Number(pet.spent ?? 0) - debt); await sb.from("pets").update({ spent }).not("user_id", "is", null); pet.spent = spent as never; }
   return { sb, pet, items: g.items } as const;
 }
 const doneItems = () => { revalidatePath("/mascote"); revalidatePath("/"); revalidatePath("/status"); return null; };
@@ -135,7 +138,7 @@ export async function startDungeon(id: number, mode: "normal" | "heroico" = "nor
   if (mode !== "normal" && mode !== "heroico") return { error: "Modo inválido." };
   const { RUNS_PER_DAY, getDungeon, ABYSS_BASE } = await import("@/lib/dungeon");
   const d = getDungeon(id); if (!d || id > ABYSS_BASE + 500) return { error: "Masmorra inválida." };
-  const isAbyss = id > ABYSS_BASE;
+  const isAbyss = id > ABYSS_BASE && id < 200;
   const sb = await createClient();
   const g = await loadGame(sb, await getSettings(sb), todayISO());
   if (!g.dungeon || !g.pet) return { error: "Adote um mascote primeiro." };
@@ -188,11 +191,11 @@ export async function finishDungeon(acts: string[]): Promise<{ error?: string; w
   const run = prefs.dungeonRun as Run | undefined;
   if (!run) return { error: "Nenhuma masmorra em andamento." };
   const { getDungeon, ABYSS_BASE } = await import("@/lib/dungeon");
-  const d = getDungeon(run.id)!, isAbyss = run.id > ABYSS_BASE;
+  const d = getDungeon(run.id)!, isAbyss = run.id > ABYSS_BASE && run.id < 200;
   const s = replay(run.stats, run.stage, run.hp, d, run.seed, list as never, !!run.ally, run.skills ?? [], { ...modsFor(run.mode ?? "normal", run.date ?? todayISO()), helper: run.helper, bag: run.bag, meta: run.meta ?? [] });
   // Saiu no meio (ou fechou o app): conta como retirada.
   const r = rewards(s, d);
-  const { data: cur } = await sb.from("pets").select("dungeon_gold,dungeon_best,bonus_essence,bought").maybeSingle();
+  const { data: cur } = await sb.from("pets").select("dungeon_gold,dungeon_best,bonus_essence,bought,spent").maybeSingle();
   const owned = new Set<string>(((cur?.bought ?? []) as string[]));
   const lootFloor = isAbyss ? Math.min(12, 2 + Math.floor((run.id - ABYSS_BASE) / 2)) : run.mode === "heroico" ? Math.min(12, d.id + 2) : d.id;
   const dropId = s.win || (isAbyss && s.cleared >= 3) ? dungeonDrop(isAbyss ? Math.min(12, 2 + Math.floor(reachedEarly(run.id, s.cleared) / 2)) : lootFloor, run.seed, owned, run.mode === "heroico") : null;
@@ -207,7 +210,7 @@ export async function finishDungeon(acts: string[]): Promise<{ error?: string; w
   const newly = missionsOf(today).filter((m) => !doneBefore.includes(m.key) && m.check(s, { boss: true, heroic: run.mode === "heroico", abyss: isAbyss }));
   const gold = Math.round(r.gold * goldMult) + newly.reduce((a, m) => a + m.gold, 0);
   const { error } = await sb.from("pets").update({ hp: Math.max(0, r.hp), hp_at: new Date().toISOString(),
-    dungeon_gold: Number(cur?.dungeon_gold ?? 0) + gold, bonus_essence: Number(cur?.bonus_essence ?? 0) + r.essence,
+    dungeon_gold: Number(cur?.dungeon_gold ?? 0) + gold, ...(Number((g.items as { debt?: number } | undefined)?.debt ?? 0) > 0 ? { spent: Math.max(0, Number(cur?.spent ?? 0) - Number((g.items as { debt?: number }).debt)) } : {}), bonus_essence: Number(cur?.bonus_essence ?? 0) + r.essence,
     dungeon_best: Math.max(Number(cur?.dungeon_best ?? 0), s.win && !isAbyss ? d.id : 0),
     ...((dropId && !owned.has(dropId)) || (groundId && !owned.has(groundId)) ? { bought: [...new Set([...owned, ...(dropId ? [dropId] : []), ...(groundId ? [groundId] : [])])] } : {}) }).not("user_id", "is", null);
   if (error) return { error: error.message };
@@ -326,6 +329,7 @@ export async function setClass(key: string | null): Promise<string | null> {
 
 /** Estado das missões do dia e recorde do Abismo. */
 export async function getDungeonExtras(): Promise<{ date: string; done: string[]; abyssBest: number }> {
+  await walletState().catch(() => null); // perdoa a dívida antiga de ouro ao abrir a tela
   const sb = await createClient(), prefs = await readPrefs(sb), today = todayISO(), ms = (prefs.missoes as { date?: string; done?: string[] } | undefined) ?? {};
   return { date: today, done: ms.date === today ? ms.done ?? [] : [], abyssBest: Number((prefs.abismo as { best?: number } | undefined)?.best ?? 0) };
 }

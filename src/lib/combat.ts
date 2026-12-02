@@ -4,6 +4,9 @@
 import type { BeastId } from "./bestiary.ts";
 import type { Dungeon, Foe, Stats } from "./dungeon.ts";
 import { NO_MODS, type Mods } from "./modes.ts";
+/** Abismo = ids 101 a 199; mapas do Atlas = 201+. */
+export const isAbyssId = (id: number) => id > 100 && id < 200;
+export const isMapId = (id: number) => id > 200;
 
 export type ActKey = "atacar" | "defender" | "pocao" | "investida" | "rugido" | "garras" | "sombra" | "lendario" | "regenerar" | "toxina" | "contra" | "rajada" | "grito" | "cobrar";
 /** Ações da exploração: encostar num bicho sem atacar (dano) ou derrubá-lo com a investida (ouro). */
@@ -256,7 +259,7 @@ export function step(s0: State, act: ActKey | ChoiceKey | EventAct | FieldAct | 
     // XP e ouro por inimigo; subir de nível dá escolhas de bônus.
     gainXp(s, d, s.foe.boss, ev);
     s.cleared++; ev.push({ k: "defeat", who: "foe" });
-    if (s.foe.boss && d.id > 100) ev.push({ k: "say", t: `Profundidade ${d.id - 100 + Math.floor(s.room / 3)} vencida! O Abismo esquenta… desça mais.` });
+    if (s.foe.boss && isAbyssId(d.id)) ev.push({ k: "say", t: `Profundidade ${d.id - 100 + Math.floor(s.room / 3)} vencida! O Abismo esquenta… desça mais.` });
     if (s.room >= d.rooms.length - 1) { s.phase = "fim"; s.win = true; } else s.phase = "escolha";
     return { s, ev };
   }
@@ -282,7 +285,7 @@ export function replay(stats: Stats, stage: number, hp: number, d: Dungeon, seed
 export function rewards(s: State, d: Dungeon) {
   const m = s.mods ?? NO_MODS;
   // Abismo: cada profundidade vencida paga inteira (cair não corta o que você já conquistou).
-  if (d.id > 100) { const done = Math.floor(s.cleared / 3), start = d.id - 100; let g = 0, e = 0; for (let k = 0; k < done; k++) { g += 60 + (start + k) * 28; e += 30 + (start + k) * 14; } return { gold: Math.round((g + s.gold) * m.gold), essence: Math.round(e * m.essence), hp: s.pet.hp }; }
+  if (isAbyssId(d.id)) { const done = Math.floor(s.cleared / 3), start = d.id - 100; let g = 0, e = 0; for (let k = 0; k < done; k++) { g += 60 + (start + k) * 28; e += 30 + (start + k) * 14; } return { gold: Math.round((g + s.gold) * m.gold), essence: Math.round(e * m.essence), hp: s.pet.hp }; }
   const share = s.win ? 1 : (s.cleared / d.rooms.length) / 2;
   return { gold: Math.round((d.gold * share + s.gold) * m.gold), essence: Math.round(d.essence * share * m.essence), hp: s.pet.hp };
 }
@@ -416,7 +419,7 @@ export const BOSS_LINES: Partial<Record<BeastId, [string, string, string]>> = {
 /** Regra do vinte-e-um conforme o inimigo e o lugar. */
 export type BjRule = { key: "classico" | "alvo" | "mesa" | "fogo"; name: string; desc: string; target: number; fire: boolean; dealer: boolean };
 export function bjRule(s: State, d: Dungeon): BjRule {
-  const abyssHeat = d.id > 100 ? Math.floor((d.id - 100 + Math.floor(s.room / 3) - 1) / 3) : 0;
+  const abyssHeat = isAbyssId(d.id) ? Math.floor((d.id - 100 + Math.floor(s.room / 3) - 1) / 3) : 0;
   const fire = (d.id >= 7 && d.id <= 12 && d.id !== 9 && d.id !== 10) || abyssHeat >= 1;
   const target = s.bjTarget ?? 21;
   if (s.foe.boss && s.foe.enraged) return { key: "mesa", name: "Mesa do Chefe", desc: `O chefe puxa dados contra você ao cobrar. Ganhe a mão: ×1,4 (×1,6 se ele estourar). Perca: metade. Alvo ${target}.`, target, fire, dealer: true };
@@ -461,7 +464,7 @@ export function boonOffers(s: State): string[] {
 export const chestCost = (s: State, d: Dungeon) => Math.round((6 + d.gold * 0.1) * Math.pow(1.45, s.run.chests) * ((s.mods?.meta ?? []).includes("bau-") ? 0.85 : 1));
 export const xpToNext = (s: State) => xpNeed(s.run.lv);
 function gainXp(s: State, d: Dungeon, boss: boolean, ev: Ev[]) {
-  const depth = d.id > 100 ? d.id - 100 + Math.floor(s.room / 3) : d.id, greed = 1 + 0.05 * s.run.greed;
+  const depth = isAbyssId(d.id) ? d.id - 100 + Math.floor(s.room / 3) : d.id > 200 ? (d.id - 200) * 1.5 : d.id, greed = 1 + 0.05 * s.run.greed;
   const xp = Math.round((boss ? 34 : 16) * (1 + depth * 0.2) * greed * ((s.mods?.meta ?? []).includes("xp+") ? 1.25 : 1));
   const g = Math.round(d.gold * (boss ? 0.3 : 0.15) * greed * Math.pow(1.4, count(s, "ouro")));
   s.gold += g; s.run.xp += xp; ev.push({ k: "xp", v: xp }, { k: "gold", v: g });

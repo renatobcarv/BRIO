@@ -68,7 +68,7 @@ function Hp({ v, max, color, label }: { v: number; max: number; color: string; l
 /** Batalha da masmorra em tela cheia: você escolhe cada ação; o inimigo mostra a intenção antes. */
 export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name: string; species: string }; gear?: WornGear[]; onClose: () => void }) {
   const d = getDungeon(run.id)!;
-  const isAbyss = run.id > 100;
+  const isAbyss = run.id > 100 && run.id < 200, isMap = run.id > 200;
   const [s, setS] = useState<State>(() => startState(run.stats, run.hp, d, run.seed, !!run.ally, run.skills ?? [], { ...modsFor(run.mode ?? "normal", run.date ?? new Date().toISOString().slice(0, 10)), helper: run.helper, bag: run.bag, meta: run.meta ?? [] }));
   const acts = useRef<(ActKey | ChoiceKey | EventAct | FieldAct | `use:${string}` | `lv:${string}` | "chest" | "greed")[]>([]);
   const [pops, setPops] = useState<Pop[]>([]);
