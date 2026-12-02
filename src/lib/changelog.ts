@@ -1,6 +1,18 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-02-atributos", date: "2026-12-02", title: "4 atributos novos e itens únicos", items: [
+    "Roubo de vida: cura uma parte do dano que você causa.",
+    "Espinhos: o inimigo leva de volta uma parte do dano que causa em você.",
+    "Esquiva: chance de o golpe inimigo errar.",
+    "Regeneração: vida a cada turno.",
+    "Nenhum item tem a mesma combinação de atributos que outro do mesmo espaço.",
+  ] },
+  { id: "2026-12-02-musica", date: "2026-12-02", title: "Música nas masmorras", items: [
+    "Cada chefe tem o seu tema: o Golem é lento e pesado, o Grifo voa, a Serpe rasteja em notas cromáticas.",
+    "Fundo calmo enquanto você explora.",
+    "Vinheta de vitória ao vencer o chefe.",
+  ] },
   { id: "2026-12-02-chefes", date: "2026-12-02", title: "Chefes com segunda fase e falas", items: [
     "Trilha sonora própria dos chefes, que acelera e ganha tambores na fúria (cada andar num tom).",
     "Abaixo de metade da vida, o chefe entra em fúria: +30% de ataque, só golpes fortes, aura vermelha e selo FASE 2.",

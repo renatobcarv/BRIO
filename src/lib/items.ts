@@ -282,39 +282,56 @@ export const trophyName = (beast: string) => `Troféu: ${beast}`;
 
 // ── Atributos de combate dos itens (orçamento de atributos, estilo "stat budget") ──
 // Cada item tem um orçamento pela raridade, que cresce com o nível. O espaço define o atributo principal (60%) e o secundário (40%).
-export type Combat = { hp: number; atk: number; def: number; spd: number; crit: number; gold: number };
+export type Combat = { hp: number; atk: number; def: number; spd: number; crit: number; gold: number; vamp: number; thorns: number; dodge: number; regen: number };
 export const COMBAT_LABEL: Record<keyof Combat, { short: string; long: string; unit: string }> = {
   hp: { short: "VIDA", long: "Vida", unit: "" }, atk: { short: "ATQ", long: "Ataque", unit: "" }, def: { short: "DEF", long: "Defesa", unit: "" },
   spd: { short: "VEL", long: "Velocidade", unit: "" }, crit: { short: "CRÍT", long: "Crítico", unit: "%" }, gold: { short: "OURO", long: "Ouro nas masmorras", unit: "%" },
+  vamp: { short: "ROUBO", long: "Roubo de vida", unit: "%" }, thorns: { short: "ESPINHOS", long: "Espinhos (devolve dano)", unit: "%" },
+  dodge: { short: "ESQUIVA", long: "Esquiva", unit: "%" }, regen: { short: "REGEN", long: "Vida por turno", unit: "" },
 };
 const BUDGET: Record<Tier, number> = { comum: 10, raro: 16, epico: 24, lendario: 34 };
 /** Quanto 1 ponto do orçamento vale em cada atributo. */
-const WEIGHT: Record<keyof Combat, number> = { hp: 5, atk: 1, def: 0.8, spd: 0.6, crit: 0.5, gold: 1.2 };
+const WEIGHT: Record<keyof Combat, number> = { hp: 5, atk: 1, def: 0.8, spd: 0.6, crit: 0.5, gold: 1.2, vamp: 0.45, thorns: 0.9, dodge: 0.4, regen: 0.5 };
 const SLOT_STATS: Record<Attr, [keyof Combat, keyof Combat]> = {
   forca: ["atk", "crit"], vigor: ["hp", "def"], sabedoria: ["crit", "atk"], servico: ["spd", "hp"], disciplina: ["def", "hp"], ordem: ["gold", "spd"],
 };
-export const ZERO: Combat = { hp: 0, atk: 0, def: 0, spd: 0, crit: 0, gold: 0 };
-/** Variação de cada item (fixa pelo id): o mesmo nível de poder dividido de jeitos diferentes. */
-const VARIANTS = [
-  { name: "Equilibrado", p: 0.6, q: 0.4, x: 0 }, { name: "Focado", p: 0.9, q: 0.1, x: 0 }, { name: "Invertido", p: 0.35, q: 0.65, x: 0 },
-  { name: "Versátil", p: 0.45, q: 0.25, x: 0.3 }, { name: "Brutal", p: 0.75, q: 0, x: 0.25 },
-] as const;
-const hashId = (id: string) => { let h = 2166136261; for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
+export const ZERO: Combat = { hp: 0, atk: 0, def: 0, spd: 0, crit: 0, gold: 0, vamp: 0, thorns: 0, dodge: 0, regen: 0 };
+const KEYS = Object.keys(ZERO) as (keyof Combat)[];
+/** Nome do traço que cada atributo secundário dá ao item. */
+const TRAIT: Record<keyof Combat, string> = { hp: "Robusto", atk: "Feroz", def: "Blindado", spd: "Veloz", crit: "Afiado", gold: "Próspero", vamp: "Vampírico", thorns: "Espinhoso", dodge: "Esquivo", regen: "Vital" };
+/**
+ * Perfil de cada item: atributo principal do espaço + secundários diferentes para cada item do mesmo espaço.
+ * Primeiro um secundário só (60/40), depois pares (50/25/25). Assim dois itens do mesmo espaço nunca têm a mesma combinação.
+ */
+const PROFILES = (() => {
+  const out = new Map<string, { secs: (keyof Combat)[] }>();
+  for (const sl of Object.keys(SLOT_STATS) as Attr[]) {
+    const p = SLOT_STATS[sl][0], rest = KEYS.filter((k) => k !== p);
+    // Ordem: o secundário natural do espaço primeiro, depois os novos atributos, depois o resto.
+    const pref = [SLOT_STATS[sl][1], "vamp", "dodge", "thorns", "regen", ...rest].filter((k, i, a) => a.indexOf(k) === i && k !== p) as (keyof Combat)[];
+    const combos: (keyof Combat)[][] = pref.map((k) => [k]);
+    for (let a = 0; a < pref.length; a++) for (let b = a + 1; b < pref.length; b++) combos.push([pref[a], pref[b]]);
+    // Itens do espaço em ordem de raridade: os mais raros ganham as combinações duplas.
+    const items = GEAR.filter((g) => g.slot === sl);
+    items.forEach((g, i) => out.set(g.id, { secs: combos[i % combos.length] }));
+  }
+  return out;
+})();
 export function gearVariant(it: Gear) {
-  const h = hashId(it.id), v = VARIANTS[h % VARIANTS.length];
-  const pool: (keyof Combat)[] = ["hp", "atk", "def", "spd", "crit"];
-  return { ...v, extra: (p: keyof Combat, q: keyof Combat) => { const opts = pool.filter((k) => k !== p && k !== q); return opts[(h >>> 8) % opts.length]; } };
+  const secs = PROFILES.get(it.id)?.secs ?? [SLOT_STATS[it.slot][1]];
+  return { name: secs.map((k) => TRAIT[k]).join(" · "), secs };
 }
 export function gearCombat(it: Gear, level = 1): Combat {
   const b = BUDGET[it.tier] * (1 + 0.12 * (Math.max(1, Math.min(MAX_LEVEL, level)) - 1));
-  const [p, q] = SLOT_STATS[it.slot], out = { ...ZERO }, v = gearVariant(it);
-  out[p] += Math.round(b * v.p * WEIGHT[p]); out[q] += Math.round(b * v.q * WEIGHT[q]);
-  if (v.x > 0) { const x = v.extra(p, q); out[x] += Math.max(1, Math.round(b * v.x * WEIGHT[x])); }
-  if (it.tier === "lendario") (Object.keys(out) as (keyof Combat)[]).forEach((k) => { if (out[k]) out[k] = Math.round(out[k] * 1.1); });
+  const p = SLOT_STATS[it.slot][0], { secs } = gearVariant(it), out = { ...ZERO };
+  const share = secs.length === 1 ? [0.6, 0.4] : [0.5, 0.25, 0.25];
+  out[p] += Math.max(1, Math.round(b * share[0] * WEIGHT[p]));
+  secs.forEach((k, i) => { out[k] += Math.max(1, Math.round(b * share[i + 1] * WEIGHT[k])); });
+  if (it.tier === "lendario") KEYS.forEach((k) => { if (out[k]) out[k] = Math.round(out[k] * 1.1); });
   return out;
 }
-export const addCombat = (a: Combat, b: Combat): Combat => ({ hp: a.hp + b.hp, atk: a.atk + b.atk, def: a.def + b.def, spd: a.spd + b.spd, crit: a.crit + b.crit, gold: a.gold + b.gold });
-export const diffCombat = (a: Combat, b: Combat): Combat => ({ hp: a.hp - b.hp, atk: a.atk - b.atk, def: a.def - b.def, spd: a.spd - b.spd, crit: a.crit - b.crit, gold: a.gold - b.gold });
+export const addCombat = (a: Combat, b: Combat): Combat => Object.fromEntries(KEYS.map((k) => [k, a[k] + b[k]])) as Combat;
+export const diffCombat = (a: Combat, b: Combat): Combat => Object.fromEntries(KEYS.map((k) => [k, a[k] - b[k]])) as Combat;
 /** Soma dos itens equipados (cada espaço conta uma vez). */
 export function equippedCombat(eq: Equipped, levels: Record<string, number> = {}): Combat {
   return Object.values(eq).reduce((acc, s) => { const it = s && gearById(s.id); return it ? addCombat(acc, gearCombat(it, levels[it.id])) : acc; }, { ...ZERO });

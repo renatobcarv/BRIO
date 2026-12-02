@@ -132,6 +132,7 @@ export function step(s0: State, act: ActKey | ChoiceKey | EventAct | FieldAct, s
     let dmg = Math.max(1, Math.round(raw)), blocked = 0;
     if (s.foe.block) { blocked = Math.min(s.foe.block, dmg); dmg -= blocked; s.foe.block -= blocked; }
     s.foe.hp = Math.max(0, s.foe.hp - dmg); ev.push({ k: "dmg", to: "foe", v: dmg, crit, blocked: blocked || undefined });
+    if (stats.vamp && dmg > 0 && s.pet.hp > 0) { const h = Math.max(1, Math.round(dmg * stats.vamp / 100)); s.pet.hp = Math.min(s.pet.max, s.pet.hp + h); ev.push({ k: "heal", v: h }); }
   };
 
   // ── Turno do mascote ──
@@ -165,10 +166,12 @@ export function step(s0: State, act: ActKey | ChoiceKey | EventAct | FieldAct, s
     else {
       for (let h = 0; h < it.hits; h++) {
         if (s.dodge) { s.dodge = false; ev.push({ k: "miss", to: "pet" }); continue; }
+        if (stats.dodge && rnd() < stats.dodge / 100) { ev.push({ k: "miss", to: "pet" }); continue; }
         let dmg = Math.max(1, Math.round(it.dmg * (s.foe.weak > 0 ? 0.65 : 1) * (0.9 + rnd() * 0.2) - stats.def * 0.6)), blocked = 0;
         if (s.pet.block) { blocked = Math.min(s.pet.block, dmg); dmg -= blocked; s.pet.block -= blocked; }
         if (s.counter && blocked > 0 && s.foe.hp > 0) { s.foe.hp = Math.max(0, s.foe.hp - blocked); ev.push({ k: "dmg", to: "foe", v: blocked }); }
         s.pet.hp = Math.max(0, s.pet.hp - dmg); ev.push({ k: "dmg", to: "pet", v: dmg, blocked: blocked || undefined });
+        if (stats.thorns && dmg > 0 && s.foe.hp > 0) { const t = Math.max(1, Math.round(dmg * stats.thorns / 100)); s.foe.hp = Math.max(0, s.foe.hp - t); ev.push({ k: "dmg", to: "foe", v: t }); }
         if (s.pet.hp <= 0) break;
       }
       if (it.kind === "veneno" && s.pet.hp > 0) { s.pet.bleed = 3; ev.push({ k: "status", to: "pet", s: "sangramento" }); }
@@ -177,6 +180,7 @@ export function step(s0: State, act: ActKey | ChoiceKey | EventAct | FieldAct, s
     s.foe.weak = Math.max(0, s.foe.weak - 1);
     if (s.pet.hp > 0 && s.pet.bleed > 0) { const b = Math.max(1, Math.round(s.pet.max * 0.04)); s.pet.hp = Math.max(0, s.pet.hp - b); s.pet.bleed--; ev.push({ k: "dmg", to: "pet", v: b }); }
   }
+  if (stats.regen && s.pet.hp > 0) { const h = Math.round(stats.regen); s.pet.hp = Math.min(s.pet.max, s.pet.hp + h); if (h) ev.push({ k: "heal", v: h }); }
   s.pet.block = 0; s.counter = false; s.rally = Math.max(0, s.rally - 1);
   if (s.regen > 0 && s.pet.hp > 0) { const h = Math.round(s.pet.max * 0.06); s.pet.hp = Math.min(s.pet.max, s.pet.hp + h); s.regen--; ev.push({ k: "heal", v: h }); }
   for (const k of Object.keys(s.cds) as ActKey[]) s.cds[k] = Math.max(0, (s.cds[k] ?? 0) - 1);

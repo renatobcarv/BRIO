@@ -15,7 +15,7 @@ export type Training = Partial<Record<TrainKey, number>>;
 export const trainCost = (k: TrainKey, lv: number) => Math.round(TRAIN.find((t) => t.key === k)!.base * Math.pow(lv + 1, 1.5));
 export function applyTraining(s: Stats, t: Training | undefined): Stats {
   const n = (k: TrainKey) => Math.max(0, Math.min(TRAIN_MAX, t?.[k] ?? 0));
-  return { maxHp: s.maxHp + n("hp") * 15, atk: s.atk + n("atk") * 3, def: s.def + n("def") * 2, spd: s.spd + n("spd") * 2, crit: Math.min(0.6, s.crit + n("crit") / 100) };
+  return { ...s, maxHp: s.maxHp + n("hp") * 15, atk: s.atk + n("atk") * 3, def: s.def + n("def") * 2, spd: s.spd + n("spd") * 2, crit: Math.min(0.6, s.crit + n("crit") / 100) };
 }
 
 /** Habilidades à venda: liberam antes da fase do mascote chegar lá. */
