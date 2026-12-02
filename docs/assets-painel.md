@@ -80,3 +80,14 @@ Carta quadrada, símbolo central brilhando, fundo escuro com brilho azul-ciano (
 | `espinhos.webp` | A curled armored beast covered in sharp thorns |
 | `ficha.webp` | Two golden dice mid-roll with lucky sparkles |
 | `ouro.webp` | A deep leather pouch overflowing with gold coins |
+
+## 8. Atlas de Mapas — `public/cards/atlas/`
+| Arquivo | Tamanho | Pedido |
+|---|---|---|
+| `fundo.webp` | 1600×900 | A vast ancient atlas table seen from above: an old parchment world map with glowing violet ley lines, scattered map fragments, candles, dark purple atmosphere |
+| `mapa-normal.webp` | 512×512, fundo transparente | A rolled old parchment map tied with a plain cord, slightly worn, grey-silver glow, game item icon |
+| `mapa-magico.webp` | 512×512, fundo transparente | The same rolled parchment map with glowing blue runes-free sigils (simple geometric lines) and a soft blue aura, game item icon |
+| `mapa-raro.webp` | 512×512, fundo transparente | The same rolled parchment map with golden edges, gold wax seal and a strong golden aura, precious, game item icon |
+| `orbe-transmutacao.webp` | 256×256, fundo transparente | A small glowing blue glass orb with swirling light inside, game currency icon |
+| `orbe-alquimia.webp` | 256×256, fundo transparente | A golden glass orb with bubbling amber liquid inside, game currency icon |
+| `orbe-caos.webp` | 256×256, fundo transparente | A violet glass orb with chaotic swirling purple and black energy inside, game currency icon |
