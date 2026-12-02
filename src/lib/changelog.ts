@@ -6,6 +6,7 @@ export const UPDATES: Update[] = [
     "Ouro, essência e bilhetes sempre à vista; resumo do dia com entradas, missões, clima, Abismo e ranking.",
     "Áreas em abas: Masmorras, Arsenal, Reino, Cuidar e Feras.",
     "No PC a página usa a tela toda, com a ficha fixa ao lado.",
+    "Pronto para receber artes: fundo da ficha por fase, ícones, faixas das abas, classes e clima.",
   ] },
   { id: "2026-12-02-ranking", date: "2026-12-02", title: "Ranking semanal", items: [
     "🏆 Ranking da semana nas masmorras: profundidade do Abismo, chefes e vitórias. Zera toda segunda.",

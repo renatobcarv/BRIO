@@ -5,6 +5,7 @@ import { getClasses, getDungeonExtras, setClass, spinClass } from "@/app/(app)/m
 import { missionsOf } from "@/lib/missions";
 import { CLASSES, SPIN_GOLD } from "@/lib/classes";
 import { ABYSS_BASE, abyss } from "@/lib/dungeon";
+import { Art } from "./art";
 
 const A = "#ffb21e";
 const RC = { comum: "#9ea3aa", raro: "#64d2ff", epico: "#ff9f0a" } as const;
@@ -39,7 +40,8 @@ export function DungeonExtras({ best, busy, left, onEnter }: { best: number; bus
       </div>
 
       {/* Abismo */}
-      <div className="relative overflow-hidden rounded-xl border border-[#8e7bff44] bg-[radial-gradient(120%_100%_at_50%_0%,#2a1d4a,#0c0a11)] p-3">
+      <div className="relative isolate overflow-hidden rounded-xl border border-[#8e7bff44] bg-[radial-gradient(120%_100%_at_50%_0%,#2a1d4a,#0c0a11)] p-3">
+        <Art src="/masmorra/abismo.webp" className="absolute inset-0 -z-10 h-full w-full object-cover opacity-50" />
         <p className="text-[10px] font-bold tracking-[.25em] text-[#b9a8ff]">🕳️ ABISMO INFINITO</p>
         <p className="mt-1 font-display text-2xl">Profundidade {depth}</p>
         <p className="text-[12px] text-white/60">Recorde: {x.abyssBest}. Cada nível fica mais forte; o saque melhora conforme você desce.</p>
@@ -54,7 +56,7 @@ export function DungeonExtras({ best, busy, left, onEnter }: { best: number; bus
         <AnimatePresence mode="wait">
           {spin ? (() => { const c = CLASSES.find((k) => k.key === spin.show)!; return (
             <motion.div key={spin.show + (spin.got ? "!" : "")} initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: spin.got ? [1.3, 1] : 1, opacity: 1 }} className="mt-2 rounded-lg p-3 text-center" style={{ background: RC[c.rarity] + "22", boxShadow: spin.got ? `0 0 30px ${RC[c.rarity]}66` : undefined }}>
-              <p className="text-4xl">{c.icon}</p><p className="font-display text-lg">{c.name}</p>
+              <Art src={`/classes/${c.key}.webp`} className="mx-auto h-24 w-24 rounded-xl object-cover" fallback={<p className="text-4xl">{c.icon}</p>} /><p className="font-display text-lg">{c.name}</p>
               {spin.got && <><p className="text-[11px] font-bold" style={{ color: RC[c.rarity] }}>{c.rarity.toUpperCase()} · NOVA CLASSE!</p><p className="text-[12px] text-white/65">{c.desc}</p></>}
             </motion.div>); })() : null}
         </AnimatePresence>
@@ -67,7 +69,7 @@ export function DungeonExtras({ best, busy, left, onEnter }: { best: number; bus
           {CLASSES.map((c) => { const has = cl?.owned.includes(c.key), on = cl?.active === c.key; return (
             <button key={c.key} title={has ? c.desc : "Ainda não sorteada"} disabled={!has || pending} onClick={() => start(async () => { setMsg((await setClass(on ? null : c.key)) ?? ""); load(); })}
               className="rounded-full border px-2 py-1 text-[11.5px] disabled:opacity-35" style={{ borderColor: on ? A : RC[c.rarity] + "55", background: on ? A : "transparent", color: on ? "#000" : undefined }}>
-              {has ? c.icon : "❔"} {has ? c.name : "???"}</button>); })}
+              {has ? <Art src={`/classes/${c.key}.webp`} className="mr-1 inline h-5 w-5 rounded-full object-cover align-[-5px]" fallback={c.icon} /> : "❔"} {has ? c.name : "???"}</button>); })}
         </div>
         <p className="mt-2 text-[11px] text-white/40">Toque numa classe que você tem para usá-la. Novas classes chegam em futuras atualizações.</p>
       </div>

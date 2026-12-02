@@ -8,6 +8,7 @@ import { PetPortrait } from "./portrait";
 import { PetWithGear, type WornGear } from "./gear-on-pet";
 import { STAGES } from "@/lib/pet";
 import { weatherOf } from "@/lib/modes";
+import { Art } from "./art";
 
 const A = "#ffb21e", GREEN = "#30d158", RED = "#ff453a";
 export type DashHud = {
@@ -41,6 +42,7 @@ export function PetDashboard({ hud, tabs }: { hud: DashHud | null; tabs: Tab[] }
           </nav>
           <AnimatePresence mode="wait">
             <motion.div key={cur?.key} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.18 }} className="pet-tab-body">
+              <TabBanner k={cur?.key ?? ""} label={cur?.label ?? ""} />
               {cur?.node}
             </motion.div>
           </AnimatePresence>
@@ -76,8 +78,10 @@ function Hud({ h, onGo }: { h: DashHud; onGo: (k: string) => void }) {
     <div className="space-y-3">
       {/* Cartão do personagem */}
       <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-[radial-gradient(120%_90%_at_50%_0%,#2a2214,#0c0b0e_70%)] p-4">
+        <Art src={`/mascote/painel/fundo-${h.stageIdx}.webp`} className="pointer-events-none absolute inset-0 -z-0 h-full w-full object-cover opacity-45" fallback={<Art src="/mascote/painel/fundo.webp" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-45" />} />
+        <span aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,#0c0b0e55,#0c0b0ee6_75%)]" />
         <span aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-48 w-48 rounded-full" style={{ background: `radial-gradient(circle, ${A}33, transparent 70%)` }} />
-        <div className="flex items-center gap-4">
+        <div className="relative flex items-center gap-4">
           <Ring pct={h.progress} size={112} color={A}>
             <motion.span animate={reduce ? undefined : { y: [0, -4, 0] }} transition={{ repeat: Infinity, duration: 2.6, ease: "easeInOut" }} className="block">
               <PetWithGear gear={h.gear} size={88}><PetPortrait species={h.species} stage={STAGES[h.stageIdx]} size={88} /></PetWithGear>
@@ -91,22 +95,22 @@ function Hud({ h, onGo }: { h: DashHud; onGo: (k: string) => void }) {
             <p className="mt-1 text-[11px] text-white/45">{h.nextName ? `${Math.round(h.progress * 100)}% até ${h.nextName}` : "Fase máxima"}</p>
           </div>
         </div>
-        <div className="mt-4 space-y-2">
+        <div className="relative mt-4 space-y-2">
           <Bar v={h.hp} max={h.maxHp} color={h.hp < h.maxHp * 0.3 ? RED : GREEN} label="❤ Vida" />
         </div>
-        <div className="mt-3 grid grid-cols-4 gap-1.5 text-center">
+        <div className="relative mt-3 grid grid-cols-4 gap-1.5 text-center">
           {([["⚔️", h.stats.atk, "ATQ"], ["🛡️", h.stats.def, "DEF"], ["💨", h.stats.spd, "VEL"], ["🎯", `${Math.round(h.stats.crit * 100)}%`, "CRÍT"]] as const).map(([i, v, l]) => (
-            <div key={l} className="rounded-xl bg-white/[.05] py-1.5"><p className="text-[11px]">{i}</p><p className="font-display text-lg leading-none">{v}</p><p className="text-[9px] tracking-wider text-white/45">{l}</p></div>))}
+            <div key={l} className="rounded-xl bg-black/40 py-1.5 backdrop-blur"><Art src={`/mascote/painel/${l.toLowerCase().replace("í", "i")}.webp`} className="mx-auto h-6 w-6 object-contain" fallback={<p className="text-[11px]">{i}</p>} /><p className="font-display text-lg leading-none">{v}</p><p className="text-[9px] tracking-wider text-white/45">{l}</p></div>))}
         </div>
-        <div className="mt-3 flex items-center justify-between rounded-xl bg-black/40 px-3 py-2">
+        <div className="relative mt-3 flex items-center justify-between rounded-xl bg-black/40 px-3 py-2">
           <span className="text-[12px] text-white/60">Poder</span><span className="font-display text-2xl" style={{ color: A, textShadow: `0 0 14px ${A}66` }}>{h.power}</span>
         </div>
       </div>
 
       {/* Recursos */}
       <div className="grid grid-cols-3 gap-2 text-center">
-        {([["◉", h.gold.toLocaleString("pt-BR"), "Ouro", A], ["✨", Math.round(h.essence).toLocaleString("pt-BR"), "Essência", "#b9a8ff"], ["🎟️", String(cl?.tickets ?? 0), "Bilhetes", "#64d2ff"]] as const).map(([i, v, l, c]) => (
-          <div key={l} className="rounded-2xl border border-white/10 bg-white/[.03] p-2"><p className="text-[12px]" style={{ color: c }}>{i}</p><p className="font-display text-lg leading-tight">{v}</p><p className="text-[10px] text-white/45">{l}</p></div>))}
+        {([["◉", h.gold.toLocaleString("pt-BR"), "Ouro", A, "ouro"], ["✨", Math.round(h.essence).toLocaleString("pt-BR"), "Essência", "#b9a8ff", "essencia"], ["🎟️", String(cl?.tickets ?? 0), "Bilhetes", "#64d2ff", "bilhete"]] as const).map(([i, v, l, c, f]) => (
+          <div key={l} className="rounded-2xl border border-white/10 bg-white/[.03] p-2"><Art src={`/mascote/painel/${f}.webp`} className="mx-auto h-8 w-8 object-contain" fallback={<p className="text-[12px]" style={{ color: c }}>{i}</p>} /><p className="font-display text-lg leading-tight">{v}</p><p className="text-[10px] text-white/45">{l}</p></div>))}
       </div>
 
       {/* Celular: resumo do dia em uma linha */}
@@ -123,7 +127,7 @@ function Hud({ h, onGo }: { h: DashHud; onGo: (k: string) => void }) {
           <button onClick={() => onGo("masmorras")} className="flex w-full items-center gap-2 rounded-xl bg-black/30 px-3 py-2 text-left hover:bg-black/50">
             <span>📋</span><span className="flex-1">Missões</span>
             <span className="flex gap-1">{ms.map((m) => <i key={m.key} className="h-2 w-5 rounded-full" style={{ background: ex?.done.includes(m.key) ? GREEN : "#ffffff22" }} />)}</span><b className="w-8 text-right">{done}/3</b></button>
-          <div className="flex items-center gap-2 rounded-xl bg-black/30 px-3 py-2"><span>{wx.icon}</span><span className="flex-1">{wx.name}</span><span className="max-w-[55%] truncate text-[11px] text-white/45">{wx.desc}</span></div>
+          <div className="flex items-center gap-2 rounded-xl bg-black/30 px-3 py-2"><Art src={`/clima/${wx.key}.webp`} className="h-6 w-6 rounded object-cover" fallback={<span>{wx.icon}</span>} /><span className="flex-1">{wx.name}</span><span className="max-w-[55%] truncate text-[11px] text-white/45">{wx.desc}</span></div>
           <div className="grid grid-cols-2 gap-2">
             <div className="rounded-xl bg-black/30 px-3 py-2"><p className="text-[10px] text-white/45">🕳️ Abismo</p><p className="font-display text-lg">{ex?.abyssBest ?? 0}</p></div>
             <div className="rounded-xl bg-black/30 px-3 py-2"><p className="text-[10px] text-white/45">🏆 Ranking</p><p className="font-display text-lg">{rank ? `${rank}º` : "—"}</p></div>
@@ -133,5 +137,18 @@ function Hud({ h, onGo }: { h: DashHud; onGo: (k: string) => void }) {
         </div>
         <motion.button whileTap={{ scale: 0.97 }} onClick={() => onGo("masmorras")} className="mt-3 w-full rounded-xl bg-[#ffb21e] py-3 text-[14px] font-bold text-black shadow-[0_0_24px_#ffb21e55]">⚔️ Caçar agora</motion.button>
       </div>
+    </div>);
+}
+
+/** Faixa de arte no topo de cada aba (public/mascote/abas/<aba>.webp). Sem a imagem, não aparece. */
+function TabBanner({ k, label }: { k: string; label: string }) {
+  const [ok, setOk] = useState(true);
+  if (!ok || !k) return null;
+  return (
+    <div className="relative mt-4 h-28 overflow-hidden rounded-2xl border border-white/10 sm:h-36">
+      { }
+      <img src={`/mascote/abas/${k}.webp`} alt="" className="absolute inset-0 h-full w-full object-cover" onError={() => setOk(false)} />
+      <span aria-hidden className="absolute inset-0 bg-[linear-gradient(90deg,#000c,#0000_60%),linear-gradient(0deg,#000a,#0000_50%)]" />
+      <p className="absolute bottom-3 left-4 font-display text-3xl drop-shadow-[0_2px_8px_#000]">{label}</p>
     </div>);
 }

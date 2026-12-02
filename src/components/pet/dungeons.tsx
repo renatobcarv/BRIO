@@ -6,6 +6,7 @@ import { finishDungeon, pendingDungeon, startDungeon } from "@/app/(app)/mascote
 import { Battle } from "./battle";
 import { DiscoveryJournal } from "./journal";
 import { DungeonExtras } from "./extras";
+import { Art } from "./art";
 import { Ranking } from "./ranking";
 import type { WornGear } from "./gear-on-pet";
 import { PetPortrait } from "./portrait";
@@ -66,7 +67,7 @@ export function Dungeons({ d, pet, gear = [] }: { d: D; pet: { name: string; spe
       {/* Clima do dia e modo */}
       <div className="relative mt-5 grid gap-2 sm:grid-cols-[1.3fr_1fr]">
         <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[.04] p-3">
-          <span className="text-3xl">{wx.icon}</span>
+          <Art src={`/clima/${wx.key}.webp`} className="h-12 w-12 rounded-lg object-cover" fallback={<span className="text-3xl">{wx.icon}</span>} />
           <div><p className="text-[10px] font-bold tracking-[.25em] text-white/45">CLIMA DE HOJE</p><p className="text-[14px] font-semibold">{wx.name}</p><p className="text-[12px] text-white/60">{wx.desc}</p></div>
         </div>
         <div className="grid grid-cols-2 gap-1 rounded-xl bg-white/[.05] p-1" role="radiogroup" aria-label="Modo">
