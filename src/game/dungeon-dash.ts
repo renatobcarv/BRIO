@@ -10,10 +10,10 @@ import { ABYSS_BASE } from "@/lib/dungeon";
 
 type PhaserT = typeof PhaserNS;
 export type Bridge = {
-  onEncounter: (i: number) => void; onPick: (k: string) => void; onSay: (t: string) => void; onMinion?: () => void; onHurt?: () => void; onLoot?: (k: "k" | "h" | "i") => void; onEvent?: (i: number) => void;
+  onEncounter: (i: number) => void; onPick: (k: string) => void; onSay: (t: string) => void; onMinion?: () => void; onHurt?: () => void; onLoot?: (k: "k" | "h" | "i") => void; onObjective?: (done: number, total: number) => void; onEvent?: (i: number) => void;
 };
 export type DashConfig = {
-  seed: number; floor: number; petUrl: string; foeUrls: string[]; bossIdx: number; minionUrl: string; minionUrls?: string[];
+  seed: number; floor: number; mapKind?: import("@/lib/explore").MapKind; petUrl: string; foeUrls: string[]; bossIdx: number; minionUrl: string; minionUrls?: string[];
   events: { icon: string }[]; roomText: string[]; groundItem?: boolean;
   bridge: Bridge;
 };
@@ -81,7 +81,7 @@ function makeTiles(scene: PhaserNS.Scene) {
 
 export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<DashApi> {
   const Phaser: PhaserT = (await import("phaser")).default as unknown as PhaserT;
-  const L: Layout = layout(cfg.seed, cfg.foeUrls.length, cfg.events.length);
+  const L: Layout = layout(cfg.seed, cfg.foeUrls.length, cfg.events.length, cfg.mapKind);
   let status = { phase: "luta", room: 0, cleared: 0, choices: [] as { k: string; icon: string }[], used: [] as number[] };
   const joy = { x: 0, y: 0 };
   let wantAttack = false;
@@ -94,7 +94,7 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
     fog!: PhaserNS.Tilemaps.TilemapLayer; seen: boolean[][] = []; want: number[][] = []; mrpas!: Mrpas; last = { x: -1, y: -1 };
     foes: PhaserNS.Physics.Arcade.Sprite[] = []; minions!: PhaserNS.Physics.Arcade.Group; choiceObjs: PhaserNS.GameObjects.Text[] = [];
     nextAction = new Map<PhaserNS.GameObjects.GameObject, number>(); lastSay = 0;
-    eventObjs: PhaserNS.GameObjects.Text[] = []; roomNow = -1; roomsSeen = new Set<number>(); lastEvent = -1; drops: { o: PhaserNS.GameObjects.Text; kind: "h" | "k"; at: number }[] = []; arrow!: PhaserNS.GameObjects.Text;
+    eventObjs: PhaserNS.GameObjects.Text[] = []; roomNow = -1; roomsSeen = new Set<number>(); lastEvent = -1; drops: { o: PhaserNS.GameObjects.Text; kind: "h" | "k"; at: number }[] = []; altarObjs: PhaserNS.GameObjects.Text[] = []; lit = new Set<number>(); arrow!: PhaserNS.GameObjects.Text;
     constructor() { super("dd"); }
     preload() {
       this.load.image("pet", cfg.petUrl);
@@ -184,6 +184,21 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
         this.physics.add.overlap(this.player, o, () => { if (!status.used.includes(i) && this.lastEvent !== i) { this.lastEvent = i; cfg.bridge.onEvent?.(i); } });
         this.eventObjs.push(o);
       });
+      // Objetivo do mapa: ativar os altares para abrir a arena do chefe.
+      L.altars.forEach((p, i) => {
+        const o = this.add.text(p.x * T + T / 2, p.y * T + T / 2, "🗿", { fontSize: "13px" }).setOrigin(0.5).setDepth(6).setAlpha(0.75);
+        this.tweens.add({ targets: o, y: o.y - 1.5, yoyo: true, repeat: -1, duration: 900 + i * 100, ease: "Sine.inOut" });
+        this.physics.add.existing(o, true);
+        this.physics.add.overlap(this.player, o, () => {
+          if (this.lit.has(i)) return; this.lit.add(i); o.setText("🔥").setAlpha(1);
+          const fx = this.add.particles(o.x, o.y, "px-gosma", { speed: { min: 20, max: 60 }, scale: { start: 0.4, end: 0 }, tint: 0xff8a2a, lifespan: 500, quantity: 14, emitting: false }); fx.explode(14);
+          this.cameras.main.flash(120, 255, 140, 40);
+          cfg.bridge.onObjective?.(this.lit.size, L.altars.length);
+          cfg.bridge.onSay(this.lit.size >= L.altars.length ? "Todos os altares ardem. A arena do chefe se abriu!" : `Altar aceso (${this.lit.size}/${L.altars.length}).`);
+        });
+        this.altarObjs.push(o);
+      });
+      cfg.bridge.onObjective?.(0, L.altars.length);
       // Item caído num canto do mapa (nem toda masmorra tem).
       if (cfg.groundItem) {
         const far = [...L.rooms].slice(1).sort((a, b) => ((a.x0 * 7 + a.y0 * 13 + cfg.seed) % 11) - ((b.x0 * 7 + b.y0 * 13 + cfg.seed) % 11))[0];
@@ -202,6 +217,7 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
     say(t: string) { if (this.time.now - this.lastSay > 1200) { this.lastSay = this.time.now; cfg.bridge.onSay(t); } }
     bump(i: number) {
       if (i < status.cleared) return;
+      if (i === cfg.bossIdx && this.lit.size < L.altars.length) { this.say(`A arena do chefe está selada. Acenda os altares 🗿 (${this.lit.size}/${L.altars.length}).`); return; }
       if (i === status.room && status.phase === "luta") { cfg.bridge.onEncounter(i); return; }
       this.say(status.phase === "escolha" ? "Escolha um caminho antes de seguir." : i === cfg.bossIdx ? "A porta do chefe está selada. Vença os outros primeiro." : "Uma presença dorme aqui. Enfrente o inimigo anterior antes.");
     }
@@ -301,6 +317,7 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
       this.drops = this.drops.filter((dr) => dr.o.active);
       // "Voltar depois": o evento só reabre depois que você se afasta dele.
       if (this.lastEvent >= 0) { const o = this.eventObjs[this.lastEvent]; if (!o || Math.hypot(o.x - this.player.x, o.y - this.player.y) > T * 1.5) this.lastEvent = -1; }
+      for (const o of this.altarObjs) { const ex = Math.floor(o.x / T), ey = Math.floor(o.y / T); o.setAlpha(Math.max(0.15, Math.max(0, 1 - (this.want[ey]?.[ex] ?? 1)) * 1.4)); }
       for (const o of this.eventObjs) { const ex = Math.floor(o.x / T), ey = Math.floor(o.y / T); o.setAlpha(Math.max(0, 1 - (this.want[ey]?.[ex] ?? 1)) * 1.4); }
     }
   }

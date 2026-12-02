@@ -1,6 +1,11 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-02-mapas", date: "2026-12-02", title: "Mapas com propósito", items: [
+    "4 tipos de mapa: Caverna orgânica, Ruínas com salões, Fortaleza em linha até a arena do chefe e Labirinto.",
+    "Objetivo em cada mapa: acenda os altares 🗿 para abrir a arena do chefe.",
+    "Inimigos ficam cada vez mais longe a pé e o chefe espera na maior sala distante.",
+  ] },
   { id: "2026-12-02-run-fix", date: "2026-12-02", title: "Correções da run e da cura", items: [
     "Corações e moedas no chão agora são puxados pelo mascote quando você chega perto (antes era quase impossível pegar).",
     "Primeiro nível da run mais rápido: já na primeira vitória você escolhe um bônus.",

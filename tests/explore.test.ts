@@ -17,3 +17,13 @@ test("visão e vizinhança", () => {
   assert.ok(visible(a.grid, a.start).has(`${a.start.x},${a.start.y}`));
   assert.ok(around(a.grid, a.foes[0], 3).length >= 2);
 });
+
+test("mapas estilo PoE: 4 tipos, tudo alcançável e altares do objetivo", async () => {
+  const { layout } = await import("../src/lib/explore.ts");
+  for (const k of ["labirinto", "ruinas", "caverna", "fortaleza"] as const) for (let seed = 1; seed <= 25; seed++) {
+    const L = layout(seed * 131, 3, 4, k), seen = new Set<string>([`${L.start.x},${L.start.y}`]), q = [L.start];
+    for (let i = 0; i < q.length; i++) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = q[i].x + dx, y = q[i].y + dy; if (L.grid[y]?.[x] === 0 && !seen.has(`${x},${y}`)) { seen.add(`${x},${y}`); q.push({ x, y }); } }
+    assert.equal(L.foes.length, 3); assert.equal(L.kind, k);
+    for (const p of [...L.foes, ...L.altars, ...L.events]) assert.ok(seen.has(`${p.x},${p.y}`), `${k} ${seed}`);
+  }
+});

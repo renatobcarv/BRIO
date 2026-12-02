@@ -15,6 +15,7 @@ import { PixelBg, PixelImg, PixelSprite } from "./pixel-sprite";
 import { BAG } from "@/lib/bag";
 import { Art } from "./art";
 import { modsFor } from "@/lib/modes";
+import { MAP_NAMES, mapKindFor } from "@/lib/explore";
 import { ArenaAir, RageAura, Shadow, SpeechBubble } from "./arena-fx";
 import { DUNGEONS, abyssDepth, getDungeon, heatName, type Stats } from "@/lib/dungeon";
 import { STAGES } from "@/lib/pet";
@@ -96,14 +97,15 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
   // Abismo: cada profundidade tem o seu mapa (3 inimigos, o último é o chefe).
   const depthIdx = isAbyss ? Math.floor(s.room / 3) : 0;
   const dashCfg = useMemo<DashConfig>(() => ({
-    seed: (run.seed + depthIdx * 7919) >>> 0, floor: d.id, petUrl: `/mascotes/${speciesOf(pet.species).key}/${STAGES[run.stage].key}.webp`,
+    seed: (run.seed + depthIdx * 7919) >>> 0, floor: d.id, mapKind: mapKindFor(d.id, (run.seed + depthIdx * 7919) >>> 0), petUrl: `/mascotes/${speciesOf(pet.species).key}/${STAGES[run.stage].key}.webp`,
     events: depthIdx === 0 ? evList.map((k) => ({ icon: EVENTS[k].icon })) : [], groundItem: depthIdx === 0 && groundItem(run.seed), roomText: ROOM_TEXT[d.id] ?? [],
     foeUrls: (isAbyss ? d.rooms.slice(depthIdx * 3, depthIdx * 3 + 3) : d.rooms).map((r) => `/bestiario/${r.beast}.webp`), bossIdx: isAbyss ? 2 : d.rooms.length - 1, minionUrl: `/bestiario/${d.rooms[0].beast}.webp`, minionUrls: [...new Set(DUNGEONS.filter((x) => x.id <= d.id).flatMap((x) => x.rooms.filter((r) => !r.boss).map((r) => r.beast)))].map((b) => `/bestiario/${b}.webp`),
-    bridge: { onEncounter: () => { sfx("charge"); setEngaged(true); }, onPick: (k) => actRef.current(k as ChoiceKey), onSay: (t) => setSay(t), onMinion: () => sfx("hit"), onHurt: () => fieldRef.current("m"), onLoot: (k) => fieldRef.current(k), onEvent: (i) => { sfx("step"); setEvOpen(i); } },
+    bridge: { onEncounter: () => { sfx("charge"); setEngaged(true); }, onPick: (k) => actRef.current(k as ChoiceKey), onSay: (t) => setSay(t), onMinion: () => sfx("hit"), onHurt: () => fieldRef.current("m"), onLoot: (k) => fieldRef.current(k), onObjective: (a, b) => { setObj({ done: a, total: b }); if (a > 0) sfx(a >= b ? "victory" : "heal"); }, onEvent: (i) => { sfx("step"); setEvOpen(i); } },
   }), [run.seed, run.stage, pet.species, d.rooms, d.id, evList, depthIdx, isAbyss]);
   const [engaged, setEngaged] = useState(false);
   const [rollId, setRollId] = useState(0);
   const [lvFlash, setLvFlash] = useState(0);
+  const [obj, setObj] = useState<{ done: number; total: number } | null>(null);
   const [bj, setBj] = useState<{ v: number; pot: number; bust: boolean; id: number } | null>(null);
   const [bjd, setBjd] = useState<{ dealer: number; bust: boolean; result: string; id: number } | null>(null);
   const [fx, setFx] = useState<{ a: ActKey; id: number } | null>(null);
@@ -315,6 +317,11 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
             <div className="flex justify-between text-[11px]"><span>❤ {pet.name}</span><span className="font-mono">{s.pet.hp}/{s.pet.max}</span></div>
             <div className="mt-1 h-2 overflow-hidden rounded-full bg-white/10"><motion.i className="block h-full rounded-full" animate={{ width: `${(s.pet.hp / s.pet.max) * 100}%` }} style={{ background: s.pet.hp < s.pet.max * 0.3 ? RED : GREEN }} /></div>
             <p className="mt-1 text-[10px] text-white/50">Encostar nos bichos tira vida · ⚡ investida derruba</p>
+            <div className="mt-2 border-t border-white/10 pt-2">
+              <p className="text-[10px] font-bold tracking-[.2em] text-white/45">🗺️ {MAP_NAMES[mapKindFor(d.id, (run.seed + depthIdx * 7919) >>> 0)].toUpperCase()}</p>
+              {obj && obj.total > 0 && <p className="mt-0.5 text-[12px]" style={{ color: obj.done >= obj.total ? "#30d158" : "#ffd78d" }}>{obj.done >= obj.total ? "✓ Arena do chefe aberta" : `🗿 Acenda os altares: ${obj.done}/${obj.total}`}</p>}
+              <p className="text-[11px] text-white/55">{s.phase === "luta" ? (d.rooms[s.room]?.boss ? "👑 Derrote o chefe" : "⚔️ Encontre o próximo inimigo") : s.phase === "escolha" ? "Escolha o caminho" : ""}</p>
+            </div>
           </div>}
           {exploring && <div className="pointer-events-none absolute left-1/2 top-16 z-10 -translate-x-1/2">{pops$("pet")}</div>}
           <Dash key={depthIdx} cfg={dashCfg} apiRef={dash} paused={!exploring} onReady={() => setDashReady((n) => n + 1)} />
