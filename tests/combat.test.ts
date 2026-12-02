@@ -111,3 +111,13 @@ test("mochila: usar item não gasta turno e só se tiver", async () => {
   assert.equal(step(a, "use:pocao_g", st, 2, d).s, a);
   const b = step(a, "use:bomba", st, 2, d).s; assert.ok(b.foe.hp < a.foe.hp);
 });
+
+test("vinte-e-um muda de regra: clássico, fogo, alvo do chefe e mesa", async () => {
+  const { startState, step, bjRule } = await import("../src/lib/combat.ts");
+  const st = petStats(5, 20000);
+  const s1 = startState(st, st.maxHp, DUNGEONS[0], 3); assert.equal(bjRule(s1, DUNGEONS[0]).key, "classico");
+  const s7 = startState(st, st.maxHp, DUNGEONS[6], 3); assert.equal(bjRule(s7, DUNGEONS[6]).key, "fogo");
+  let b = startState(st, st.maxHp, DUNGEONS[0], 3); b = step(b, "atacar", st, 5, DUNGEONS[0]).s;
+  for (let i = 0; i < 5 && b.phase !== "luta"; i++) b = step(b, "descansar", st, 5, DUNGEONS[0]).s;
+  if (b.foe.boss) { const r = bjRule(b, DUNGEONS[0]); assert.equal(r.key, "alvo"); assert.ok(r.target >= 17 && r.target <= 24); b.foe.enraged = true; assert.equal(bjRule(b, DUNGEONS[0]).key, "mesa"); }
+});

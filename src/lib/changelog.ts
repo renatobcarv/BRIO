@@ -1,6 +1,13 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-02-21-regras", date: "2026-12-02", title: "Vinte-e-um com regras novas", items: [
+    "🎰 Inimigos comuns: vinte-e-um clássico.",
+    "🔥 Dados de Fogo (Forja, Deserto, Vulcão e Abismo a partir da Brasa): d8, sobe mais rápido, estourar queima 14%, 21 exato vale 3,2×.",
+    "🎯 Alvo Móvel nos chefes: o alvo é de 17 a 24, diferente a cada chefe.",
+    "🃏 Mesa do Chefe na fúria: o chefe puxa dados contra você ao cobrar. Ganhe a mão para bater mais forte.",
+    "O painel pega fogo em pixel art conforme o perigo.",
+  ] },
   { id: "2026-12-02-pixel", date: "2026-12-02", title: "Pixel art no jogo e checkpoints no Abismo", items: [
     "Mascote, inimigos e chefes agora são pixel art no mapa e na luta; as artes pintadas ficam no painel.",
     "Abismo: cada descida recomeça, mas o recorde fica. Comece na profundidade 1 ou num checkpoint já alcançado (5, 10, 15…).",

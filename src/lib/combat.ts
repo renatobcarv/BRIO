@@ -66,12 +66,12 @@ export type State = {
   intent: Intent; gold: number; cleared: number; seedState: number; seed0: number; path: ChoiceKey[];
   /** Eventos já resolvidos (índice no mapa) e o bônus de crítico ganho neles. */
   used: number[]; critBuff: number; found: number; ally: boolean; skills: string[];
-  die: number; rerolls: number; mods: Mods; bag: Record<string, number>; pot: number; tally: { d20: number; potion: number; bust: number; jackpot: number; hits: number }; regen: number; toxin: number; counter: boolean; rally: number; field: { m: number; k: number; h: number; i: number };
+  die: number; rerolls: number; mods: Mods; bag: Record<string, number>; pot: number; bjTarget: number; tally: { d20: number; potion: number; bust: number; jackpot: number; hits: number }; regen: number; toxin: number; counter: boolean; rally: number; field: { m: number; k: number; h: number; i: number };
 };
 export type Ev =
   | { k: "dmg"; to: "pet" | "foe"; v: number; crit?: boolean; blocked?: number } | { k: "heal"; v: number } | { k: "block"; to: "pet" | "foe"; v: number }
   | { k: "status"; to: "pet" | "foe"; s: "sangramento" | "fraqueza" | "atordoado" | "esquiva" | "fúria" } | { k: "miss"; to: "pet" | "foe" }
-  | { k: "say"; t: string } | { k: "room"; i: number } | { k: "defeat"; who: "pet" | "foe" } | { k: "gold"; v: number } | { k: "fx"; a: ActKey } | { k: "roll"; v: number } | { k: "phase2" } | { k: "line"; t: string } | { k: "bj"; v: number; pot: number; bust?: boolean } | { k: "ally"; v: number; name: string };
+  | { k: "say"; t: string } | { k: "room"; i: number } | { k: "defeat"; who: "pet" | "foe" } | { k: "gold"; v: number } | { k: "fx"; a: ActKey } | { k: "roll"; v: number } | { k: "phase2" } | { k: "line"; t: string } | { k: "bj"; v: number; pot: number; bust?: boolean } | { k: "bjd"; dealer: number; bust: boolean; result: "ganhou" | "perdeu" | "empate" } | { k: "ally"; v: number; name: string };
 
 function next(seed: number) { const a = (seed + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return { v: ((t ^ (t >>> 14)) >>> 0) / 4294967296, s: a }; }
 
@@ -86,14 +86,16 @@ function enterRoom(s: State, d: Dungeon, i: number): State {
   const f = d.rooms[i];
   const mm = s.mods ?? NO_MODS, fhp = Math.round(f.hp * mm.foe);
   const foe = { hp: fhp, max: fhp, atk: Math.round(f.atk * mm.foeAtk), def: f.def, name: f.name, beast: f.beast, boss: !!f.boss, block: 0, bleed: 0, weak: 0, stun: 0 };
-  const r = next(s.seedState);
-  return { ...s, seedState: r.s, die: 1 + Math.floor(r.v * 20), room: i, phase: "luta", turn: 0, foe, charged: false, intent: intentFor(f, 0, foe.atk, false), pet: { ...s.pet, block: 0, weak: 0 } };
+  const r = next(s.seedState), r2 = next(r.s);
+  // Alvo do vinte-e-um do chefe: muda a cada luta (17 a 24).
+  const bjTarget = f.boss ? 17 + Math.floor(r2.v * 8) : 21;
+  return { ...s, pot: 0, bjTarget, seedState: r2.s, die: 1 + Math.floor(r.v * 20), room: i, phase: "luta", turn: 0, foe, charged: false, intent: intentFor(f, 0, foe.atk, false), pet: { ...s.pet, block: 0, weak: 0 } };
 }
 
 /** Estado inicial da masmorra. */
 export function startState(stats: Stats, hp: number, d: Dungeon, seed: number, ally = false, skills: string[] = [], mods: Mods = NO_MODS): State {
   const base: State = { room: 0, phase: "luta", win: false, turn: 0, pet: { hp: Math.max(1, Math.min(stats.maxHp, hp)), max: stats.maxHp, block: 0, bleed: 0, weak: 0, stun: 0 },
-    foe: null as never, cds: {}, potion: true, legend: true, dodge: false, buff: 0, charged: false, intent: null as never, gold: 0, cleared: 0, seedState: seed >>> 0, seed0: seed >>> 0, path: [], used: [], critBuff: 0, found: 0, ally, skills, regen: 0, toxin: 0, counter: false, rally: 0, field: { m: 0, k: 0, h: 0, i: 0 }, die: 10, rerolls: 3, mods, bag: { ...(mods.bag ?? {}) }, pot: 0, tally: { d20: 0, potion: 0, bust: 0, jackpot: 0, hits: 0 } };
+    foe: null as never, cds: {}, potion: true, legend: true, dodge: false, buff: 0, charged: false, intent: null as never, gold: 0, cleared: 0, seedState: seed >>> 0, seed0: seed >>> 0, path: [], used: [], critBuff: 0, found: 0, ally, skills, regen: 0, toxin: 0, counter: false, rally: 0, field: { m: 0, k: 0, h: 0, i: 0 }, die: 10, rerolls: 3, mods, bag: { ...(mods.bag ?? {}) }, pot: 0, bjTarget: 21, tally: { d20: 0, potion: 0, bust: 0, jackpot: 0, hits: 0 } };
   return enterRoom(base, d, 0);
 }
 export const available = (s: State, stage: number) => ACTS.filter((a) => a.stage <= stage || (s.skills ?? []).includes(a.key)).map((a) => ({ ...a, ready: (a.key !== "cobrar" || (s.pot ?? 0) > 0) && (a.key !== "pocao" || s.potion) && (a.key !== "lendario" || s.legend) && !(s.cds[a.key] ?? 0), left: s.cds[a.key] ?? 0 }));
@@ -124,8 +126,9 @@ export function step(s0: State, act: ActKey | ChoiceKey | EventAct | FieldAct | 
   // Vinte-e-um: puxe dados de 6 lados; passou de 21, estoura (perde a aposta e leva dano). Cobrar vira golpe.
   if (act === "bj") {
     if (s.phase !== "luta") return { s: s0, ev };
-    const r = next(s.seedState); s.seedState = r.s; const v = 1 + Math.floor(r.v * 6); s.pot += v;
-    if (s.pot > 21) { const dmg = Math.max(1, Math.round(s.pet.max * 0.08)); s.pet.hp = Math.max(1, s.pet.hp - dmg); ev.push({ k: "bj", v, pot: s.pot, bust: true }, { k: "dmg", to: "pet", v: dmg }, { k: "say", t: `Estourou com ${s.pot}! A aposta voltou contra você.` }); s.pot = 0; s.tally.bust++; }
+    const rule = bjRule(s, d), sides = rule.fire ? 8 : 6, target = rule.target;
+    const r = next(s.seedState); s.seedState = r.s; const v = 1 + Math.floor(r.v * sides); s.pot += v;
+    if (s.pot > target) { const dmg = Math.max(1, Math.round(s.pet.max * (rule.fire ? 0.14 : 0.08))); s.pet.hp = Math.max(1, s.pet.hp - dmg); ev.push({ k: "bj", v, pot: s.pot, bust: true }, { k: "dmg", to: "pet", v: dmg }, { k: "say", t: `Estourou com ${s.pot}! A aposta voltou contra você.` }); s.pot = 0; s.tally.bust++; }
     else ev.push({ k: "bj", v, pot: s.pot });
     return { s, ev };
   }
@@ -171,7 +174,19 @@ export function step(s0: State, act: ActKey | ChoiceKey | EventAct | FieldAct | 
   else if (act === "garras") { hit(0.8); s.foe.bleed = 3; ev.push({ k: "status", to: "foe", s: "sangramento" }); }
   else if (act === "sombra") { s.dodge = true; s.foe.stun = 1; ev.push({ k: "status", to: "pet", s: "esquiva" }, { k: "status", to: "foe", s: "atordoado" }); }
   else if (act === "lendario") { hit(3.2); s.legend = false; }
-  else if (act === "cobrar") { const pot = s.pot; s.pot = 0; if (pot === 21) { s.tally.jackpot++; ev.push({ k: "say", t: "VINTE-E-UM! Golpe devastador." }); } hit(pot === 21 ? 2.8 : pot / 12); }
+  else if (act === "cobrar") {
+    const rule = bjRule(s, d), pot = s.pot, target = rule.target; s.pot = 0;
+    let mult = pot === target ? (rule.fire ? 3.2 : 2.8) : pot / (rule.fire ? 11 : 12);
+    if (pot === target) { s.tally.jackpot++; ev.push({ k: "say", t: target === 21 ? "VINTE-E-UM! Golpe devastador." : `ALVO EXATO (${target})! Golpe devastador.` }); }
+    if (rule.dealer) {
+      // Mesa do Chefe: ele puxa dados até chegar perto do alvo; comparam-se as mãos.
+      let dealer = 0; while (dealer < target - 4) { const q = next(s.seedState); s.seedState = q.s; dealer += 1 + Math.floor(q.v * 6); }
+      const bust = dealer > target, res = bust || pot > dealer ? "ganhou" : pot < dealer ? "perdeu" : "empate";
+      mult *= res === "ganhou" ? (bust ? 1.6 : 1.4) : res === "perdeu" ? 0.5 : 1;
+      ev.push({ k: "bjd", dealer, bust, result: res });
+    }
+    hit(mult);
+  }
   else if (act === "regenerar") { const h = Math.round(s.pet.max * 0.12 * (s.mods?.heal ?? 1)); s.pet.hp = Math.min(s.pet.max, s.pet.hp + h); s.regen = 3; ev.push({ k: "heal", v: h }); }
   else if (act === "toxina") { hit(0.6); s.toxin = 4; ev.push({ k: "say", t: `${s.foe.name} foi envenenado.` }); }
   else if (act === "contra") { s.pet.block = Math.round(s.intent.dmg * s.intent.hits * 0.5); s.counter = true; ev.push({ k: "block", to: "pet", v: s.pet.block }); }
@@ -377,3 +392,15 @@ export const BOSS_LINES: Partial<Record<BeastId, [string, string, string]>> = {
   escorpiao: ["O sol já te cansou. Eu espero.", "Ferrão erguido! Agora!", "A areia… me cobre."],
   draco: ["Você chegou ao coração do fogo.", "ERUPÇÃO!", "As brasas… se apagam."],
 };
+
+/** Regra do vinte-e-um conforme o inimigo e o lugar. */
+export type BjRule = { key: "classico" | "alvo" | "mesa" | "fogo"; name: string; desc: string; target: number; fire: boolean; dealer: boolean };
+export function bjRule(s: State, d: Dungeon): BjRule {
+  const abyssHeat = d.id > 100 ? Math.floor((d.id - 100 + Math.floor(s.room / 3) - 1) / 3) : 0;
+  const fire = (d.id >= 7 && d.id <= 12 && d.id !== 9 && d.id !== 10) || abyssHeat >= 1;
+  const target = s.bjTarget ?? 21;
+  if (s.foe.boss && s.foe.enraged) return { key: "mesa", name: "Mesa do Chefe", desc: `O chefe puxa dados contra você ao cobrar. Ganhe a mão: ×1,4 (×1,6 se ele estourar). Perca: metade. Alvo ${target}.`, target, fire, dealer: true };
+  if (s.foe.boss) return { key: "alvo", name: "Alvo Móvel", desc: `Neste chefe o alvo é ${target}, não 21. Passou de ${target}, estoura.`, target, fire, dealer: false };
+  if (fire) return { key: "fogo", name: "Dados de Fogo", desc: "Dados de 8 lados: sobe mais rápido e queima mais (estourar tira 14%). 21 exato: 3,2×.", target: 21, fire: true, dealer: false };
+  return { key: "classico", name: "Vinte-e-um", desc: "Puxe dados de 6 até chegar perto de 21. Cobre para atacar. 21 exato: 2,8×.", target: 21, fire: false, dealer: false };
+}

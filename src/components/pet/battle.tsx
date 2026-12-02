@@ -6,9 +6,10 @@ import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from 
 import { finishDungeon } from "@/app/(app)/mascote-actions";
 import { CreaturePortrait } from "@/components/body/creature-portrait";
 import { PetPortrait } from "./portrait";
-import { ACTS, CHOICES, EVENTS, ROOM_TEXT, BOSS_LINES, available, groundItem, eventsFor, offers, startState, step, type ActKey, type ChoiceKey, type EventAct, type FieldAct, type Ev, type State } from "@/lib/combat";
+import { ACTS, CHOICES, EVENTS, ROOM_TEXT, BOSS_LINES, bjRule, available, groundItem, eventsFor, offers, startState, step, type ActKey, type ChoiceKey, type EventAct, type FieldAct, type Ev, type State } from "@/lib/combat";
 import { SkillFx } from "./skill-fx";
 import { TurnDie } from "./turn-die";
+import { PixelFire } from "./pixel-fire";
 import { PixelBg, PixelSprite } from "./pixel-sprite";
 import { BAG } from "@/lib/bag";
 import { Art } from "./art";
@@ -80,6 +81,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
   const [engaged, setEngaged] = useState(false);
   const [rollId, setRollId] = useState(0);
   const [bj, setBj] = useState<{ v: number; pot: number; bust: boolean; id: number } | null>(null);
+  const [bjd, setBjd] = useState<{ dealer: number; bust: boolean; result: string; id: number } | null>(null);
   const [fx, setFx] = useState<{ a: ActKey; id: number } | null>(null);
   const sRef = useRef(s); sRef.current = s;
   const resultRef = useRef(result); resultRef.current = result;
@@ -125,6 +127,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
         setPops((x) => [...x, p]); setTimeout(() => setPops((x) => x.filter((y) => y.id !== p.id)), 1100);
         await new Promise((r) => setTimeout(r, 200));
       } else if (e.k === "bj") { sfx(e.bust ? "hurt" : "click"); setBj({ v: e.v, pot: e.pot, bust: !!e.bust, id: ++popId.current }); await new Promise((r) => setTimeout(r, 250)); }
+      else if (e.k === "bjd") { sfx(e.result === "ganhou" ? "loot" : "hurt"); setBjd({ ...e, id: ++popId.current }); setTimeout(() => setBjd(null), 2600); await new Promise((r) => setTimeout(r, 700)); }
       else if (e.k === "ally") { const p = { id: ++popId.current, side: "foe" as const, text: `🐾 ${e.name}`, color: "#7ee787", big: false }; setPops((x) => [...x, p]); setTimeout(() => setPops((x) => x.filter((y) => y.id !== p.id)), 1100); await new Promise((r) => setTimeout(r, 200)); }
       else if (e.k === "line") { speak(e.t); await new Promise((r) => setTimeout(r, 700)); }
       else if (e.k === "phase2") { sfx("charge"); bossMusicRage(); if (!reduce) { setCritFlash((n) => n + 1); shake.start({ x: [0, -16, 14, -10, 8, -4, 0], transition: { duration: 0.6 } }); } await new Promise((r) => setTimeout(r, 650)); }
@@ -377,13 +380,20 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
                 className="flex items-center gap-1 rounded-lg border border-white/15 bg-black/60 px-2.5 py-1.5 text-[12px] font-semibold disabled:opacity-40">
                 <Art src={`/mochila/${b.key}.webp`} className="h-5 w-5 object-contain" fallback={<span>{b.icon}</span>} />{b.name}<span className="rounded bg-white/10 px-1 text-[10px]">×{s.bag[b.key]}</span></motion.button>))}
           </div>}
-          <div className="mb-3 flex items-center justify-center gap-2 rounded-xl border border-[#ffd60a33] bg-[#ffd60a0d] px-3 py-2">
-            <span className="text-[12px] font-bold text-[#ffd60a]">🎰 Vinte-e-um</span>
-            <motion.span key={bj?.id ?? 0} initial={{ scale: 1.6 }} animate={{ scale: 1 }} className={`min-w-14 rounded-lg px-2 py-1 text-center font-display text-xl ${bj?.bust ? "bg-[#ff453a] text-black" : (s.pot ?? 0) === 21 ? "bg-[#ffd60a] text-black" : "bg-black/50"}`}>{bj?.bust ? "💥" : s.pot ?? 0}<span className="text-[11px] opacity-60">/21</span></motion.span>
-            {bj && !bj.bust && <span className="text-[11px] text-white/60">+{bj.v}</span>}
-            <button className="rounded-lg border border-white/15 bg-black/50 px-3 py-1.5 text-[12px] font-bold disabled:opacity-40" disabled={busy} onClick={() => act("bj")}>Puxar 🎲</button>
-            <button className="rounded-lg bg-[#ffd60a] px-3 py-1.5 text-[12px] font-bold text-black disabled:opacity-40" disabled={busy || !(s.pot > 0)} onClick={() => act("cobrar")}>Cobrar</button>
-          </div>
+          {(() => { const rule = bjRule(s, d), hot = rule.fire || rule.dealer, col = rule.dealer ? "#ff453a" : rule.fire ? "#ff7a1a" : rule.key === "alvo" ? "#bf5af2" : "#ffd60a"; return (
+          <div className="relative mb-3 overflow-hidden rounded-xl border px-3 py-2" style={{ borderColor: col + "55", background: col + "10" }}>
+            {(hot || rule.key === "alvo") && <PixelFire heat={rule.dealer ? 0.95 : rule.fire ? 0.75 : 0.4} w={96} h={20} className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 w-full opacity-60" />}
+            <div className="relative flex flex-wrap items-center justify-center gap-2">
+              <span className="text-[12px] font-bold" style={{ color: col }} title={rule.desc}>{rule.dealer ? "🃏" : rule.fire ? "🔥" : rule.key === "alvo" ? "🎯" : "🎰"} {rule.name}</span>
+              <motion.span key={bj?.id ?? 0} initial={{ scale: 1.6 }} animate={{ scale: 1 }} className={`min-w-16 rounded-lg px-2 py-1 text-center font-display text-xl ${bj?.bust ? "bg-[#ff453a] text-black" : (s.pot ?? 0) === rule.target ? "bg-[#ffd60a] text-black" : "bg-black/60"}`}>{bj?.bust ? "💥" : s.pot ?? 0}<span className="text-[11px] opacity-60">/{rule.target}</span></motion.span>
+              {bj && !bj.bust && <span className="text-[11px] text-white/70">+{bj.v}{rule.fire ? " (d8)" : ""}</span>}
+              <button className="rounded-lg border border-white/15 bg-black/60 px-3 py-1.5 text-[12px] font-bold disabled:opacity-40" disabled={busy} onClick={() => act("bj")}>Puxar 🎲</button>
+              <button className="rounded-lg px-3 py-1.5 text-[12px] font-bold text-black disabled:opacity-40" style={{ background: col }} disabled={busy || !(s.pot > 0)} onClick={() => act("cobrar")}>Cobrar</button>
+            </div>
+            <p className="relative mt-1 text-center text-[10.5px] text-white/60">{rule.desc}</p>
+            <AnimatePresence>{bjd && <motion.p key={bjd.id} initial={{ y: 8, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ opacity: 0 }} className="relative mt-1 text-center text-[12px] font-bold" style={{ color: bjd.result === "ganhou" ? "#30d158" : bjd.result === "perdeu" ? "#ff453a" : "#fff" }}>
+              🃏 Chefe: {bjd.dealer}{bjd.bust ? " (estourou!)" : ""} · você {bjd.result === "ganhou" ? "ganhou a mão" : bjd.result === "perdeu" ? "perdeu a mão" : "empatou"}</motion.p>}</AnimatePresence>
+          </div>); })()}
           <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
             {available(s, run.stage).filter((a) => a.key !== "cobrar").map((a) => {
               const meta = ACTS.find((x) => x.key === a.key)!;
