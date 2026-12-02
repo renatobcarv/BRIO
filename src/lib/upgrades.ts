@@ -19,4 +19,4 @@ export function applyTraining(s: Stats, t: Training | undefined): Stats {
 }
 
 /** Habilidades à venda: liberam antes da fase do mascote chegar lá. */
-export const SKILL_PRICE: Record<string, number> = { investida: 250, rugido: 500, garras: 1000, sombra: 1800, lendario: 3500 };
+export const SKILL_PRICE: Record<string, number> = { investida: 250, rugido: 500, garras: 1000, sombra: 1800, lendario: 3500, regenerar: 600, toxina: 800, contra: 900, rajada: 1200, grito: 1500 };

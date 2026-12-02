@@ -8,17 +8,37 @@ import { layout, type Layout, type Pt } from "@/lib/explore";
 
 type PhaserT = typeof PhaserNS;
 export type Bridge = {
-  onEncounter: (i: number) => void; onPick: (k: string) => void; onSay: (t: string) => void; onMinion?: () => void; onEvent?: (i: number) => void;
+  onEncounter: (i: number) => void; onPick: (k: string) => void; onSay: (t: string) => void; onMinion?: () => void; onHurt?: () => void; onLoot?: (k: "k" | "h" | "i") => void; onEvent?: (i: number) => void;
 };
 export type DashConfig = {
   seed: number; floor: number; petUrl: string; foeUrls: string[]; bossIdx: number; minionUrl: string; minionUrls?: string[];
-  events: { icon: string }[]; roomText: string[];
+  events: { icon: string }[]; roomText: string[]; groundItem?: boolean;
   bridge: Bridge;
 };
 export type DashApi = { setStatus: (s: { phase: string; room: number; cleared: number; choices: { k: string; icon: string }[]; used: number[] }) => void; attack: () => void; joystick: (x: number, y: number) => void; pause: (p: boolean) => void; destroy: () => void };
 
 const T = 16, SPEED = 125, ATTACK_SPEED = 500, ATTACK_MS = 165, STAGGER_MS = 200, STAGGER_SPEED = 100, COOLDOWN = ATTACK_MS * 2;
 const RADIUS = 7, FOG = 0.8, DROPOFF = [0.7, 0.6, 0.3, 0.1], ALPHA_PER_MS = 0.004;
+
+/** Criaturas em pixel art desenhadas em código (no espírito das gosmas do Dungeon Dash, MIT; arte própria do BRIO). */
+const CRITTERS = ["gosma", "morcego", "rato", "besouro"] as const;
+const SPRITES: Record<(typeof CRITTERS)[number], { pal: Record<string, string>; px: string[] }> = {
+  gosma: { pal: { a: "#2f8f3a", b: "#55c85f", c: "#a8f0ae", e: "#0b0b0d" }, px: [
+    "............", "....aaaa....", "...abbbba...", "..abbcbbba..", ".abbbbbbbba.", ".abebbbbeba.", "abbebbbbebba", "abbbbbbbbbba", "abbbbeebbbba", ".abbbbbbbba.", "..aaaaaaaa..", "............"] },
+  morcego: { pal: { a: "#3a2a4a", b: "#6b4f85", e: "#ff453a" }, px: [
+    "............", "a..........a", "aa...aa...aa", "aba.abba.aba", "abbaabbaabba", "abbbbbbbbbba", ".abbebbebba.", "..abbbbbba..", "...abbbba...", "....a..a....", "............", "............"] },
+  rato: { pal: { a: "#4a3f36", b: "#8a7a6a", c: "#e8a0a0", e: "#0b0b0d" }, px: [
+    "............", "............", ".cc.........", "cbbc........", "cbbbbbbbb...", ".bebbbbbbb..", ".bbbbbbbbba.", "..bbbbbbbbaa", "...a..a...a.", "............", "............", "............"] },
+  besouro: { pal: { a: "#1a2a3a", b: "#2f5a7a", c: "#6fb0d8", e: "#ffd60a" }, px: [
+    "............", "...a....a...", "....a..a....", "...aaaaaa...", "..abebbeba..", "..abbcbbba..", ".abbbcbbbba.", ".abbbcbbbba.", ".abbbcbbbba.", "..abbcbbba..", "...aaaaaa...", "............"] },
+};
+function makeCritters(scene: PhaserNS.Scene) {
+  for (const k of CRITTERS) {
+    const sp = SPRITES[k], c = scene.textures.createCanvas(`px-${k}`, 12, 12)!, g = c.getContext();
+    sp.px.forEach((row, y) => [...row].forEach((ch, x) => { const col = sp.pal[ch]; if (col) { g.fillStyle = col; g.fillRect(x, y, 1, 1); } }));
+    c.refresh();
+  }
+}
 
 /** Desenha o tileset no canvas: chão (2 variações), topo de parede, face de parede, preto (névoa). */
 function makeTiles(scene: PhaserNS.Scene) {
@@ -46,7 +66,7 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
   class DungeonScene extends Phaser.Scene {
     player!: PhaserNS.Physics.Arcade.Sprite; body!: PhaserNS.Physics.Arcade.Body;
     keys!: Record<string, PhaserNS.Input.Keyboard.Key>;
-    attackUntil = 0; lockedUntil = 0; staggerUntil = 0; staggered = false; attacking = false;
+    attackUntil = 0; hurtUntil = 0; lockedUntil = 0; staggerUntil = 0; staggered = false; attacking = false;
     trail!: PhaserNS.GameObjects.Particles.ParticleEmitter;
     fog!: PhaserNS.Tilemaps.TilemapLayer; seen: boolean[][] = []; want: number[][] = []; mrpas!: Mrpas; last = { x: -1, y: -1 };
     foes: PhaserNS.Physics.Arcade.Sprite[] = []; minions!: PhaserNS.Physics.Arcade.Group; choiceObjs: PhaserNS.GameObjects.Text[] = [];
@@ -64,7 +84,7 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
       this.load.on("loaderror", () => { /* arte ainda não existe: usa o desenho em código */ });
     }
     create() {
-      makeTiles(this);
+      makeCritters(this); makeTiles(this);
       const data = L.grid.map((row, y) => row.map((c, x) => (c === 0 ? (x * 7 + y * 3) % 5 === 0 ? 1 : 0 : L.grid[y + 1]?.[x] === 0 ? 3 : 2)));
       const map = this.make.tilemap({ data, tileWidth: T, tileHeight: T });
       const ts = map.addTilesetImage("dd-tiles")!;
@@ -79,7 +99,7 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
       // Herói = o mascote.
       const s = L.start;
       this.player = this.physics.add.sprite(s.x * T + T / 2, s.y * T + T / 2, "pet");
-      this.player.setDisplaySize(20, 20); this.player.setDepth(5);
+      this.player.setDisplaySize(24, 24); this.player.setDepth(5);
       this.body = this.player.body as PhaserNS.Physics.Arcade.Body; this.body.setSize(this.player.width * 0.45, this.player.height * 0.4).setOffset(this.player.width * 0.28, this.player.height * 0.55);
       this.trail = this.add.particles(0, 0, "pet", { alpha: { start: 0.6, end: 0 }, scale: { start: 20 / this.player.width, end: 20 / this.player.width }, lifespan: 200, blendMode: "ADD", follow: this.player, frequency: 20, emitting: false });
       this.trail.setDepth(4);
@@ -87,7 +107,7 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
 
       // Inimigos do andar (abrem a batalha por turnos).
       L.foes.forEach((f, i) => {
-        const sp = this.physics.add.sprite(f.x * T + T / 2, f.y * T + T / 2, `foe${i}`); const size = i === cfg.bossIdx ? 34 : 24;
+        const sp = this.physics.add.sprite(f.x * T + T / 2, f.y * T + T / 2, `foe${i}`); const size = i === cfg.bossIdx ? 46 : 30;
         sp.setDisplaySize(size, size).setImmovable(true).setDepth(6); sp.setData("idx", i);
         this.tweens.add({ targets: sp, y: sp.y - 2, yoyo: true, repeat: -1, duration: 900 + i * 120, ease: "Sine.inOut" });
         this.foes.push(sp);
@@ -99,8 +119,8 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
       let k = 0;
       for (let y = 1; y < L.h - 1 && k < 14; y++) for (let x = 1; x < L.w - 1 && k < 14; x++) {
         if (L.grid[y][x] !== 0 || (x * 13 + y * 7 + cfg.seed) % 37 !== 0 || Math.abs(x - s.x) + Math.abs(y - s.y) < 6) continue;
-        const m = this.minions.create(x * T + T / 2, y * T + T / 2, (cfg.minionUrls?.length ? `minion${Math.floor(Math.random() * cfg.minionUrls.length)}` : "minion")) as PhaserNS.Physics.Arcade.Sprite;
-        m.setDisplaySize(13, 13).setDepth(5); (m.body as PhaserNS.Physics.Arcade.Body).setImmovable(true); k++;
+        const m = this.minions.create(x * T + T / 2, y * T + T / 2, `px-${CRITTERS[Math.floor(Math.random() * CRITTERS.length)]}`) as PhaserNS.Physics.Arcade.Sprite;
+        m.setDisplaySize(16, 16).setDepth(5); (m.body as PhaserNS.Physics.Arcade.Body).setImmovable(true); k++;
       }
       this.physics.add.collider(this.minions, ground);
       this.physics.add.collider(this.player, this.minions, (_p, m) => this.hitMinion(m as PhaserNS.Physics.Arcade.Sprite));
@@ -114,6 +134,14 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
         this.physics.add.overlap(this.player, o, () => { if (!status.used.includes(i) && this.lastEvent !== i) { this.lastEvent = i; cfg.bridge.onEvent?.(i); } });
         this.eventObjs.push(o);
       });
+      // Item caído num canto do mapa (nem toda masmorra tem).
+      if (cfg.groundItem) {
+        const far = [...L.rooms].slice(1).sort((a, b) => ((a.x0 * 7 + a.y0 * 13 + cfg.seed) % 11) - ((b.x0 * 7 + b.y0 * 13 + cfg.seed) % 11))[0];
+        if (far) { const gx = far.x1 * T, gy = far.y1 * T, o = this.add.text(gx, gy, "🎁", { fontSize: "11px" }).setOrigin(0.5).setDepth(6);
+          this.tweens.add({ targets: o, scale: 1.25, yoyo: true, repeat: -1, duration: 700 });
+          this.physics.add.existing(o, true); this.physics.add.overlap(this.player, o, () => { if (!o.active) return; o.destroy(); cfg.bridge.onLoot?.("i"); });
+          this.eventObjs.push(o); }
+      }
       // Seta que aponta para o inimigo da vez.
       this.arrow = this.add.text(0, 0, "➤", { fontSize: "10px", color: "#ffb21e" }).setOrigin(0.5).setDepth(9);
       const kb = this.input.keyboard!;
@@ -129,10 +157,15 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
     }
     hitMinion(m: PhaserNS.Physics.Arcade.Sprite) {
       if (this.attacking) {
-        const fx = this.add.particles(m.x, m.y, "minion", { speed: { min: 30, max: 90 }, scale: { start: 0.04, end: 0 }, lifespan: 350, quantity: 10, emitting: false }); fx.explode(10);
+        const fx = this.add.particles(m.x, m.y, m.texture.key, { speed: { min: 30, max: 90 }, scale: { start: 0.5, end: 0 }, lifespan: 350, quantity: 10, emitting: false }); fx.explode(10);
         this.time.delayedCall(400, () => fx.destroy());
-        m.destroy(); this.cameras.main.shake(80, 0.002); cfg.bridge.onMinion?.();
-      } else if (this.time.now > this.staggerUntil) { this.staggered = true; this.cameras.main.shake(150, 0.003); this.cameras.main.flash(50, 100, 0, 0); }
+        const mx = m.x, my = m.y; m.destroy(); this.cameras.main.shake(80, 0.002); cfg.bridge.onMinion?.();
+        // O bicho derrubado deixa algo no chão: moeda (ouro) ou coração (vida).
+        const heart = Math.random() < 0.3, o = this.add.text(mx, my, heart ? "❤" : "🪙", { fontSize: "9px", color: "#ff453a" }).setOrigin(0.5).setDepth(6);
+        this.tweens.add({ targets: o, y: my - 3, yoyo: true, repeat: -1, duration: 500 });
+        this.physics.add.existing(o, true);
+        this.time.delayedCall(300, () => this.physics.add.overlap(this.player, o, () => { if (!o.active) return; o.destroy(); cfg.bridge.onLoot?.(heart ? "h" : "k"); }));
+      } else if (this.time.now > this.staggerUntil && this.time.now > this.hurtUntil) { this.hurtUntil = this.time.now + 900; this.staggered = true; this.cameras.main.shake(150, 0.003); this.cameras.main.flash(80, 140, 0, 0); this.tweens.add({ targets: this.player, alpha: 0.3, yoyo: true, repeat: 3, duration: 90 }); cfg.bridge.onHurt?.(); }
     }
     refreshFov() {
       const px = Math.floor(this.player.x / T), py = Math.floor(this.player.y / T);

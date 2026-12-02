@@ -202,13 +202,15 @@ export async function finishDungeon(acts: string[]): Promise<{ error?: string; w
   const { data: cur } = await sb.from("pets").select("dungeon_gold,dungeon_best,bonus_essence,bought").maybeSingle();
   const owned = new Set<string>(((cur?.bought ?? []) as string[]));
   const dropId = s.win ? dungeonDrop(d.id, run.seed, owned) : null;
+  // Item achado no chão do mapa: vale mesmo sem vencer o chefe (você carregou ele até a saída).
+  const groundId = s.field?.i ? dungeonDrop(d.id, (run.seed ^ 0x9e3779b9) >>> 0, new Set([...owned, ...(dropId ? [dropId] : [])])) : null;
   const g = await loadGame(sb, await getSettings(sb), todayISO());
   const goldMult = 1 + (g.dungeon?.gear?.gold ?? 0) / 100 + (run.goldBuff ?? 0);
   const gold = Math.round(r.gold * goldMult);
   const { error } = await sb.from("pets").update({ hp: Math.max(0, r.hp), hp_at: new Date().toISOString(),
     dungeon_gold: Number(cur?.dungeon_gold ?? 0) + gold, bonus_essence: Number(cur?.bonus_essence ?? 0) + r.essence,
     dungeon_best: Math.max(Number(cur?.dungeon_best ?? 0), s.win ? d.id : 0),
-    ...(dropId && !owned.has(dropId) ? { bought: [...owned, dropId] } : {}) }).not("user_id", "is", null);
+    ...((dropId && !owned.has(dropId)) || (groundId && !owned.has(groundId)) ? { bought: [...new Set([...owned, ...(dropId ? [dropId] : []), ...(groundId ? [groundId] : [])])] } : {}) }).not("user_id", "is", null);
   if (error) return { error: error.message };
   const { dungeonRun: _drop, ...rest } = prefs; void _drop;
   // Diário de descobertas: guarda o que foi lido e vivido, e o destino do explorador.
@@ -218,7 +220,7 @@ export async function finishDungeon(acts: string[]): Promise<{ error?: string; w
   rest.descobertas = { lore: [...new Set([...j.lore, ...found.lore])], kinds, explorador } satisfies Journal;
   await sb.from("settings").update({ prefs: rest }).not("id", "is", null);
   revalidatePath("/mascote");
-  const it = dropId ? gearById(dropId) : null;
+  const it = dropId ? gearById(dropId) : groundId ? gearById(groundId) : null;
   return { win: s.win, gold, essence: r.essence, drop: it ? { id: it.id, name: it.name, tier: it.tier } : null };
 }
 

@@ -6,7 +6,8 @@ import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from 
 import { finishDungeon } from "@/app/(app)/mascote-actions";
 import { CreaturePortrait } from "@/components/body/creature-portrait";
 import { PetPortrait } from "./portrait";
-import { ACTS, CHOICES, EVENTS, ROOM_TEXT, available, eventsFor, offers, startState, step, type ActKey, type ChoiceKey, type EventAct, type Ev, type State } from "@/lib/combat";
+import { ACTS, CHOICES, EVENTS, ROOM_TEXT, available, groundItem, eventsFor, offers, startState, step, type ActKey, type ChoiceKey, type EventAct, type FieldAct, type Ev, type State } from "@/lib/combat";
+import { SkillFx } from "./skill-fx";
 import { DUNGEONS, type Stats } from "@/lib/dungeon";
 import { STAGES } from "@/lib/pet";
 import { TIER } from "@/lib/items";
@@ -39,7 +40,7 @@ function Hp({ v, max, color, label }: { v: number; max: number; color: string; l
 export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name: string; species: string }; gear?: WornGear[]; onClose: () => void }) {
   const d = DUNGEONS.find((x) => x.id === run.id)!;
   const [s, setS] = useState<State>(() => startState(run.stats, run.hp, d, run.seed, !!run.ally, run.skills ?? []));
-  const acts = useRef<(ActKey | ChoiceKey | EventAct)[]>([]);
+  const acts = useRef<(ActKey | ChoiceKey | EventAct | FieldAct)[]>([]);
   const [pops, setPops] = useState<Pop[]>([]);
   const [busy, setBusy] = useState(false);
   const [say, setSay] = useState(`${d.rooms[0].name} bloqueia a passagem.`);
@@ -58,11 +59,27 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
   const [evOut, setEvOut] = useState<{ title: string; icon: string; lines: string[] } | null>(null);
   const dashCfg = useMemo<DashConfig>(() => ({
     seed: run.seed, floor: d.id, petUrl: `/mascotes/${speciesOf(pet.species).key}/${STAGES[run.stage].key}.webp`,
-    events: evList.map((k) => ({ icon: EVENTS[k].icon })), roomText: ROOM_TEXT[d.id] ?? [],
+    events: evList.map((k) => ({ icon: EVENTS[k].icon })), groundItem: groundItem(run.seed), roomText: ROOM_TEXT[d.id] ?? [],
     foeUrls: d.rooms.map((r) => `/bestiario/${r.beast}.webp`), bossIdx: d.rooms.length - 1, minionUrl: `/bestiario/${d.rooms[0].beast}.webp`, minionUrls: [...new Set(DUNGEONS.filter((x) => x.id <= d.id).flatMap((x) => x.rooms.filter((r) => !r.boss).map((r) => r.beast)))].map((b) => `/bestiario/${b}.webp`),
-    bridge: { onEncounter: () => { sfx("charge"); setEngaged(true); }, onPick: (k) => actRef.current(k as ChoiceKey), onSay: (t) => setSay(t), onMinion: () => sfx("hit"), onEvent: (i) => { sfx("step"); setEvOpen(i); } },
+    bridge: { onEncounter: () => { sfx("charge"); setEngaged(true); }, onPick: (k) => actRef.current(k as ChoiceKey), onSay: (t) => setSay(t), onMinion: () => sfx("hit"), onHurt: () => fieldRef.current("m"), onLoot: (k) => fieldRef.current(k), onEvent: (i) => { sfx("step"); setEvOpen(i); } },
   }), [run.seed, run.stage, pet.species, d.rooms, d.id, evList]);
   const [engaged, setEngaged] = useState(false);
+  const [fx, setFx] = useState<{ a: ActKey; id: number } | null>(null);
+  const sRef = useRef(s); sRef.current = s;
+  const resultRef = useRef(result); resultRef.current = result;
+  // Exploração: bicho encostou (dano) ou foi derrubado (ouro). Não espera animação: o mapa segue rodando.
+  const fieldAct = (a: FieldAct) => {
+    const cur = sRef.current; if (resultRef.current || cur.phase === "fim") return;
+    const r = step(cur, a, run.stats, run.stage, d); if (r.s === cur || r.ev.length === 0) return;
+    acts.current.push(a); sRef.current = r.s; setS(r.s);
+    for (const e of r.ev) {
+      if (e.k === "say") setSay(e.t);
+      if (e.k === "dmg" || e.k === "gold" || e.k === "heal") { sfx(e.k === "dmg" ? "hurt" : e.k === "heal" ? "heal" : "gold"); const p = { id: ++popId.current, side: "pet" as const, text: e.k === "dmg" ? `-${e.v}` : e.k === "heal" ? `+${e.v} ❤` : `+${e.v} ouro`, color: e.k === "dmg" ? RED : e.k === "heal" ? GREEN : A, big: false };
+        setPops((x) => [...x, p]); setTimeout(() => setPops((x) => x.filter((y) => y.id !== p.id)), 900); }
+    }
+    if (r.s.phase === "fim") { setSay(`${pet.name} caiu diante das criaturas.`); sfx("defeat"); finish(); }
+  };
+  const fieldRef = useRef(fieldAct); fieldRef.current = fieldAct;
   const [dashReady, setDashReady] = useState(0);
   const exploring = !result && !(engaged && s.phase === "luta");
   useEffect(() => setMuted(sfxOff()), []);
@@ -85,7 +102,8 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
         const p = { id: ++popId.current, side, text, color: e.k === "heal" ? GREEN : e.k === "block" ? BLUE : e.k === "gold" ? A : "#d9c3ff" } as Pop;
         setPops((x) => [...x, p]); setTimeout(() => setPops((x) => x.filter((y) => y.id !== p.id)), 1100);
         await new Promise((r) => setTimeout(r, 200));
-      } else if (e.k === "say") { setSay(e.t); if (/carregando/i.test(e.t)) sfx("charge"); if (/mímico/i.test(e.t)) sfx("hurt"); }
+      } else if (e.k === "fx") { setFx({ a: e.a, id: ++popId.current }); await new Promise((r) => setTimeout(r, 220)); }
+      else if (e.k === "say") { setSay(e.t); if (/carregando/i.test(e.t)) sfx("charge"); if (/mímico/i.test(e.t)) sfx("hurt"); }
       else if (e.k === "room") sfx("step");
       else if (e.k === "defeat") { sfx("defeat"); setSay(e.who === "foe" ? "Inimigo derrotado!" : `${pet.name} caiu.`); await new Promise((r) => setTimeout(r, 500)); }
     }
@@ -204,6 +222,12 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
 
       {/* O mapa fica sempre montado (só some na luta): assim o jogo não reinicia do zero ao voltar da batalha. */}
         <div className={exploring ? "relative flex-1 min-h-0 px-2 pt-2" : "pointer-events-none invisible absolute inset-0 -z-10"} aria-hidden={!exploring}>
+          {exploring && <div className="pointer-events-none absolute left-4 top-4 z-10 w-44 rounded-xl bg-black/60 p-2 backdrop-blur">
+            <div className="flex justify-between text-[11px]"><span>❤ {pet.name}</span><span className="font-mono">{s.pet.hp}/{s.pet.max}</span></div>
+            <div className="mt-1 h-2 overflow-hidden rounded-full bg-white/10"><motion.i className="block h-full rounded-full" animate={{ width: `${(s.pet.hp / s.pet.max) * 100}%` }} style={{ background: s.pet.hp < s.pet.max * 0.3 ? RED : GREEN }} /></div>
+            <p className="mt-1 text-[10px] text-white/50">Encostar nos bichos tira vida · ⚡ investida derruba</p>
+          </div>}
+          {exploring && <div className="pointer-events-none absolute left-1/2 top-16 z-10 -translate-x-1/2">{pops$("pet")}</div>}
           <Dash cfg={dashCfg} apiRef={dash} paused={!exploring} onReady={() => setDashReady((n) => n + 1)} />
           <motion.button whileTap={{ scale: 0.9 }} aria-label="Investida (atacar)" onPointerDown={(e) => { e.stopPropagation(); dash.current?.attack(); }}
             className="absolute bottom-4 right-4 z-10 grid h-16 w-16 place-items-center rounded-full border-2 border-[#ffb21e] bg-black/60 text-2xl backdrop-blur md:hidden">⚡</motion.button>
@@ -213,6 +237,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
       {!exploring && (<>
       {/* Arena */}
       <motion.div animate={shake} className="relative flex flex-1 items-center justify-center px-4">
+        <SkillFx fx={fx} />
         <div className="grid w-full max-w-3xl grid-cols-2 items-end gap-6">
           <div className="relative text-center">
             {pops$("pet")}

@@ -10,7 +10,7 @@ export function Dash({ cfg, apiRef, paused, onReady }: { cfg: DashConfig; apiRef
   useEffect(() => {
     let alive = true, api: DashApi | null = null;
     import("@/game/dungeon-dash").then(({ startDash }) => startDash(host.current!, { ...cfgRef.current, bridge: {
-      onEncounter: (i) => cfgRef.current.bridge.onEncounter(i), onPick: (k) => cfgRef.current.bridge.onPick(k), onSay: (t) => cfgRef.current.bridge.onSay(t), onMinion: () => cfgRef.current.bridge.onMinion?.(), onEvent: (i) => cfgRef.current.bridge.onEvent?.(i) } }))
+      onEncounter: (i) => cfgRef.current.bridge.onEncounter(i), onPick: (k) => cfgRef.current.bridge.onPick(k), onSay: (t) => cfgRef.current.bridge.onSay(t), onMinion: () => cfgRef.current.bridge.onMinion?.(), onHurt: () => cfgRef.current.bridge.onHurt?.(), onLoot: (k) => cfgRef.current.bridge.onLoot?.(k), onEvent: (i) => cfgRef.current.bridge.onEvent?.(i) } }))
       .then((a) => { if (!alive) { a.destroy(); return; } api = a; apiRef.current = a; readyRef.current?.(); });
     return () => { alive = false; api?.destroy(); apiRef.current = null; };
   }, [apiRef]);

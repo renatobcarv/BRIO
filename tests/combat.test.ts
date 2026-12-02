@@ -73,3 +73,16 @@ test("explorador ajudado volta mais fundo e entra no diário", async () => {
   const f = discoveries(s, d, ["ev:1:aceitar", "ev:0:ler"]);
   assert.ok(f.returned && f.lore.length === 1);
 });
+
+test("novas habilidades e ações da exploração", async () => {
+  const { startState, step } = await import("../src/lib/combat.ts");
+  const d = DUNGEONS[0], st = petStats(1, 0);
+  let s = startState(st, st.maxHp, d, 3, false, ["rajada", "toxina", "regenerar"]);
+  const hp0 = s.foe.hp; s = step(s, "rajada", st, 0, d).s; assert.ok(s.foe.hp < hp0);
+  s = startState(st, st.maxHp, d, 3);
+  assert.equal(step(s, "rajada", st, 0, d).s, s, "sem comprar não usa");
+  const m = step(s, "m", st, 0, d).s; assert.ok(m.pet.hp < s.pet.hp);
+  const k = step(s, "k", st, 0, d).s; assert.ok(k.gold > 0);
+  let w = s; for (let i = 0; i < 30 && w.phase !== "fim"; i++) w = step(w, "m", st, 0, d).s;
+  assert.equal(w.phase, "fim"); assert.equal(w.win, false);
+});

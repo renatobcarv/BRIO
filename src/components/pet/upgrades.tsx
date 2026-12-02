@@ -41,7 +41,7 @@ export function SkillShop({ owned, stage, gold, ready, onMsg }: { owned: string[
             <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white/[.05] text-2xl" style={{ filter: have ? undefined : "grayscale(1)", opacity: have ? 1 : 0.6 }}>{a.icon}</span>
             <span className="min-w-0 flex-1"><b className="block text-[14px]">{a.name}</b>
               <span className="block text-[12px] text-white/60">{a.desc}{a.cd > 0 && a.cd < 99 ? ` Recarga ${a.cd} turnos.` : ""}</span>
-              <span className="block text-[11px] text-white/40">{a.stage === 0 ? "Desde o início" : `Libera grátis na fase ${STAGES[a.stage]?.name ?? a.stage + 1}`}</span></span>
+              <span className="block text-[11px] text-white/40">{a.stage === 0 ? "Desde o início" : a.stage > 5 ? "Exclusiva da loja" : `Libera grátis na fase ${STAGES[a.stage]?.name ?? a.stage + 1}`}</span></span>
             {have ? <span className="shrink-0 text-[12px] font-semibold" style={{ color: A }}>✓ Liberada</span>
               : <button disabled={pending || !ready || !can} className="btn btn-accent shrink-0 !min-h-10 !px-3 text-[12px] disabled:opacity-40"
                   onClick={() => start(async () => onMsg((await buySkill(a.key)) ?? `${a.name} liberada! Já vale na próxima masmorra.`))}>◉ {price}</button>}

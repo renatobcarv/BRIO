@@ -4,7 +4,11 @@
 import type { BeastId } from "./bestiary.ts";
 import type { Dungeon, Foe, Stats } from "./dungeon.ts";
 
-export type ActKey = "atacar" | "defender" | "pocao" | "investida" | "rugido" | "garras" | "sombra" | "lendario";
+export type ActKey = "atacar" | "defender" | "pocao" | "investida" | "rugido" | "garras" | "sombra" | "lendario" | "regenerar" | "toxina" | "contra" | "rajada" | "grito";
+/** Ações da exploração: encostar num bicho sem atacar (dano) ou derrubá-lo com a investida (ouro). */
+export type FieldAct = "m" | "k" | "h" | "i";
+/** Nesta entrada há um item caído em algum canto do mapa? (35% das masmorras, pela semente) */
+export const groundItem = (seed: number) => ((seed >>> 0) * 2654435761 >>> 0) % 100 < 35;
 export type ChoiceKey = "descansar" | "bau" | "treinar" | "santuario";
 export const ACTS: { key: ActKey; name: string; stage: number; cd: number; desc: string; icon: string }[] = [
   { key: "atacar", name: "Atacar", stage: 0, cd: 0, desc: "Golpe básico.", icon: "⚔️" },
@@ -15,6 +19,12 @@ export const ACTS: { key: ActKey; name: string; stage: number; cd: number; desc:
   { key: "garras", name: "Garras", stage: 3, cd: 3, desc: "80% de dano + sangramento por 3 turnos.", icon: "🩸" },
   { key: "sombra", name: "Passo das Sombras", stage: 4, cd: 4, desc: "Esquiva o próximo golpe e atordoa 1 turno.", icon: "🌑" },
   { key: "lendario", name: "Golpe Lendário", stage: 5, cd: 99, desc: "320% de dano. Uma vez por masmorra.", icon: "⭐" },
+  // Só na loja de habilidades (estágio 9 = nunca libera sozinha).
+  { key: "regenerar", name: "Regenerar", stage: 9, cd: 5, desc: "Cura 12% agora e 6% por turno durante 3 turnos.", icon: "🌿" },
+  { key: "toxina", name: "Presas Tóxicas", stage: 9, cd: 3, desc: "60% de dano + toxina: 6% da vida do inimigo por turno, 4 turnos.", icon: "🟢" },
+  { key: "contra", name: "Contra-ataque", stage: 9, cd: 4, desc: "Bloqueia 50% do próximo golpe e devolve 100% do dano bloqueado.", icon: "🔁" },
+  { key: "rajada", name: "Rajada de Garras", stage: 9, cd: 4, desc: "Três golpes de 55% (cada um pode ser crítico).", icon: "🌀" },
+  { key: "grito", name: "Grito de Guerra", stage: 9, cd: 5, desc: "+30% de dano por 3 turnos.", icon: "🔥" },
 ];
 export const CHOICES: { key: ChoiceKey; name: string; desc: string; icon: string }[] = [
   { key: "descansar", name: "Fogueira", desc: "Recupera 25% da vida.", icon: "🔥" },
@@ -50,11 +60,12 @@ export type State = {
   intent: Intent; gold: number; cleared: number; seedState: number; seed0: number; path: ChoiceKey[];
   /** Eventos já resolvidos (índice no mapa) e o bônus de crítico ganho neles. */
   used: number[]; critBuff: number; found: number; ally: boolean; skills: string[];
+  regen: number; toxin: number; counter: boolean; rally: number; field: { m: number; k: number; h: number; i: number };
 };
 export type Ev =
   | { k: "dmg"; to: "pet" | "foe"; v: number; crit?: boolean; blocked?: number } | { k: "heal"; v: number } | { k: "block"; to: "pet" | "foe"; v: number }
   | { k: "status"; to: "pet" | "foe"; s: "sangramento" | "fraqueza" | "atordoado" | "esquiva" | "fúria" } | { k: "miss"; to: "pet" | "foe" }
-  | { k: "say"; t: string } | { k: "room"; i: number } | { k: "defeat"; who: "pet" | "foe" } | { k: "gold"; v: number };
+  | { k: "say"; t: string } | { k: "room"; i: number } | { k: "defeat"; who: "pet" | "foe" } | { k: "gold"; v: number } | { k: "fx"; a: ActKey };
 
 function next(seed: number) { const a = (seed + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return { v: ((t ^ (t >>> 14)) >>> 0) / 4294967296, s: a }; }
 
@@ -74,14 +85,15 @@ function enterRoom(s: State, d: Dungeon, i: number): State {
 /** Estado inicial da masmorra. */
 export function startState(stats: Stats, hp: number, d: Dungeon, seed: number, ally = false, skills: string[] = []): State {
   const base: State = { room: 0, phase: "luta", win: false, turn: 0, pet: { hp: Math.max(1, Math.min(stats.maxHp, hp)), max: stats.maxHp, block: 0, bleed: 0, weak: 0, stun: 0 },
-    foe: null as never, cds: {}, potion: true, legend: true, dodge: false, buff: 0, charged: false, intent: null as never, gold: 0, cleared: 0, seedState: seed >>> 0, seed0: seed >>> 0, path: [], used: [], critBuff: 0, found: 0, ally, skills };
+    foe: null as never, cds: {}, potion: true, legend: true, dodge: false, buff: 0, charged: false, intent: null as never, gold: 0, cleared: 0, seedState: seed >>> 0, seed0: seed >>> 0, path: [], used: [], critBuff: 0, found: 0, ally, skills, regen: 0, toxin: 0, counter: false, rally: 0, field: { m: 0, k: 0, h: 0, i: 0 } };
   return enterRoom(base, d, 0);
 }
 export const available = (s: State, stage: number) => ACTS.filter((a) => a.stage <= stage || (s.skills ?? []).includes(a.key)).map((a) => ({ ...a, ready: (a.key !== "pocao" || s.potion) && (a.key !== "lendario" || s.legend) && !(s.cds[a.key] ?? 0), left: s.cds[a.key] ?? 0 }));
 
 /** Um passo: uma ação de luta ou uma escolha entre salas. Devolve o novo estado e os eventos para animar. */
-export function step(s0: State, act: ActKey | ChoiceKey | EventAct, stats: Stats, stage: number, d: Dungeon): { s: State; ev: Ev[] } {
+export function step(s0: State, act: ActKey | ChoiceKey | EventAct | FieldAct, stats: Stats, stage: number, d: Dungeon): { s: State; ev: Ev[] } {
   const ev: Ev[] = []; let s: State = structuredClone(s0);
+  if (act === "m" || act === "k" || act === "h" || act === "i") return field(s, act, d);
   if (typeof act === "string" && act.startsWith("ev:")) return resolveEvent(s0, act as EventAct, d);
   const rnd = () => { const n = next(s.seedState); s.seedState = n.s; return n.v; };
   if (s.phase === "fim") return { s, ev };
@@ -101,7 +113,8 @@ export function step(s0: State, act: ActKey | ChoiceKey | EventAct, stats: Stats
   const can = available(s, stage).find((a) => a.key === act);
   if (!can || !can.ready) return { s: s0, ev };
   const f = d.rooms[s.room];
-  const rage = stage >= 3 && s.pet.hp < s.pet.max * 0.4 ? 1.5 : 1;
+  const rage = (stage >= 3 && s.pet.hp < s.pet.max * 0.4 ? 1.5 : 1) * (s.rally > 0 ? 1.3 : 1);
+  ev.push({ k: "fx", a: act as ActKey });
   const hit = (mult: number) => {
     const crit = rnd() < Math.min(0.75, stats.crit + s.critBuff), raw = stats.atk * mult * (1 + s.buff) * rage * (0.9 + rnd() * 0.2) * (crit ? 1.75 : 1) - s.foe.def * 0.5;
     let dmg = Math.max(1, Math.round(raw)), blocked = 0;
@@ -118,9 +131,16 @@ export function step(s0: State, act: ActKey | ChoiceKey | EventAct, stats: Stats
   else if (act === "garras") { hit(0.8); s.foe.bleed = 3; ev.push({ k: "status", to: "foe", s: "sangramento" }); }
   else if (act === "sombra") { s.dodge = true; s.foe.stun = 1; ev.push({ k: "status", to: "pet", s: "esquiva" }, { k: "status", to: "foe", s: "atordoado" }); }
   else if (act === "lendario") { hit(3.2); s.legend = false; }
+  else if (act === "regenerar") { const h = Math.round(s.pet.max * 0.12); s.pet.hp = Math.min(s.pet.max, s.pet.hp + h); s.regen = 3; ev.push({ k: "heal", v: h }); }
+  else if (act === "toxina") { hit(0.6); s.toxin = 4; ev.push({ k: "say", t: `${s.foe.name} foi envenenado.` }); }
+  else if (act === "contra") { s.pet.block = Math.round(s.intent.dmg * s.intent.hits * 0.5); s.counter = true; ev.push({ k: "block", to: "pet", v: s.pet.block }); }
+  else if (act === "rajada") { hit(0.55); if (s.foe.hp > 0) hit(0.55); if (s.foe.hp > 0) hit(0.55); }
+  else if (act === "grito") { s.rally = 3; ev.push({ k: "say", t: "Um grito que treme as paredes: +30% de dano." }); }
   if (rage > 1) ev.push({ k: "status", to: "pet", s: "fúria" });
   const a = ACTS.find((x) => x.key === act)!; if (a.cd && a.cd < 99) s.cds[act as ActKey] = a.cd + 1;
 
+  // Toxina no inimigo
+  if (s.foe.hp > 0 && s.toxin > 0) { const t = Math.max(1, Math.round(s.foe.max * 0.06)); s.foe.hp = Math.max(0, s.foe.hp - t); s.toxin--; ev.push({ k: "dmg", to: "foe", v: t }); }
   // Sangramento no inimigo
   if (s.foe.hp > 0 && s.foe.bleed > 0) { const b = Math.max(1, Math.round(s.foe.max * 0.05)); s.foe.hp = Math.max(0, s.foe.hp - b); s.foe.bleed--; ev.push({ k: "dmg", to: "foe", v: b }); }
 
@@ -135,6 +155,7 @@ export function step(s0: State, act: ActKey | ChoiceKey | EventAct, stats: Stats
         if (s.dodge) { s.dodge = false; ev.push({ k: "miss", to: "pet" }); continue; }
         let dmg = Math.max(1, Math.round(it.dmg * (s.foe.weak > 0 ? 0.65 : 1) * (0.9 + rnd() * 0.2) - stats.def * 0.6)), blocked = 0;
         if (s.pet.block) { blocked = Math.min(s.pet.block, dmg); dmg -= blocked; s.pet.block -= blocked; }
+        if (s.counter && blocked > 0 && s.foe.hp > 0) { s.foe.hp = Math.max(0, s.foe.hp - blocked); ev.push({ k: "dmg", to: "foe", v: blocked }); }
         s.pet.hp = Math.max(0, s.pet.hp - dmg); ev.push({ k: "dmg", to: "pet", v: dmg, blocked: blocked || undefined });
         if (s.pet.hp <= 0) break;
       }
@@ -144,12 +165,14 @@ export function step(s0: State, act: ActKey | ChoiceKey | EventAct, stats: Stats
     s.foe.weak = Math.max(0, s.foe.weak - 1);
     if (s.pet.hp > 0 && s.pet.bleed > 0) { const b = Math.max(1, Math.round(s.pet.max * 0.04)); s.pet.hp = Math.max(0, s.pet.hp - b); s.pet.bleed--; ev.push({ k: "dmg", to: "pet", v: b }); }
   }
-  s.pet.block = 0;
+  s.pet.block = 0; s.counter = false; s.rally = Math.max(0, s.rally - 1);
+  if (s.regen > 0 && s.pet.hp > 0) { const h = Math.round(s.pet.max * 0.06); s.pet.hp = Math.min(s.pet.max, s.pet.hp + h); s.regen--; ev.push({ k: "heal", v: h }); }
   for (const k of Object.keys(s.cds) as ActKey[]) s.cds[k] = Math.max(0, (s.cds[k] ?? 0) - 1);
   s.turn++;
 
   if (s.pet.hp <= 0) { s.phase = "fim"; s.win = false; ev.push({ k: "defeat", who: "pet" }); return { s, ev }; }
   if (s.foe.hp <= 0) {
+    s.toxin = 0;
     s.cleared++; ev.push({ k: "defeat", who: "foe" });
     if (s.room >= d.rooms.length - 1) { s.phase = "fim"; s.win = true; } else s.phase = "escolha";
     return { s, ev };
@@ -160,7 +183,7 @@ export function step(s0: State, act: ActKey | ChoiceKey | EventAct, stats: Stats
 }
 
 /** Refaz a masmorra inteira com as ações enviadas (o servidor usa isto para validar). */
-export function replay(stats: Stats, stage: number, hp: number, d: Dungeon, seed: number, acts: (ActKey | ChoiceKey | EventAct)[], ally = false, skills: string[] = []) {
+export function replay(stats: Stats, stage: number, hp: number, d: Dungeon, seed: number, acts: (ActKey | ChoiceKey | EventAct | FieldAct)[], ally = false, skills: string[] = []) {
   let s = startState(stats, hp, d, seed, ally, skills);
   for (const a of acts.slice(0, 600)) { if (s.phase === "fim") break; s = step(s, a, stats, stage, d).s; }
   return s;
@@ -256,4 +279,18 @@ export function discoveries(s: State, d: Dungeon, acts: string[]) {
     if (kind === "retorno") returned = true;
   }
   return { lore, kinds, helped, returned };
+}
+
+/** Exploração: cada encostada sem atacar custa 6% da vida (pode matar); cada bicho derrubado rende um pouco de ouro. */
+const FIELD_MAX = 40;
+function field(s: State, act: FieldAct, d: Dungeon): { s: State; ev: Ev[] } {
+  const ev: Ev[] = [];
+  if (s.phase === "fim" || s.field.m + s.field.k + s.field.h >= FIELD_MAX) return { s, ev };
+  if (act === "m") {
+    s.field.m++; const v = Math.max(1, Math.round(s.pet.max * 0.06)); s.pet.hp = Math.max(0, s.pet.hp - v); ev.push({ k: "dmg", to: "pet", v });
+    if (s.pet.hp <= 0) { s.phase = "fim"; s.win = false; ev.push({ k: "defeat", who: "pet" }); }
+  } else if (act === "k") { if (s.field.k < 14) { s.field.k++; const v = Math.max(1, Math.round(d.gold * 0.03)); s.gold += v; ev.push({ k: "gold", v }); } }
+  else if (act === "h") { if (s.field.h < 6) { s.field.h++; const v = Math.max(1, Math.round(s.pet.max * 0.05)); s.pet.hp = Math.min(s.pet.max, s.pet.hp + v); ev.push({ k: "heal", v }); } }
+  else if (act === "i" && !s.field.i && groundItem(s.seed0)) { s.field.i = 1; ev.push({ k: "say", t: "Algo brilha entre as pedras: um item! Ele vai com você no fim da masmorra." }); }
+  return { s, ev };
 }
