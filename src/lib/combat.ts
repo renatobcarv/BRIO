@@ -438,7 +438,7 @@ export const BOONS: { key: string; icon: string; name: string; desc: string }[] 
   { key: "ficha", icon: "🎲", name: "Sorte Grande", desc: "+2 fichas para o dado" },
   { key: "ouro", icon: "💰", name: "Bolso Fundo", desc: "Inimigos dão +40% de ouro na run" },
 ];
-const xpNeed = (lv: number) => Math.round(30 * Math.pow(1.35, lv - 1));
+const xpNeed = (lv: number) => Math.round(14 * Math.pow(1.32, lv - 1));
 const count = (s: State, k: string) => s.run.boons.filter((b) => b === k).length;
 /** Atributos com os bônus da run (multiplicam: a run vai ficando exagerada). */
 export function boosted(st: Stats, s: State): Stats {
@@ -458,12 +458,12 @@ export function boonOffers(s: State): string[] {
   while (out.length < n) { h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0; const k = pool.splice(h % pool.length, 1)[0]; out.push(k); }
   return out;
 }
-export const chestCost = (s: State, d: Dungeon) => Math.round((15 + d.gold * 0.15) * Math.pow(1.45, s.run.chests) * ((s.mods?.meta ?? []).includes("bau-") ? 0.85 : 1));
+export const chestCost = (s: State, d: Dungeon) => Math.round((6 + d.gold * 0.1) * Math.pow(1.45, s.run.chests) * ((s.mods?.meta ?? []).includes("bau-") ? 0.85 : 1));
 export const xpToNext = (s: State) => xpNeed(s.run.lv);
 function gainXp(s: State, d: Dungeon, boss: boolean, ev: Ev[]) {
   const depth = d.id > 100 ? d.id - 100 + Math.floor(s.room / 3) : d.id, greed = 1 + 0.05 * s.run.greed;
-  const xp = Math.round((boss ? 40 : 14) * (1 + depth * 0.25) * greed * ((s.mods?.meta ?? []).includes("xp+") ? 1.25 : 1));
-  const g = Math.round(d.gold * (boss ? 0.15 : 0.06) * greed * Math.pow(1.4, count(s, "ouro")));
+  const xp = Math.round((boss ? 34 : 16) * (1 + depth * 0.2) * greed * ((s.mods?.meta ?? []).includes("xp+") ? 1.25 : 1));
+  const g = Math.round(d.gold * (boss ? 0.3 : 0.15) * greed * Math.pow(1.4, count(s, "ouro")));
   s.gold += g; s.run.xp += xp; ev.push({ k: "xp", v: xp }, { k: "gold", v: g });
   while (s.run.xp >= xpNeed(s.run.lv)) { s.run.xp -= xpNeed(s.run.lv); s.run.lv++; s.run.picks++; ev.push({ k: "lvup", lv: s.run.lv }); }
 }

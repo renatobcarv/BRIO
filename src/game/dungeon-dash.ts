@@ -94,7 +94,7 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
     fog!: PhaserNS.Tilemaps.TilemapLayer; seen: boolean[][] = []; want: number[][] = []; mrpas!: Mrpas; last = { x: -1, y: -1 };
     foes: PhaserNS.Physics.Arcade.Sprite[] = []; minions!: PhaserNS.Physics.Arcade.Group; choiceObjs: PhaserNS.GameObjects.Text[] = [];
     nextAction = new Map<PhaserNS.GameObjects.GameObject, number>(); lastSay = 0;
-    eventObjs: PhaserNS.GameObjects.Text[] = []; roomNow = -1; roomsSeen = new Set<number>(); lastEvent = -1; arrow!: PhaserNS.GameObjects.Text;
+    eventObjs: PhaserNS.GameObjects.Text[] = []; roomNow = -1; roomsSeen = new Set<number>(); lastEvent = -1; drops: { o: PhaserNS.GameObjects.Text; kind: "h" | "k"; at: number }[] = []; arrow!: PhaserNS.GameObjects.Text;
     constructor() { super("dd"); }
     preload() {
       this.load.image("pet", cfg.petUrl);
@@ -211,10 +211,10 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
         this.time.delayedCall(400, () => fx.destroy());
         const mx = m.x, my = m.y; m.destroy(); this.cameras.main.shake(80, 0.002); cfg.bridge.onMinion?.();
         // O bicho derrubado deixa algo no chão: moeda (ouro) ou coração (vida).
-        const heart = Math.random() < 0.3, o = this.add.text(mx, my, heart ? "❤" : "🪙", { fontSize: "9px", color: "#ff453a" }).setOrigin(0.5).setDepth(6);
-        this.tweens.add({ targets: o, y: my - 3, yoyo: true, repeat: -1, duration: 500 });
-        this.physics.add.existing(o, true);
-        this.time.delayedCall(300, () => this.physics.add.overlap(this.player, o, () => { if (!o.active) return; o.destroy(); cfg.bridge.onLoot?.(heart ? "h" : "k"); }));
+        const heart = Math.random() < 0.35, o = this.add.text(mx, my, heart ? "❤" : "🪙", { fontSize: "12px", color: "#ff453a" }).setOrigin(0.5).setDepth(6);
+        this.tweens.add({ targets: o, scale: 1.25, yoyo: true, repeat: -1, duration: 450 });
+        // Coleta por proximidade (com ímã): não precisa acertar o pixel exato.
+        this.drops.push({ o, kind: heart ? "h" : "k", at: this.time.now + 250 });
       } else if (this.time.now > this.staggerUntil && this.time.now > this.hurtUntil) { this.hurtUntil = this.time.now + 900; this.staggered = true; this.cameras.main.shake(150, 0.003); this.cameras.main.flash(80, 140, 0, 0); this.tweens.add({ targets: this.player, alpha: 0.3, yoyo: true, repeat: 3, duration: 90 }); cfg.bridge.onHurt?.(); }
     }
     refreshFov() {
@@ -292,6 +292,13 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
         this.arrow.setVisible(show);
         if (show) { const tx = f.x * T + T / 2, ty = f.y * T + T / 2, ang = Math.atan2(ty - this.player.y, tx - this.player.x), dist = Math.hypot(tx - this.player.x, ty - this.player.y);
           this.arrow.setPosition(this.player.x + Math.cos(ang) * 14, this.player.y + Math.sin(ang) * 14).setRotation(ang).setAlpha(dist < T * 3 ? 0.25 : 0.95); } }
+      for (const dr of this.drops) {
+        if (!dr.o.active || this.time.now < dr.at) continue;
+        const dx = this.player.x - dr.o.x, dy = this.player.y - dr.o.y, dist = Math.hypot(dx, dy);
+        if (dist < 40) { dr.o.x += dx * 0.18; dr.o.y += dy * 0.18; }
+        if (dist < 10) { dr.o.destroy(); cfg.bridge.onLoot?.(dr.kind); }
+      }
+      this.drops = this.drops.filter((dr) => dr.o.active);
       // "Voltar depois": o evento só reabre depois que você se afasta dele.
       if (this.lastEvent >= 0) { const o = this.eventObjs[this.lastEvent]; if (!o || Math.hypot(o.x - this.player.x, o.y - this.player.y) > T * 1.5) this.lastEvent = -1; }
       for (const o of this.eventObjs) { const ex = Math.floor(o.x / T), ey = Math.floor(o.y / T); o.setAlpha(Math.max(0, 1 - (this.want[ey]?.[ex] ?? 1)) * 1.4); }

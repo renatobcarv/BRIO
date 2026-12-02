@@ -1,6 +1,12 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-02-run-fix", date: "2026-12-02", title: "Correções da run e da cura", items: [
+    "Corações e moedas no chão agora são puxados pelo mascote quando você chega perto (antes era quase impossível pegar).",
+    "Primeiro nível da run mais rápido: já na primeira vitória você escolhe um bônus.",
+    "Inimigos dão mais ouro na run e os baús ficaram mais baratos.",
+    "Abismo reajustado para acompanhar os bônus.",
+  ] },
   { id: "2026-12-02-run", date: "2026-12-02", title: "Runs estilo roguelike e Legado", items: [
     "Dentro da run: cada inimigo dá XP e ouro. Ao subir de nível, escolha 1 de 3 bônus (dano, vida, crítico, roubo, esquiva, espinhos…). Bônus iguais se multiplicam e somem no fim da run.",
     "Entre as salas: abra baús com o ouro da run (cada um mais caro) para ganhar bônus, ou use o Santuário da Ganância (+ouro, inimigos +5%).",
