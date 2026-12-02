@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState, useTransition } from "react";
 import { buyItem, equipItem } from "@/app/(app)/mascote-actions";
-import { ZERO, diffCombat, gearById, gearCombat, gearEffect, GEAR, PRICE, SLOTS, TIER, buyable, type Equipped, type Gear, type Tier } from "@/lib/items";
+import { ZERO, diffCombat, gearById, gearVariant, gearCombat, gearEffect, GEAR, PRICE, SLOTS, TIER, buyable, type Equipped, type Gear, type Tier } from "@/lib/items";
 import { ATTRS, type Attr } from "@/lib/game";
 import { Sheet } from "@/components/kit";
 import { GearArt, Glyph, StatChips } from "./arsenal";
@@ -40,7 +40,7 @@ export function Shop({ owned, levels, gold, equipped, ready, onMsg }: { owned: R
         style={{ borderColor: c + (x.tier === "lendario" ? "88" : "33"), boxShadow: x.tier === "lendario" ? `0 0 24px -10px ${c}` : undefined }}>
         <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-28" style={{ background: `radial-gradient(60% 80% at 50% 0%, ${c}26, transparent 70%)` }} />
         <span className="relative mx-auto"><GearArt item={x} size={84} /></span>
-        <span className="relative mt-2 text-[10px] font-bold tracking-[.18em]" style={{ color: c }}>{TIER[x.tier].label.toUpperCase()}</span>
+        <span className="relative mt-2 text-[10px] font-bold tracking-[.18em]" style={{ color: c }}>{TIER[x.tier].label.toUpperCase()} <span className="text-white/40">· {gearVariant(x).name.toUpperCase()}</span></span>
         <span className="relative text-[14px] font-semibold leading-tight">{x.name}</span>
         <span className="relative mt-0.5 line-clamp-2 text-[11.5px] leading-snug text-white/55">{gearEffect(x, 1)}</span>
         <span className="relative mt-auto pt-2.5">

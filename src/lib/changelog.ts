@@ -1,0 +1,26 @@
+// Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
+export type Update = { id: string; date: string; title: string; items: string[] };
+export const UPDATES: Update[] = [
+  { id: "2026-12-02-dados", date: "2026-12-02", title: "Luta com dado e itens com personalidade", items: [
+    "Dado d20 do turno: ele rola antes de você escolher a ação. 1 erra, 15+ é forte, 20 é crítico.",
+    "3 fichas por masmorra para rolar o dado de novo (toque no dado).",
+    "Itens da mesma raridade agora têm variações: Equilibrado, Focado, Invertido, Versátil e Brutal.",
+  ] },
+  { id: "2026-12-02-masmorra", date: "2026-12-02", title: "Masmorras mais vivas", items: [
+    "5 habilidades novas na loja: Regenerar, Presas Tóxicas, Contra-ataque, Rajada de Garras e Grito de Guerra.",
+    "Cada habilidade tem a sua animação na luta.",
+    "Barra de vida na exploração: encostar nos bichos tira vida; a investida derruba e eles deixam moedas e corações.",
+    "Algumas masmorras escondem um 🎁 item no chão.",
+    "Bichos em pixel art e inimigos maiores no mapa.",
+  ] },
+  { id: "2026-12-01-loja", date: "2026-12-01", title: "Loja, treino e habilidades", items: [
+    "Loja em vitrine com busca, filtros e destaque do dia.",
+    "Treino de atributos com ouro e loja de habilidades.",
+    "Masmorras pagam 60% mais ouro.",
+  ] },
+  { id: "2026-12-01-descobertas", date: "2026-12-01", title: "Descobertas e diário", items: [
+    "Eventos no mapa: fonte, baú, altar, explorador ferido e inscrições.",
+    "Diário de descobertas e o explorador que volta mais fundo.",
+    "Texturas próprias para cada andar.",
+  ] },
+];

@@ -294,10 +294,22 @@ const SLOT_STATS: Record<Attr, [keyof Combat, keyof Combat]> = {
   forca: ["atk", "crit"], vigor: ["hp", "def"], sabedoria: ["crit", "atk"], servico: ["spd", "hp"], disciplina: ["def", "hp"], ordem: ["gold", "spd"],
 };
 export const ZERO: Combat = { hp: 0, atk: 0, def: 0, spd: 0, crit: 0, gold: 0 };
+/** Variação de cada item (fixa pelo id): o mesmo nível de poder dividido de jeitos diferentes. */
+const VARIANTS = [
+  { name: "Equilibrado", p: 0.6, q: 0.4, x: 0 }, { name: "Focado", p: 0.9, q: 0.1, x: 0 }, { name: "Invertido", p: 0.35, q: 0.65, x: 0 },
+  { name: "Versátil", p: 0.45, q: 0.25, x: 0.3 }, { name: "Brutal", p: 0.75, q: 0, x: 0.25 },
+] as const;
+const hashId = (id: string) => { let h = 2166136261; for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
+export function gearVariant(it: Gear) {
+  const h = hashId(it.id), v = VARIANTS[h % VARIANTS.length];
+  const pool: (keyof Combat)[] = ["hp", "atk", "def", "spd", "crit"];
+  return { ...v, extra: (p: keyof Combat, q: keyof Combat) => { const opts = pool.filter((k) => k !== p && k !== q); return opts[(h >>> 8) % opts.length]; } };
+}
 export function gearCombat(it: Gear, level = 1): Combat {
   const b = BUDGET[it.tier] * (1 + 0.12 * (Math.max(1, Math.min(MAX_LEVEL, level)) - 1));
-  const [p, q] = SLOT_STATS[it.slot], out = { ...ZERO };
-  out[p] += Math.round(b * 0.6 * WEIGHT[p]); out[q] += Math.round(b * 0.4 * WEIGHT[q]);
+  const [p, q] = SLOT_STATS[it.slot], out = { ...ZERO }, v = gearVariant(it);
+  out[p] += Math.round(b * v.p * WEIGHT[p]); out[q] += Math.round(b * v.q * WEIGHT[q]);
+  if (v.x > 0) { const x = v.extra(p, q); out[x] += Math.max(1, Math.round(b * v.x * WEIGHT[x])); }
   if (it.tier === "lendario") (Object.keys(out) as (keyof Combat)[]).forEach((k) => { if (out[k]) out[k] = Math.round(out[k] * 1.1); });
   return out;
 }
