@@ -43,9 +43,9 @@ export function DungeonExtras({ best, busy, left, onEnter }: { best: number; bus
       <div className="relative isolate overflow-hidden rounded-xl border border-[#8e7bff44] bg-[radial-gradient(120%_100%_at_50%_0%,#2a1d4a,#0c0a11)] p-3">
         <Art src="/masmorra/abismo.webp" className="absolute inset-0 -z-10 h-full w-full object-cover opacity-50" />
         <p className="text-[10px] font-bold tracking-[.25em] text-[#b9a8ff]">🕳️ ABISMO INFINITO</p>
-        <p className="mt-1 font-display text-2xl">Profundidade {depth}</p>
-        <p className="text-[12px] text-white/60">Recorde: {x.abyssBest}. Cada nível fica mais forte; o saque melhora conforme você desce.</p>
-        <p className="mt-1 text-[12px] text-[#ffd78d]">{ab.gold} ouro · {ab.essence} essência · chefe: {ab.rooms[2].name}</p>
+        <p className="mt-1 font-display text-2xl">Começa na profundidade {depth}</p>
+        <p className="text-[12px] text-white/60">Recorde: {x.abyssBest}. Uma descida só, sem volta: você desce de profundidade em profundidade até cair. A cada nível o Abismo pega mais fogo.</p>
+        <p className="mt-1 text-[12px] text-[#ffd78d]">Cada profundidade vencida: ~{ab.gold} ouro · {ab.essence} essência (você leva tudo, mesmo caindo)</p>
         <button className="btn mt-3 w-full !min-h-10 text-[13px] disabled:opacity-40" style={{ background: "#8e7bff", color: "#000" }} disabled={busy || !abyssOpen || left <= 0} onClick={() => onEnter(ABYSS_BASE + depth)}>
           {abyssOpen ? `Descer à profundidade ${depth}` : "Abre depois do andar 3"}</button>
       </div>

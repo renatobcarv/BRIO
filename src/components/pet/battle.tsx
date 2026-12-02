@@ -11,7 +11,7 @@ import { SkillFx } from "./skill-fx";
 import { TurnDie } from "./turn-die";
 import { modsFor } from "@/lib/modes";
 import { ArenaAir, RageAura, Shadow, SpeechBubble } from "./arena-fx";
-import { DUNGEONS, getDungeon, type Stats } from "@/lib/dungeon";
+import { DUNGEONS, abyssDepth, getDungeon, heatName, type Stats } from "@/lib/dungeon";
 import { STAGES } from "@/lib/pet";
 import { TIER } from "@/lib/items";
 import { ambientStart, ambientStop, bossMusicRage, bossMusicStart, bossMusicStop, sfx, victoryJingle, sfxOff, setSfxOff } from "@/lib/sfx";
@@ -42,6 +42,7 @@ function Hp({ v, max, color, label }: { v: number; max: number; color: string; l
 /** Batalha da masmorra em tela cheia: você escolhe cada ação; o inimigo mostra a intenção antes. */
 export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name: string; species: string }; gear?: WornGear[]; onClose: () => void }) {
   const d = getDungeon(run.id)!;
+  const isAbyss = run.id > 100;
   const [s, setS] = useState<State>(() => startState(run.stats, run.hp, d, run.seed, !!run.ally, run.skills ?? [], { ...modsFor(run.mode ?? "normal", run.date ?? new Date().toISOString().slice(0, 10)), helper: run.helper }));
   const acts = useRef<(ActKey | ChoiceKey | EventAct | FieldAct)[]>([]);
   const [pops, setPops] = useState<Pop[]>([]);
@@ -187,11 +188,11 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
       {/* Topo: andar e salas */}
       <header className="flex items-center justify-between gap-3 px-4 pt-[calc(env(safe-area-inset-top)+12px)]">
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-bold tracking-[.35em] text-white/60">{s.mods?.label?.length ? `${s.mods.label.join(" · ")} · ` : ""}{d.id > 100 ? `PROFUNDIDADE ${d.id - 100}` : `ANDAR ${d.id}`} · SALA {s.room + 1}/{d.rooms.length} · ✦ {s.found}/{evList.length}</p>
+          <p className="text-[10px] font-bold tracking-[.35em] text-white/60">{s.mods?.label?.length ? `${s.mods.label.join(" · ")} · ` : ""}{isAbyss ? `🔥 ${heatName(abyssDepth(d.id - 100, s.room)).toUpperCase()} · PROFUNDIDADE ${abyssDepth(d.id - 100, s.room)}` : `ANDAR ${d.id}`} · SALA {isAbyss ? (s.room % 3) + 1 : s.room + 1}/{isAbyss ? 3 : d.rooms.length} · ✦ {s.found}/{evList.length}</p>
           <p className="truncate font-display text-lg leading-tight sm:text-xl">{d.name}</p>
         </div>
         <div className="hidden gap-1.5 sm:flex" aria-label={`Sala ${s.room + 1} de ${d.rooms.length}`}>
-          {d.rooms.map((r, i) => <span key={i} className="grid h-7 w-7 place-items-center rounded-full text-[11px] font-bold" style={{ background: i < s.cleared ? A : i === s.room ? "#fff" : "#ffffff22", color: i <= s.room ? "#000" : "#fff8" }}>{r.boss ? "👑" : i + 1}</span>)}
+          {d.rooms.map((r, i) => isAbyss && Math.floor(i / 3) !== Math.floor(s.room / 3) ? null : <span key={i} className="grid h-7 w-7 place-items-center rounded-full text-[11px] font-bold" style={{ background: i < s.cleared ? A : i === s.room ? "#fff" : "#ffffff22", color: i <= s.room ? "#000" : "#fff8" }}>{r.boss ? "👑" : i + 1}</span>)}
         </div>
         <div className="flex gap-1.5">
         <button aria-label={muted ? "Ligar som" : "Silenciar"} className="rounded-full bg-black/50 px-2.5 py-2 text-[13px] backdrop-blur" onClick={() => { setSfxOff(!muted); setMuted(!muted); if (!muted) bossMusicStop(); else if (s.foe.boss && s.phase === "luta") bossMusicStart(d.id); }}>{muted ? "🔇" : "🔊"}</button>
@@ -260,6 +261,11 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
         </div>
       {!exploring && (<>
       {/* Arena */}
+      {/* Abismo: quanto mais fundo, mais fogo */}
+      {isAbyss && (() => { const heat = Math.min(1, (abyssDepth(d.id - 100, s.room) - 1) / 12); return heat > 0 && <>
+        <span aria-hidden className="pointer-events-none absolute inset-0 z-[4]" style={{ background: `radial-gradient(120% 80% at 50% 110%, rgba(255,60,0,${0.15 + heat * 0.45}), transparent 60%), linear-gradient(180deg, rgba(80,0,0,${heat * 0.35}), transparent 40%)`, mixBlendMode: "screen" }} />
+        <motion.span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[4] h-1/3" style={{ background: "linear-gradient(0deg, #ff3b0066, transparent)" }} animate={{ opacity: [0.4 + heat * 0.3, 0.8, 0.4 + heat * 0.3] }} transition={{ repeat: Infinity, duration: 1.6 - heat * 0.6 }} />
+      </>; })()}
       {/* Pouca vida: a borda da tela pulsa em vermelho */}
       {s.pet.hp > 0 && s.pet.hp < s.pet.max * 0.3 && !result && <motion.span aria-hidden className="pointer-events-none absolute inset-0 z-[5] shadow-[inset_0_0_120px_30px_#ff000066]" animate={{ opacity: [0.35, 1, 0.35] }} transition={{ repeat: Infinity, duration: 1.1 }} />}
       {/* Crítico: clarão */}
@@ -273,7 +279,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
             <motion.span className="mx-auto mt-4 block h-[2px] bg-[#ff453a]" initial={{ width: 0 }} animate={{ width: 260 }} transition={{ delay: 0.4, duration: 0.5 }} />
           </div>
         </motion.div>)}</AnimatePresence>
-      <motion.div animate={zoom} className="relative flex flex-1 items-center justify-center"><ArenaAir floor={d.id} rage={!!s.foe.enraged && s.foe.hp > 0} /><motion.div animate={shake} className="relative flex flex-1 items-center justify-center px-4">
+      <motion.div animate={zoom} className="relative flex flex-1 items-center justify-center"><ArenaAir floor={d.id} rage={(!!s.foe.enraged && s.foe.hp > 0) || (isAbyss && abyssDepth(d.id - 100, s.room) >= 4)} /><motion.div animate={shake} className="relative flex flex-1 items-center justify-center px-4">
         <SkillFx fx={fx} />
         <div className="grid w-full max-w-3xl grid-cols-2 items-end gap-6">
           <div className="relative text-center">

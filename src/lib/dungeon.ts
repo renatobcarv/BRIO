@@ -45,13 +45,22 @@ export const DUNGEONS: Dungeon[] = [
 const ABYSS_BEASTS: BeastId[] = ["golem", "lobo", "javali", "serpe", "crocodilo", "grifo", "titan", "juggernaut", "sentinela", "guardiao", "urso", "sapo", "escorpiao", "draco"];
 export const ABYSS_BASE = 100;
 const NICK: Record<string, string> = { golem: "Golem", lobo: "Lobo", javali: "Javali", serpe: "Serpe", crocodilo: "Crocodilo", grifo: "Grifo", titan: "Titã", juggernaut: "Juggernaut", sentinela: "Sentinela", guardiao: "Guardião", urso: "Urso", sapo: "Sapo", escorpiao: "Escorpião", draco: "Draco" };
+/** Quantas profundidades cabem numa descida (na prática, a descida acaba quando o mascote cai). */
+export const ABYSS_RUN = 25;
+const HEAT = ["Sombra", "Brasa", "Chama", "Fornalha", "Inferno"];
+/** Título do fogo conforme a profundidade: o Abismo vai pegando fogo. */
+export const heatName = (depth: number) => HEAT[Math.min(HEAT.length - 1, Math.floor((depth - 1) / 3))];
+/** Uma descida no Abismo: começa na profundidade n e segue sem parar (3 salas por profundidade, a última é chefe). */
 export function abyss(n: number): Dungeon {
-  const depth = Math.max(1, Math.floor(n)), lv = 2.5 + depth * 0.55;
-  const pick = (k: number) => ABYSS_BEASTS[(depth * 7 + k * 3) % ABYSS_BEASTS.length];
-  const boss = pick(2);
-  return { id: ABYSS_BASE + depth, name: `Abismo · Profundidade ${depth}`, level: Math.round(lv), gold: Math.round(60 + depth * 28), essence: Math.round(30 + depth * 14),
-    rooms: [F(pick(0), `Sombra do ${NICK[pick(0)]}`, lv), F(pick(1), `Eco do ${NICK[pick(1)]}`, lv), F(boss, `Senhor do Abismo ${depth}`, lv + 0.5, true)] };
+  const start = Math.max(1, Math.floor(n)), rooms: Foe[] = [];
+  for (let k = 0; k < ABYSS_RUN; k++) {
+    const depth = start + k, lv = 2.5 + depth * 0.55, pick = (j: number) => ABYSS_BEASTS[(depth * 7 + j * 3) % ABYSS_BEASTS.length], h = heatName(depth);
+    rooms.push(F(pick(0), `${h} do ${NICK[pick(0)]}`, lv), F(pick(1), `${h} do ${NICK[pick(1)]}`, lv), F(pick(2), `Senhor da ${h} · ${depth}`, lv + 0.5, true));
+  }
+  return { id: ABYSS_BASE + start, name: `Abismo · desde a profundidade ${start}`, level: Math.round(2.5 + start * 0.55), gold: Math.round(60 + start * 28), essence: Math.round(30 + start * 14), rooms };
 }
+/** Profundidade atual numa descida que começou em `start`. */
+export const abyssDepth = (start: number, room: number) => start + Math.floor(room / 3);
 export const getDungeon = (id: number) => (id > ABYSS_BASE ? abyss(id - ABYSS_BASE) : DUNGEONS.find((x) => x.id === id));
 
 /** Poder do mascote e poder recomendado do andar (para avisar antes de entrar). */

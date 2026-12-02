@@ -207,6 +207,7 @@ export function step(s0: State, act: ActKey | ChoiceKey | EventAct | FieldAct, s
     s.toxin = 0;
     if (s.foe.boss) ev.push({ k: "line", t: BOSS_LINES[s.foe.beast]?.[2] ?? "Impossível…" });
     s.cleared++; ev.push({ k: "defeat", who: "foe" });
+    if (s.foe.boss && d.id > 100) ev.push({ k: "say", t: `Profundidade ${d.id - 100 + Math.floor(s.room / 3)} vencida! O Abismo esquenta… desça mais.` });
     if (s.room >= d.rooms.length - 1) { s.phase = "fim"; s.win = true; } else s.phase = "escolha";
     return { s, ev };
   }
@@ -230,8 +231,10 @@ export function replay(stats: Stats, stage: number, hp: number, d: Dungeon, seed
 
 /** Recompensa: vitória paga tudo; derrota paga parte do que foi limpo. Ouro dos baús entra junto. */
 export function rewards(s: State, d: Dungeon) {
-  const share = s.win ? 1 : (s.cleared / d.rooms.length) / 2;
   const m = s.mods ?? NO_MODS;
+  // Abismo: cada profundidade vencida paga inteira (cair não corta o que você já conquistou).
+  if (d.id > 100) { const done = Math.floor(s.cleared / 3), start = d.id - 100; let g = 0, e = 0; for (let k = 0; k < done; k++) { g += 60 + (start + k) * 28; e += 30 + (start + k) * 14; } return { gold: Math.round((g + s.gold) * m.gold), essence: Math.round(e * m.essence), hp: s.pet.hp }; }
+  const share = s.win ? 1 : (s.cleared / d.rooms.length) / 2;
   return { gold: Math.round((d.gold * share + s.gold) * m.gold), essence: Math.round(d.essence * share * m.essence), hp: s.pet.hp };
 }
 

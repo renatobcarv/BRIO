@@ -97,7 +97,7 @@ test("vinte-e-um, abismo, missões e classes", async () => {
   for (let i = 0; i < 3; i++) s = step(s, "bj", st, 2, d).s;
   assert.ok(s.pot > 0 || s.tally.bust > 0);
   if (s.pot > 0) { const hp = s.foe.hp; s = step(s, "cobrar", st, 2, d).s; assert.ok(s.foe.hp <= hp && s.pot === 0); }
-  assert.ok(abyss(5).rooms[2].hp > abyss(1).rooms[2].hp); assert.equal(getDungeon(103)!.name, "Abismo · Profundidade 3");
+  assert.ok(abyss(5).rooms[2].hp > abyss(1).rooms[2].hp); assert.equal(getDungeon(103)!.name, "Abismo · desde a profundidade 3"); assert.ok(abyss(1).rooms.length >= 30);
   assert.equal(missionsOf("2026-12-02").length, 3); assert.deepEqual(missionsOf("2026-12-02"), missionsOf("2026-12-02"));
   assert.ok(drawClass([], 0.5)); assert.ok(applyClass(st, "cacador").atk > st.atk);
 });

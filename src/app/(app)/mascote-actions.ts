@@ -190,7 +190,7 @@ export async function finishDungeon(acts: string[]): Promise<{ error?: string; w
   const { data: cur } = await sb.from("pets").select("dungeon_gold,dungeon_best,bonus_essence,bought").maybeSingle();
   const owned = new Set<string>(((cur?.bought ?? []) as string[]));
   const lootFloor = isAbyss ? Math.min(12, 2 + Math.floor((run.id - ABYSS_BASE) / 2)) : run.mode === "heroico" ? Math.min(12, d.id + 2) : d.id;
-  const dropId = s.win ? dungeonDrop(lootFloor, run.seed, owned, run.mode === "heroico") : null;
+  const dropId = s.win || (isAbyss && s.cleared >= 3) ? dungeonDrop(isAbyss ? Math.min(12, 2 + Math.floor(reachedEarly(run.id, s.cleared) / 2)) : lootFloor, run.seed, owned, run.mode === "heroico") : null;
   // Item achado no chão do mapa: vale mesmo sem vencer o chefe (você carregou ele até a saída).
   const groundId = s.field?.i ? dungeonDrop(lootFloor, (run.seed ^ 0x9e3779b9) >>> 0, new Set([...owned, ...(dropId ? [dropId] : [])])) : null;
   const g = await loadGame(sb, await getSettings(sb), todayISO());
@@ -214,16 +214,18 @@ export async function finishDungeon(acts: string[]): Promise<{ error?: string; w
   rest.missoes = { date: today, done: [...doneBefore, ...newly.map((m) => m.key)] };
   // Cada missão cumprida também dá 1 bilhete de sorteio de classe.
   if (newly.length) { const c = (prefs.classes as { owned?: string[]; active?: string | null; tickets?: number } | undefined) ?? {}; rest.classes = { owned: c.owned ?? [], active: c.active ?? null, tickets: (c.tickets ?? 0) + newly.length }; }
-  if (isAbyss && s.win) { const ab = (prefs.abismo as { best?: number } | undefined)?.best ?? 0; rest.abismo = { best: Math.max(ab, run.id - ABYSS_BASE) }; }
+  const reached = isAbyss ? run.id - ABYSS_BASE - 1 + Math.floor(s.cleared / 3) : 0;
+  if (isAbyss && reached > 0) { const ab = (prefs.abismo as { best?: number } | undefined)?.best ?? 0; rest.abismo = { best: Math.max(ab, reached) }; }
   rest.descobertas = { lore: [...new Set([...j.lore, ...found.lore])], kinds, explorador } satisfies Journal;
   await sb.from("settings").update({ prefs: rest }).not("id", "is", null);
   // Ranking semanal (tabela pública só com o nome do mascote e o placar). Se a tabela não existir, segue sem ranking.
-  if (s.win) await bumpRanking(sb, { abyss: isAbyss ? run.id - ABYSS_BASE : 0, boss: d.rooms.some((f) => f.boss) }).catch(() => {});
+  if (s.win || reached > 0) await bumpRanking(sb, { abyss: reached, boss: true }).catch(() => {});
   revalidatePath("/mascote");
   const it = dropId ? gearById(dropId) : groundId ? gearById(groundId) : null;
   return { win: s.win, gold, essence: r.essence, drop: it ? { id: it.id, name: it.name, tier: it.tier } : null, missions: newly.map((m) => ({ icon: m.icon, text: m.text, gold: m.gold })) };
 }
 
+const reachedEarly = (id: number, cleared: number) => id - 100 - 1 + Math.floor(cleared / 3);
 const weekOf = (iso: string) => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return todayISO(d); };
 const score = (r: { abismo: number; vitorias: number; chefes: number }) => r.abismo * 100 + r.chefes * 30 + r.vitorias * 10;
 async function bumpRanking(sb: Awaited<ReturnType<typeof createClient>>, x: { abyss: number; boss: boolean }) {

@@ -1,6 +1,11 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-02-abismo-descida", date: "2026-12-02", title: "Abismo sem fim de verdade", items: [
+    "O Abismo agora é uma descida só: vença o chefe e continue descendo, até o mascote cair.",
+    "Cada profundidade vencida paga inteira, mesmo se você cair depois. O recorde e o ranking contam até onde você chegou.",
+    "A cada 3 profundidades o Abismo pega mais fogo: Sombra, Brasa, Chama, Fornalha e Inferno, com a tela ardendo cada vez mais.",
+  ] },
   { id: "2026-12-02-andares-9-12", date: "2026-12-02", title: "4 andares novos e correção do ouro", items: [
     "Andar 9 · Geleira Uivante (Urso Glacial), 10 · Pântano das Brumas (Sapo-Rei), 11 · Deserto de Âmbar (Escorpião de Âmbar), 12 · Coração do Vulcão (Draco).",
     "Cada um com chefe, falas, música, inscrições, salas descritas, 3 itens lendários/épicos e conjunto próprio.",
