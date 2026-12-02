@@ -7,6 +7,7 @@ import { CLASSES } from "@/lib/classes";
 import { PetPortrait } from "./portrait";
 import { PetWithGear, type WornGear } from "./gear-on-pet";
 import { STAGES } from "@/lib/pet";
+import { DUNGEONS } from "@/lib/dungeon";
 import { weatherOf } from "@/lib/modes";
 import { Art } from "./art";
 
@@ -133,7 +134,7 @@ function Hud({ h, onGo }: { h: DashHud; onGo: (k: string) => void }) {
             <div className="rounded-xl bg-black/30 px-3 py-2"><p className="text-[10px] text-white/45">🏆 Ranking</p><p className="font-display text-lg">{rank ? `${rank}º` : "—"}</p></div>
           </div>
           <div className="rounded-xl bg-black/30 px-3 py-2"><p className="text-[10px] text-white/45">🗺️ Andar mais alto vencido</p>
-            <div className="mt-1 flex gap-1">{Array.from({ length: 8 }, (_, i) => <i key={i} className="h-2 flex-1 rounded-full" style={{ background: i < h.best ? A : "#ffffff1a" }} />)}</div></div>
+            <div className="mt-1 flex gap-1">{Array.from({ length: DUNGEONS.length }, (_, i) => <i key={i} className="h-2 flex-1 rounded-full" style={{ background: i < h.best ? A : "#ffffff1a" }} />)}</div></div>
         </div>
         <motion.button whileTap={{ scale: 0.97 }} onClick={() => onGo("masmorras")} className="mt-3 w-full rounded-xl bg-[#ffb21e] py-3 text-[14px] font-bold text-black shadow-[0_0_24px_#ffb21e55]">⚔️ Caçar agora</motion.button>
       </div>

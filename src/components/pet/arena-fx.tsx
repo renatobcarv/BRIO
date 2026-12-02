@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
 // Cor do ar em cada andar: poeira, folhas, lama, brasas, água, penas, fagulhas, luz fria.
-const AIR: Record<number, string> = { 1: "#c9b8a0", 2: "#7fbf6a", 3: "#a08060", 4: "#b57cff", 5: "#6fc3ff", 6: "#ffe08a", 7: "#ff7a2a", 8: "#cfe0ff" };
+const AIR: Record<number, string> = { 1: "#c9b8a0", 2: "#7fbf6a", 3: "#a08060", 4: "#b57cff", 5: "#6fc3ff", 6: "#ffe08a", 7: "#ff7a2a", 8: "#cfe0ff", 9: "#e8f8ff", 10: "#9be37a", 11: "#ffd27a", 12: "#ff5a1f" };
 
 /** Partículas que flutuam na arena (o lugar respira). */
 export function ArenaAir({ floor, rage }: { floor: number; rage: boolean }) {

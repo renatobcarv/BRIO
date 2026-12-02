@@ -189,7 +189,7 @@ export async function finishDungeon(acts: string[]): Promise<{ error?: string; w
   const r = rewards(s, d);
   const { data: cur } = await sb.from("pets").select("dungeon_gold,dungeon_best,bonus_essence,bought").maybeSingle();
   const owned = new Set<string>(((cur?.bought ?? []) as string[]));
-  const lootFloor = isAbyss ? Math.min(8, 2 + Math.floor((run.id - ABYSS_BASE) / 2)) : run.mode === "heroico" ? Math.min(8, d.id + 2) : d.id;
+  const lootFloor = isAbyss ? Math.min(12, 2 + Math.floor((run.id - ABYSS_BASE) / 2)) : run.mode === "heroico" ? Math.min(12, d.id + 2) : d.id;
   const dropId = s.win ? dungeonDrop(lootFloor, run.seed, owned, run.mode === "heroico") : null;
   // Item achado no chão do mapa: vale mesmo sem vencer o chefe (você carregou ele até a saída).
   const groundId = s.field?.i ? dungeonDrop(lootFloor, (run.seed ^ 0x9e3779b9) >>> 0, new Set([...owned, ...(dropId ? [dropId] : [])])) : null;

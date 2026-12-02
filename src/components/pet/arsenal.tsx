@@ -1,13 +1,13 @@
 "use client";
-import Image from "next/image";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { equipItem, upgradeItem } from "@/app/(app)/mascote-actions";
 import { CreaturePortrait } from "@/components/body/creature-portrait";
-import { activeSets, SETS, COMBAT_LABEL, ZERO, diffCombat, equippedCombat, gearCombat, gearEffect, type Combat, GEAR, ITEM_CAP, MAX_LEVEL, PRICE, SLOTS, TIER, gearById, gearPct, upgradeCost, type Equipped, type Gear } from "@/lib/items";
+import { activeSets, SETS, ZERO, diffCombat, equippedCombat, gearCombat, gearEffect, type Combat, GEAR, ITEM_CAP, MAX_LEVEL, PRICE, SLOTS, TIER, gearById, gearPct, upgradeCost, type Equipped, type Gear } from "@/lib/items";
 import { ATTRS, type Attr } from "@/lib/game";
 import { Sheet } from "@/components/kit";
 import { PetPortrait } from "./portrait";
 import { Shop } from "./shop";
+import { GearArt, Glyph, StatChips } from "./gear-ui";
 import { SkillShop, TrainingShop } from "./upgrades";
 import type { Training } from "@/lib/upgrades";
 import { STAGES } from "@/lib/pet";
@@ -15,30 +15,6 @@ import { ALL, type BeastId } from "@/lib/bestiary";
 
 const A = "#ffb21e";
 /** Símbolo simples de cada espaço (SVG próprio, preto e âmbar). */
-const GLYPH: Record<Attr, string> = {
-  forca: "M6 4l3 8-3 8M12 3v18M18 4l-3 8 3 8", vigor: "M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z",
-  sabedoria: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6z", servico: "M7 21c-2 0-3-2-2-4l2-5h4l-1 5c0 2-1 4-3 4zM15 15c-2 0-3-2-2-4l2-5h4l-1 5c0 2-1 4-3 4z",
-  disciplina: "M4 8c3 3 13 3 16 0M12 11v5m-3 0h6l-3 5z", ordem: "M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z",
-};
-export function Glyph({ slot, color, size = 26 }: { slot: Attr; color: string; size?: number }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={GLYPH[slot]} /></svg>;
-}
-
-export function GearArt({ item, size = 56 }: { item: Gear; size?: number }) {
-  // Ícone ainda não criado: mostra o símbolo da categoria na cor da raridade (o onError do servidor não dispara, então confere no navegador).
-  const [missing, setMissing] = useState(false);
-  const ref = useRef<HTMLImageElement>(null);
-  useEffect(() => { const im = ref.current; if (im && im.complete && im.naturalWidth === 0) setMissing(true); }, []);
-  return (
-    <span className="relative grid shrink-0 place-items-center overflow-hidden rounded-lg border bg-[#101014]"
-      style={{ width: size, height: size, borderColor: TIER[item.tier].color + "55" }}>
-      {missing ? <Glyph slot={item.slot} color={TIER[item.tier].color} size={Math.round(size * 0.5)} />
-        : <Image ref={ref} src={`/cards/itens/${item.id}.webp`} width={size} height={size} alt="" unoptimized onError={() => setMissing(true)}
-          className="h-full w-full object-contain mix-blend-screen" />}
-    </span>
-  );
-}
-
 type Props = { owned: Record<string, string>; levels: Record<string, number>; gold: number; drops: { date: string; beast: BeastId; item: string; dup: boolean }[]; kills: number;
   equipped: Equipped; trophies: { id: BeastId; won: number }[]; ready: boolean; petName: string;
   /** Mascote e atributos para mostrar o efeito real dos itens. */
@@ -46,12 +22,6 @@ type Props = { owned: Record<string, string>; levels: Record<string, number>; go
 type St = { maxHp: number; atk: number; def: number; spd: number; crit: number };
 const withGear = (b: St, g: Combat): St => ({ maxHp: b.maxHp + g.hp, atk: b.atk + g.atk, def: b.def + g.def, spd: b.spd + g.spd, crit: Math.min(0.6, b.crit + g.crit / 100) });
 const STAT_ROWS: [keyof St, string, (v: number) => string][] = [["maxHp", "Vida", (v) => String(v)], ["atk", "Ataque", (v) => String(v)], ["def", "Defesa", (v) => String(v)], ["spd", "Veloc.", (v) => String(v)], ["crit", "Crít.", (v) => `${Math.round(v * 100)}%`]];
-/** Chips dos atributos de combate de um item. */
-export function StatChips({ c, delta = false }: { c: Combat; delta?: boolean }) {
-  return <span className="flex flex-wrap gap-1 mt-1">{(Object.keys(c) as (keyof Combat)[]).filter((k) => c[k]).map((k) => (
-    <span key={k} className="rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold" style={{ background: delta ? (c[k] > 0 ? "#30d15822" : "#ff453a22") : "rgba(255,255,255,.07)", color: delta ? (c[k] > 0 ? "#30d158" : "#ff8a80") : "#fff" }}>
-      {c[k] > 0 ? "+" : ""}{c[k]}{COMBAT_LABEL[k].unit} {COMBAT_LABEL[k].short}</span>))}</span>;
-}
 const Coin = ({ v }: { v: number }) => <span className="font-semibold" style={{ color: A }}>◉ {v.toLocaleString("pt-BR")}</span>;
 
 export function Arsenal({ owned, levels, gold, drops, kills, equipped, trophies, ready, petName, pet, base, training = {}, skills = [] }: Props) {

@@ -36,16 +36,21 @@ export const DUNGEONS: Dungeon[] = [
   { id: 6, name: "Ninho do Grifo", level: 6, rooms: [F("grifo", "Grifo Jovem", 6), F("grifo", "Grifo", 6), F("grifo", "Grifo Ancião", 6, true)], gold: 304, essence: 130 },
   { id: 7, name: "Forja do Titã", level: 7, rooms: [F("titan", "Titã de Ferro", 7), F("juggernaut", "Juggernaut", 7, true)], gold: 400, essence: 170 },
   { id: 8, name: "Portão do Guardião", level: 8, rooms: [F("sentinela", "Sentinela", 8), F("titan", "Titã", 8), F("guardiao", "O Último Guardião", 8, true)], gold: 560, essence: 240 },
+  { id: 9, name: "Geleira Uivante", level: 9, rooms: [F("lobo", "Lobo do Gelo", 9), F("urso", "Urso das Nevascas", 9), F("urso", "Urso Glacial", 9, true)], gold: 680, essence: 290 },
+  { id: 10, name: "Pântano das Brumas", level: 10, rooms: [F("crocodilo", "Croco da Névoa", 10), F("sapo", "Sapo Venenoso", 10), F("sapo", "Sapo-Rei das Brumas", 10, true)], gold: 800, essence: 340 },
+  { id: 11, name: "Deserto de Âmbar", level: 11, rooms: [F("serpe", "Serpe das Dunas", 11), F("escorpiao", "Escorpião Jovem", 11), F("escorpiao", "Escorpião de Âmbar", 11, true)], gold: 940, essence: 400 },
+  { id: 12, name: "Coração do Vulcão", level: 12, rooms: [F("titan", "Titã de Lava", 12), F("draco", "Draco Jovem", 12), F("draco", "Draco do Vulcão", 12, true)], gold: 1100, essence: 470 },
 ];
 /** Abismo infinito: profundidade n (id 100+n), cada vez mais fundo e mais forte. */
-const ABYSS_BEASTS: BeastId[] = ["golem", "lobo", "javali", "serpe", "crocodilo", "grifo", "titan", "juggernaut", "sentinela", "guardiao"];
+const ABYSS_BEASTS: BeastId[] = ["golem", "lobo", "javali", "serpe", "crocodilo", "grifo", "titan", "juggernaut", "sentinela", "guardiao", "urso", "sapo", "escorpiao", "draco"];
 export const ABYSS_BASE = 100;
+const NICK: Record<string, string> = { golem: "Golem", lobo: "Lobo", javali: "Javali", serpe: "Serpe", crocodilo: "Crocodilo", grifo: "Grifo", titan: "Titã", juggernaut: "Juggernaut", sentinela: "Sentinela", guardiao: "Guardião", urso: "Urso", sapo: "Sapo", escorpiao: "Escorpião", draco: "Draco" };
 export function abyss(n: number): Dungeon {
   const depth = Math.max(1, Math.floor(n)), lv = 2.5 + depth * 0.55;
   const pick = (k: number) => ABYSS_BEASTS[(depth * 7 + k * 3) % ABYSS_BEASTS.length];
   const boss = pick(2);
   return { id: ABYSS_BASE + depth, name: `Abismo · Profundidade ${depth}`, level: Math.round(lv), gold: Math.round(60 + depth * 28), essence: Math.round(30 + depth * 14),
-    rooms: [F(pick(0), `Sombra de ${pick(0)}`, lv), F(pick(1), `Eco de ${pick(1)}`, lv), F(boss, `Senhor do Abismo ${depth}`, lv + 0.5, true)] };
+    rooms: [F(pick(0), `Sombra do ${NICK[pick(0)]}`, lv), F(pick(1), `Eco do ${NICK[pick(1)]}`, lv), F(boss, `Senhor do Abismo ${depth}`, lv + 0.5, true)] };
 }
 export const getDungeon = (id: number) => (id > ABYSS_BASE ? abyss(id - ABYSS_BASE) : DUNGEONS.find((x) => x.id === id));
 

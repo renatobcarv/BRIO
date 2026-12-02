@@ -114,6 +114,19 @@ export const GEAR: Gear[] = [
   d("ambar-grifo", "Âmbar do Grifo", "ordem", "raro", "Preserva o que tem valor por gerações."),
   d("cofre-rio", "Cofre do Rei do Rio", "ordem", "epico", "Tudo o que a correnteza não levou."),
   d("chave-portao", "Chave do Portão", "ordem", "lendario", "Abre o tesouro de quem chegou até o fim."),
+  // Andares 9 a 12
+  d("garra-gelo", "Garra de Gelo Eterno", "forca", "epico", "Não derrete nem no calor da luta."),
+  d("pele-urso", "Pele do Urso Glacial", "vigor", "epico", "Quem a veste esquece o que é frio."),
+  d("cristal-nevasca", "Cristal da Nevasca", "sabedoria", "lendario", "Mostra o caminho no meio da tempestade."),
+  d("lingua-sapo", "Língua do Sapo-Rei", "servico", "epico", "Alcança longe e volta rápido."),
+  d("lodo-brumas", "Amuleto das Brumas", "disciplina", "epico", "Acalma o coração quando tudo some na névoa."),
+  d("coroa-pantano", "Coroa de Juncos", "ordem", "lendario", "O rei do pântano sabia guardar."),
+  d("ferrao-ambar", "Ferrão de Âmbar", "forca", "lendario", "Um golpe só, no tempo certo."),
+  d("carapaca-ambar", "Carapaça de Âmbar", "vigor", "lendario", "Dura como a paciência no deserto."),
+  d("bussola-dunas", "Bússola das Dunas", "servico", "lendario", "Aponta sempre para casa."),
+  d("escama-draco", "Escama do Draco", "disciplina", "lendario", "Forjada no coração do vulcão."),
+  d("olho-magma", "Olho de Magma", "sabedoria", "lendario", "Vê o que o calor esconde."),
+  d("brasa-coracao", "Brasa do Coração", "ordem", "lendario", "Aquece quem chega e afasta quem ameaça."),
 ];
 
 /** Itens que cada andar pode largar no fim (chefe vencido), do mais comum ao mais raro. */
@@ -126,6 +139,10 @@ export const DUNGEON_LOOT: Record<number, string[]> = {
   6: ["pena-anciao", "asa-grifo", "ambar-grifo"],
   7: ["martelo-forja", "jugo-tita", "brasa-tita", "runa-sentinela"],
   8: ["lamina-guardiao", "coroa-guardiao", "trilha-guardiao", "juramento", "chave-portao"],
+  9: ["garra-gelo", "pele-urso", "cristal-nevasca"],
+  10: ["lingua-sapo", "lodo-brumas", "coroa-pantano"],
+  11: ["ferrao-ambar", "carapaca-ambar", "bussola-dunas"],
+  12: ["escama-draco", "olho-magma", "brasa-coracao"],
 };
 /** Sorteio do saque do chefe (determinístico pela semente): 45% de chance, preferindo o que você ainda não tem. */
 export function dungeonDrop(floor: number, seed: number, owned: Set<string>, guaranteed = false): string | null {
@@ -347,6 +364,10 @@ export const SETS: Record<number, { name: string; two: Partial<Combat>; three: P
   6: { name: "Conjunto do Grifo", two: { spd: 6, dodge: 4 }, three: { crit: 6 } },
   7: { name: "Conjunto do Titã", two: { atk: 8 }, three: { thorns: 20 } },
   8: { name: "Conjunto do Guardião", two: { atk: 10, def: 6 }, three: { vamp: 8, hp: 60 } },
+  9: { name: "Conjunto da Geleira", two: { def: 10, hp: 40 }, three: { thorns: 25 } },
+  10: { name: "Conjunto das Brumas", two: { dodge: 8 }, three: { regen: 8, vamp: 4 } },
+  11: { name: "Conjunto de Âmbar", two: { crit: 6, atk: 8 }, three: { gold: 25 } },
+  12: { name: "Conjunto do Vulcão", two: { atk: 14 }, three: { thorns: 20, vamp: 8 } },
 };
 export function activeSets(eq: Equipped): { floor: number; name: string; pieces: number; bonus: Combat }[] {
   const ids = Object.values(eq).filter(Boolean).map((s) => s!.id), out: { floor: number; name: string; pieces: number; bonus: Combat }[] = [];

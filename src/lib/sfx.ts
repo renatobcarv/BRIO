@@ -66,6 +66,10 @@ const THEMES: Record<number, [(number | null)[], number[], number]> = {
   6: [[19, _, 17, 15, 17, _, 19, 22, 24, _, 22, 19, 17, _, _, _], [0, 5, 7, 5, 0, 5, 3, 2], 138], // Grifo: voo
   7: [[12, 12, 10, 12, 15, 15, 13, 12, 10, 10, 8, 10, 7, _, 7, _], [0, 0, 0, 0, 3, 3, 1, 1], 124], // Titã/Juggernaut: martelo
   8: [[12, _, 15, _, 19, _, 24, _, 22, _, 19, _, 15, 17, 15, _], [0, 0, -4, -4, -2, -2, -5, -5], 120], // Guardião: solene
+  9: [[19, _, _, 17, 15, _, _, _, 12, _, 15, _, 17, _, _, _], [0, 0, -5, -5, -3, -3, -7, -7], 100], // Urso: gelo, lento e largo
+  10: [[12, 13, 12, _, 10, _, 12, 13, 15, _, 13, _, 12, _, _, _], [0, 1, 0, -2, 0, 1, 0, -1], 118], // Sapo: pântano, sinuoso
+  11: [[12, _, 13, 16, 17, _, 16, 13, 12, _, 10, 12, 13, _, _, _], [0, 0, 1, 1, 0, 0, -2, -2], 126], // Escorpião: escala do deserto
+  12: [[12, 12, 15, 12, 17, 15, 12, 10, 12, 12, 15, 19, 17, 15, 12, _], [0, 0, 0, 3, 0, 0, 5, 3], 146], // Draco: erupção
 };
 const hz = (semi: number, root: number) => 73.42 * Math.pow(2, (semi + root) / 12); // ré2
 
@@ -95,7 +99,7 @@ export function bossMusicStart(floor: number) {
   const c = ac(); if (!c) return;
   const out = c.createGain(); out.gain.setValueAtTime(0.0001, c.currentTime); out.gain.exponentialRampToValueAtTime(0.32, c.currentTime + 1.2); out.connect(c.destination);
   const [theme, bass, bpm] = THEMES[floor] ?? [THEME, BASS, 124];
-  const m = { timer: 0 as unknown as ReturnType<typeof setInterval>, out, next: c.currentTime + 0.1, step: 0, phase: 1 as 1 | 2, root: [0, 0, 2, -2, 3, 1, 5, -1, 4][floor] ?? 0, theme, bass, bpm };
+  const m = { timer: 0 as unknown as ReturnType<typeof setInterval>, out, next: c.currentTime + 0.1, step: 0, phase: 1 as 1 | 2, root: [0, 0, 2, -2, 3, 1, 5, -1, 4, 2, -3, 1, 6][floor] ?? 0, theme, bass, bpm };
   m.timer = setInterval(() => {
     const cc = ac(); if (!cc || !music) return;
     const spb = 60 / (m.phase === 2 ? m.bpm * 1.25 : m.bpm) / 4; // duração de uma semicolcheia

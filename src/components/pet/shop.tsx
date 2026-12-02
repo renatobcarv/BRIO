@@ -4,7 +4,7 @@ import { buyItem, equipItem } from "@/app/(app)/mascote-actions";
 import { ZERO, diffCombat, gearById, gearVariant, gearCombat, gearEffect, GEAR, PRICE, SLOTS, TIER, buyable, type Equipped, type Gear, type Tier } from "@/lib/items";
 import { ATTRS, type Attr } from "@/lib/game";
 import { Sheet } from "@/components/kit";
-import { GearArt, Glyph, StatChips } from "./arsenal";
+import { GearArt, Glyph, StatChips } from "./gear-ui";
 
 const A = "#ffb21e";
 const RANK: Record<Tier, number> = { comum: 0, raro: 1, epico: 2, lendario: 3 };

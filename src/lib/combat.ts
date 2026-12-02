@@ -53,6 +53,7 @@ const PATTERN: Record<string, IntentKind[]> = {
   golem: ["ataque", "defesa", "pesado"], lobo: ["rapido", "ataque", "rapido"], javali: ["ataque", "carga", "pesado"],
   serpe: ["veneno", "ataque", "rapido"], crocodilo: ["ataque", "defesa", "pesado"], grifo: ["rapido", "rapido", "pesado"],
   titan: ["defesa", "carga", "pesado"], juggernaut: ["carga", "pesado", "ataque"], sentinela: ["defesa", "ataque", "veneno"], guardiao: ["veneno", "carga", "pesado", "rapido"],
+  urso: ["defesa", "pesado", "ataque", "carga"], sapo: ["veneno", "rapido", "veneno", "pesado"], escorpiao: ["rapido", "veneno", "carga", "pesado"], draco: ["carga", "pesado", "rapido", "veneno", "pesado"],
 };
 const MULT: Record<IntentKind, [number, number]> = { ataque: [1, 1], pesado: [1.9, 1], rapido: [0.6, 2], defesa: [0, 0], veneno: [0.55, 1], carga: [0, 0] };
 const LABEL: Record<IntentKind, string> = { ataque: "Ataque", pesado: "Golpe pesado", rapido: "Golpes rápidos", defesa: "Defende", veneno: "Veneno", carga: "Carregando…" };
@@ -258,6 +259,10 @@ export const LORE: Record<number, string[]> = {
   6: ["\"O grifo vê de cima. Para vencê-lo, pense de cima.\"", "Penas douradas grudadas em resina."],
   7: ["\"Na forja, só o que aguenta o calor vira lâmina.\"", "Um martelo partido ao meio, abandonado com respeito."],
   8: ["\"Quem chegou ao portão já não é quem entrou.\"", "Nomes gravados na pedra. O último ainda está fresco."],
+  9: ["\"No frio, quem para congela. Quem anda, aquece.\"", "Pegadas enormes na neve, todas indo para o mesmo lado."],
+  10: ["\"Na névoa, confie no passo, não no olho.\"", "Uma corda amarrada entre árvores: alguém marcou o caminho."],
+  11: ["\"A areia apaga as pegadas. O caráter não.\"", "Um cantil vazio e um mapa com um círculo no centro do deserto."],
+  12: ["\"O que o fogo não queima, ele fortalece.\"", "Uma armadura derretida, ainda morna, com o peito intacto."],
 };
 /** Eventos deste andar nesta entrada: 4 a 6, sorteados pela semente (o mapa decide onde ficam). */
 export function eventsFor(seed: number, floor: number, ally = false): EventKind[] {
@@ -303,6 +308,10 @@ export const ROOM_TEXT: Record<number, string[]> = {
   6: ["Vento forte por uma abertura no alto. Penas rodopiam.", "Um ninho vazio, enorme, feito de galhos e metal retorcido.", "Do alto vem uma sombra que passa e volta."],
   7: ["O calor da forja faz o ar tremer.", "Correntes pendem do teto, ainda quentes ao toque.", "Bigornas gigantes, golpeadas por mãos que não eram humanas."],
   8: ["Colunas altas, gravadas com nomes de quem não voltou.", "Uma luz fria vem de lugar nenhum.", "O portão está perto. Dá para sentir no peito."],
+  9: ["O vento corta. Cristais de gelo estalam a cada passo.", "Uma caverna azul, o teto pingando estalactites.", "Uivos ecoam no gelo, cada vez mais perto."],
+  10: ["A névoa sobe até o peito. Algo coaxa no escuro.", "Raízes torcidas e água parada que borbulha.", "Luzes verdes piscam e somem entre os juncos."],
+  11: ["O calor faz o ar ondular. A areia queima as patas.", "Ruínas meio enterradas, colunas cobertas de âmbar.", "Um clique seco: alguma coisa se mexe sob a areia."],
+  12: ["Rios de lava iluminam as paredes de vermelho.", "O chão treme. Cinzas caem como neve escura.", "Um rugido sobe do fundo da cratera."],
 };
 
 /** O que esta entrada deixou para o diário: inscrições lidas, eventos vividos e o destino do explorador. */
@@ -346,4 +355,8 @@ export const BOSS_LINES: Partial<Record<BeastId, [string, string, string]>> = {
   guardiao: ["Quem chega ao portão precisa merecê-lo.", "Mostre o que você virou.", "Passe. Você mereceu."],
   titan: ["A forja não perdoa.", "Ao rubro!", "Esfriou…"],
   sentinela: ["Vigilância eterna.", "Alerta máximo!", "Vigília… encerrada."],
+  urso: ["Ninguém atravessa a minha geleira.", "A nevasca sou eu!", "O gelo… derrete."],
+  sapo: ["Croac… você se perdeu na névoa.", "O pântano inteiro vai te engolir!", "Volto… para o lodo."],
+  escorpiao: ["O sol já te cansou. Eu espero.", "Ferrão erguido! Agora!", "A areia… me cobre."],
+  draco: ["Você chegou ao coração do fogo.", "ERUPÇÃO!", "As brasas… se apagam."],
 };

@@ -1,7 +1,8 @@
 /** Bestiário do BRIO: semanas de feras (adversários) e semanas de anjos (exemplos de virtude a seguir). */
 export type BeastId =
   | "aureo" | "alcion" | "vertice" | "fulgor" | "eter" | "orbita"
-  | "golem" | "lobo" | "javali" | "serpe" | "titan" | "juggernaut" | "sentinela" | "guardiao" | "crocodilo" | "grifo";
+  | "golem" | "lobo" | "javali" | "serpe" | "titan" | "juggernaut" | "sentinela" | "guardiao" | "crocodilo" | "grifo"
+  | "urso" | "sapo" | "escorpiao" | "draco";
 export type AngelLook = { wings: number; weapon: "lanca" | "espada" | "nenhuma"; robe?: boolean; wheels?: boolean; veil?: boolean };
 export type Beast = { id: BeastId; name: string; epithet: string; threat: 1 | 2 | 3 | 4 | 5; color: string; eye: string; line: string;
   angel?: AngelLook; ref?: string; virtue?: string; img?: string };
@@ -25,6 +26,11 @@ const B: Record<BeastId, Def> = {
   sentinela:  { id: "sentinela", name: "Sentinela de Cristal", epithet: "Guardião do descanso", color: "#30d158", eye: "#d6ffe2", line: "Teste de controle: menos é mais hoje." },
   crocodilo: { id: "crocodilo", name: "Carcereiro do Brejo", epithet: "Vigia das águas fundas", color: "#62cfbb", eye: "#b9fff0", line: "Avance sem deixar o cansaço decidir seu ritmo." },
   grifo: { id: "grifo", name: "Grifo de Cobre", epithet: "Vigia das alturas", color: "#d6a469", eye: "#ffe8b3", line: "A precisão vem antes do impulso." },
+  // Feras só das masmorras novas (9 a 12).
+  urso: { id: "urso", name: "Urso Glacial", epithet: "Rei da Geleira Uivante", color: "#9fd8ff", eye: "#e8f8ff", line: "O frio ensina a seguir em frente devagar, mas sem parar." },
+  sapo: { id: "sapo", name: "Sapo-Rei das Brumas", epithet: "Senhor do Pântano", color: "#7fbf6a", eye: "#e6ffb0", line: "Quem enxerga na névoa não tem pressa." },
+  escorpiao: { id: "escorpiao", name: "Escorpião de Âmbar", epithet: "Guarda do deserto", color: "#ffb340", eye: "#fff1c2", line: "Paciência sob o sol: o ferrão vem no fim." },
+  draco: { id: "draco", name: "Draco do Vulcão", epithet: "Coração de magma", color: "#ff4d1a", eye: "#ffe08a", line: "O calor que forja também revela." },
   guardiao:   { id: "guardiao", name: "O Último Guardião", epithet: "Chefe do ciclo", color: "#ffd60a", eye: "#ffffff", line: "Tudo o que você construiu, agora." },
 };
 export const ANGELS: BeastId[] = ["aureo", "alcion", "vertice", "fulgor", "eter", "orbita"];

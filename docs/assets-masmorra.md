@@ -36,3 +36,47 @@ Prompt base (cole antes de cada pedido): *"Pixel art 16-bit top-down game tile, 
 | 8 · Portão do Guardião | `8/` | mármore escuro polido com veios prateados | colunas de mármore com frisos geométricos simples | pedra azul-noite com reflexo frio |
 
 Evite cruzes, runas, pentagramas ou símbolos religiosos/ocultos nos desenhos (frisos só geométricos).
+
+## Andares 9 a 12 (novos)
+
+Use o mesmo prompt base de estilo do painel (`docs/assets-painel.md`).
+
+### Capas dos andares — `public/cards/masmorras/<andar>.webp` (1600×900, cena épica, sem texto)
+| Andar | Pedido |
+|---|---|
+| `9.webp` Geleira Uivante | A frozen glacier canyon at night, blue ice caves, howling blizzard, a giant white bear silhouette on a ridge |
+| `10.webp` Pântano das Brumas | A misty swamp with twisted trees, green glowing lights over still water, a giant toad on a mossy throne of roots |
+| `11.webp` Deserto de Âmbar | Golden desert ruins half buried in sand, amber crystals, heat haze, a giant amber scorpion on a dune |
+| `12.webp` Coração do Vulcão | Inside a volcano crater, rivers of lava, falling ash, a young fire drake (dragon-like beast) roaring |
+
+### Feras novas — `public/bestiario/<id>.webp` (1024×1024, fera inteira de frente, fundo escuro liso) e `public/bestiario/<id>-encontro.webp` (mesma fera em pose de ataque, opcional)
+| Arquivo | Pedido |
+|---|---|
+| `urso.webp` | A massive glacial bear with ice crystal armor on its back and frosty breath, fierce, full body |
+| `sapo.webp` | A huge swamp toad king with mossy skin, glowing green eyes and a crown of reeds, full body |
+| `escorpiao.webp` | A giant scorpion with a translucent amber shell and glowing golden stinger, full body |
+| `draco.webp` | A fire drake made of black rock and glowing magma cracks, small wings, full body (no religious or occult symbols) |
+
+### Texturas do chão — `public/masmorra/<andar>/` (64×64, pixel art 16-bit, seamless)
+| Andar | chao.webp | parede.webp | topo.webp |
+|---|---|---|---|
+| 9 | packed snow and cracked blue ice | frozen stone blocks with icicles | dark blue glacier ice |
+| 10 | muddy swamp ground with puddles and moss | twisted wet roots and mud wall | murky green water |
+| 11 | warm sand with small amber pebbles | sandstone bricks with amber veins | dark sand dunes in shadow |
+| 12 | black basalt with glowing lava cracks | volcanic rock wall with magma seams | dark ash with orange glow |
+
+### Ícones dos 12 itens novos — `public/cards/itens/<id>.webp` (512×512, ícone de item, fundo escuro)
+| Arquivo | Pedido |
+|---|---|
+| `garra-gelo.webp` | A claw weapon made of eternal blue ice |
+| `pele-urso.webp` | A thick white bear pelt cloak with frost |
+| `cristal-nevasca.webp` | A glowing blizzard crystal with snowflakes inside |
+| `lingua-sapo.webp` | A coiled sticky toad tongue whip, green, magical |
+| `lodo-brumas.webp` | A swamp amulet with a green mist inside a glass orb |
+| `coroa-pantano.webp` | A crown woven from reeds and lily pads with a green gem |
+| `ferrao-ambar.webp` | A dagger made from an amber scorpion stinger |
+| `carapaca-ambar.webp` | A chest armor plate of polished amber shell |
+| `bussola-dunas.webp` | An ornate brass desert compass with an amber needle |
+| `escama-draco.webp` | A single black dragon-like scale with glowing magma edges |
+| `olho-magma.webp` | A glowing molten orb like a fiery eye in a stone setting |
+| `brasa-coracao.webp` | A heart-shaped ember stone glowing orange in a cage of iron |

@@ -187,7 +187,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
       {/* Topo: andar e salas */}
       <header className="flex items-center justify-between gap-3 px-4 pt-[calc(env(safe-area-inset-top)+12px)]">
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-bold tracking-[.35em] text-white/60">{s.mods?.label?.length ? `${s.mods.label.join(" · ")} · ` : ""}ANDAR {d.id} · SALA {s.room + 1}/{d.rooms.length} · ✦ {s.found}/{evList.length}</p>
+          <p className="text-[10px] font-bold tracking-[.35em] text-white/60">{s.mods?.label?.length ? `${s.mods.label.join(" · ")} · ` : ""}{d.id > 100 ? `PROFUNDIDADE ${d.id - 100}` : `ANDAR ${d.id}`} · SALA {s.room + 1}/{d.rooms.length} · ✦ {s.found}/{evList.length}</p>
           <p className="truncate font-display text-lg leading-tight sm:text-xl">{d.name}</p>
         </div>
         <div className="hidden gap-1.5 sm:flex" aria-label={`Sala ${s.room + 1} de ${d.rooms.length}`}>

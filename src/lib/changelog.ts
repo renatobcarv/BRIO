@@ -1,6 +1,12 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-02-andares-9-12", date: "2026-12-02", title: "4 andares novos e correção do ouro", items: [
+    "Andar 9 · Geleira Uivante (Urso Glacial), 10 · Pântano das Brumas (Sapo-Rei), 11 · Deserto de Âmbar (Escorpião de Âmbar), 12 · Coração do Vulcão (Draco).",
+    "Cada um com chefe, falas, música, inscrições, salas descritas, 3 itens lendários/épicos e conjunto próprio.",
+    "Correção: compras agora descontam do ouro total (antes o ouro das masmorras não diminuía).",
+    "Correção: a página do mascote não quebra mais ao abrir.",
+  ] },
   { id: "2026-12-02-painel", date: "2026-12-02", title: "Novo painel do mascote", items: [
     "Ficha de personagem com nível, anel de evolução, vida, atributos e poder.",
     "Ouro, essência e bilhetes sempre à vista; resumo do dia com entradas, missões, clima, Abismo e ranking.",

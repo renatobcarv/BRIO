@@ -152,7 +152,7 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
 
       // Inimigos do andar (abrem a batalha por turnos).
       L.foes.forEach((f, i) => {
-        const sp = this.physics.add.sprite(f.x * T + T / 2, f.y * T + T / 2, `foe${i}`); const size = i === cfg.bossIdx ? 46 : 30;
+        const sp = this.physics.add.sprite(f.x * T + T / 2, f.y * T + T / 2, this.textures.exists(`foe${i}`) ? `foe${i}` : i === cfg.bossIdx ? "px-besouro" : "px-gosma"); const size = i === cfg.bossIdx ? 46 : 30;
         sp.setDisplaySize(size, size).setImmovable(true).setDepth(6); sp.setData("idx", i);
         this.tweens.add({ targets: sp, y: sp.y - 2, yoyo: true, repeat: -1, duration: 900 + i * 120, ease: "Sine.inOut" });
         this.foes.push(sp);
