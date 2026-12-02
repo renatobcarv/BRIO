@@ -72,12 +72,14 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
   const evList = useMemo(() => eventsFor(run.seed, d.id, !!run.ally), [run.seed, d.id, run.ally]);
   const [evOpen, setEvOpen] = useState<number | null>(null);
   const [evOut, setEvOut] = useState<{ title: string; icon: string; lines: string[] } | null>(null);
+  // Abismo: cada profundidade tem o seu mapa (3 inimigos, o último é o chefe).
+  const depthIdx = isAbyss ? Math.floor(s.room / 3) : 0;
   const dashCfg = useMemo<DashConfig>(() => ({
-    seed: run.seed, floor: d.id, petUrl: `/mascotes/${speciesOf(pet.species).key}/${STAGES[run.stage].key}.webp`,
-    events: evList.map((k) => ({ icon: EVENTS[k].icon })), groundItem: groundItem(run.seed), roomText: ROOM_TEXT[d.id] ?? [],
-    foeUrls: d.rooms.map((r) => `/bestiario/${r.beast}.webp`), bossIdx: d.rooms.length - 1, minionUrl: `/bestiario/${d.rooms[0].beast}.webp`, minionUrls: [...new Set(DUNGEONS.filter((x) => x.id <= d.id).flatMap((x) => x.rooms.filter((r) => !r.boss).map((r) => r.beast)))].map((b) => `/bestiario/${b}.webp`),
+    seed: (run.seed + depthIdx * 7919) >>> 0, floor: d.id, petUrl: `/mascotes/${speciesOf(pet.species).key}/${STAGES[run.stage].key}.webp`,
+    events: depthIdx === 0 ? evList.map((k) => ({ icon: EVENTS[k].icon })) : [], groundItem: depthIdx === 0 && groundItem(run.seed), roomText: ROOM_TEXT[d.id] ?? [],
+    foeUrls: (isAbyss ? d.rooms.slice(depthIdx * 3, depthIdx * 3 + 3) : d.rooms).map((r) => `/bestiario/${r.beast}.webp`), bossIdx: isAbyss ? 2 : d.rooms.length - 1, minionUrl: `/bestiario/${d.rooms[0].beast}.webp`, minionUrls: [...new Set(DUNGEONS.filter((x) => x.id <= d.id).flatMap((x) => x.rooms.filter((r) => !r.boss).map((r) => r.beast)))].map((b) => `/bestiario/${b}.webp`),
     bridge: { onEncounter: () => { sfx("charge"); setEngaged(true); }, onPick: (k) => actRef.current(k as ChoiceKey), onSay: (t) => setSay(t), onMinion: () => sfx("hit"), onHurt: () => fieldRef.current("m"), onLoot: (k) => fieldRef.current(k), onEvent: (i) => { sfx("step"); setEvOpen(i); } },
-  }), [run.seed, run.stage, pet.species, d.rooms, d.id, evList]);
+  }), [run.seed, run.stage, pet.species, d.rooms, d.id, evList, depthIdx, isAbyss]);
   const [engaged, setEngaged] = useState(false);
   const [rollId, setRollId] = useState(0);
   const [bj, setBj] = useState<{ v: number; pot: number; bust: boolean; id: number } | null>(null);
@@ -99,6 +101,8 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
   };
   const fieldRef = useRef(fieldAct); fieldRef.current = fieldAct;
   const [dashReady, setDashReady] = useState(0);
+  // Sala nova (ou fim da luta): volta para o mapa; a próxima luta só abre quando você encontra o inimigo.
+  useEffect(() => { setEngaged(false); }, [s.room, s.phase === "luta"]);
   const exploring = !result && !(engaged && s.phase === "luta");
   useEffect(() => setMuted(sfxOff()), []);
   useEffect(() => { setMounted(true); return () => { bossMusicStop(); ambientStop(); }; }, []);
@@ -153,8 +157,8 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
   };
   actRef.current = (a) => { void act(a); };
   useEffect(() => {
-    dash.current?.setStatus({ phase: s.phase, room: s.room, cleared: s.cleared, choices: s.phase === "escolha" ? offers(run.seed, s.room).map((k) => ({ k, icon: CHOICES.find((c) => c.key === k)!.icon })) : [], used: s.used });
-  }, [s.phase, s.room, s.cleared, s.used, run.seed, dashReady]);
+    dash.current?.setStatus({ phase: s.phase, room: s.room - depthIdx * 3, cleared: Math.max(0, s.cleared - depthIdx * 3), choices: s.phase === "escolha" ? offers(run.seed, s.room).map((k) => ({ k, icon: CHOICES.find((c) => c.key === k)!.icon })) : [], used: depthIdx === 0 ? s.used : [] });
+  }, [s.phase, s.room, s.cleared, s.used, run.seed, dashReady, depthIdx]);
   const finish = async () => {
     setBusy(true);
     let r: Awaited<ReturnType<typeof finishDungeon>>;
@@ -262,7 +266,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
             <p className="mt-1 text-[10px] text-white/50">Encostar nos bichos tira vida · ⚡ investida derruba</p>
           </div>}
           {exploring && <div className="pointer-events-none absolute left-1/2 top-16 z-10 -translate-x-1/2">{pops$("pet")}</div>}
-          <Dash cfg={dashCfg} apiRef={dash} paused={!exploring} onReady={() => setDashReady((n) => n + 1)} />
+          <Dash key={depthIdx} cfg={dashCfg} apiRef={dash} paused={!exploring} onReady={() => setDashReady((n) => n + 1)} />
           <motion.button whileTap={{ scale: 0.9 }} aria-label="Investida (atacar)" onPointerDown={(e) => { e.stopPropagation(); dash.current?.attack(); }}
             className="absolute bottom-4 right-4 z-10 grid h-16 w-16 place-items-center rounded-full border-2 border-[#ffb21e] bg-black/60 text-2xl backdrop-blur md:hidden">⚡</motion.button>
           <p className="pointer-events-none absolute bottom-3 left-3 z-10 hidden rounded-full bg-black/60 px-3 py-1 text-[11px] text-white/75 md:block">Setas/WASD para andar · Espaço para investida · encoste no inimigo para lutar</p>

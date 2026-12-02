@@ -54,8 +54,10 @@ export const heatName = (depth: number) => HEAT[Math.min(HEAT.length - 1, Math.f
 export function abyss(n: number): Dungeon {
   const start = Math.max(1, Math.floor(n)), rooms: Foe[] = [];
   for (let k = 0; k < ABYSS_RUN; k++) {
-    const depth = start + k, lv = 2.5 + depth * 0.55, pick = (j: number) => ABYSS_BEASTS[(depth * 7 + j * 3) % ABYSS_BEASTS.length], h = heatName(depth);
-    rooms.push(F(pick(0), `${h} do ${NICK[pick(0)]}`, lv), F(pick(1), `${h} do ${NICK[pick(1)]}`, lv), F(pick(2), `Senhor da ${h} · ${depth}`, lv + 0.5, true));
+    const depth = start + k, lv = 2.5 + depth * 0.6, pick = (j: number) => ABYSS_BEASTS[(depth * 7 + j * 3) % ABYSS_BEASTS.length], h = heatName(depth);
+    // Cada profundidade endurece de verdade: +9% de vida e +7% de ataque por nível, além do nível.
+    const hard = (f: Foe): Foe => ({ ...f, hp: Math.round(f.hp * (1 + 0.09 * (depth - 1))), atk: Math.round(f.atk * (1 + 0.07 * (depth - 1))), def: Math.round(f.def * (1 + 0.05 * (depth - 1))) });
+    rooms.push(hard(F(pick(0), `${h} do ${NICK[pick(0)]}`, lv)), hard(F(pick(1), `${h} do ${NICK[pick(1)]}`, lv)), hard(F(pick(2), `Senhor ${h === "Inferno" ? "do" : "da"} ${h} · ${depth}`, lv + 0.5, true)));
   }
   return { id: ABYSS_BASE + start, name: `Abismo · desde a profundidade ${start}`, level: Math.round(2.5 + start * 0.55), gold: Math.round(60 + start * 28), essence: Math.round(30 + start * 14), rooms };
 }

@@ -1,6 +1,11 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-02-abismo-mapas", date: "2026-12-02", title: "Abismo com mapa novo a cada profundidade", items: [
+    "Cada profundidade gera um mapa novo com 3 inimigos; você explora e encontra o chefe de novo.",
+    "Inimigos endurecem muito mais a cada nível: +9% de vida e +7% de ataque por profundidade, além do nível.",
+    "Correção: depois de escolher o caminho, a próxima luta não abre mais sozinha; você precisa encontrar o inimigo no mapa.",
+  ] },
   { id: "2026-12-02-21-regras", date: "2026-12-02", title: "Vinte-e-um com regras novas", items: [
     "🎰 Inimigos comuns: vinte-e-um clássico.",
     "🔥 Dados de Fogo (Forja, Deserto, Vulcão e Abismo a partir da Brasa): d8, sobe mais rápido, estourar queima 14%, 21 exato vale 3,2×.",
