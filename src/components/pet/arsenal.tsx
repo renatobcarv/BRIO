@@ -3,7 +3,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { equipItem, upgradeItem } from "@/app/(app)/mascote-actions";
 import { CreaturePortrait } from "@/components/body/creature-portrait";
-import { COMBAT_LABEL, ZERO, diffCombat, equippedCombat, gearCombat, gearEffect, type Combat, GEAR, ITEM_CAP, MAX_LEVEL, PRICE, SLOTS, TIER, gearById, gearPct, upgradeCost, type Equipped, type Gear } from "@/lib/items";
+import { activeSets, SETS, COMBAT_LABEL, ZERO, diffCombat, equippedCombat, gearCombat, gearEffect, type Combat, GEAR, ITEM_CAP, MAX_LEVEL, PRICE, SLOTS, TIER, gearById, gearPct, upgradeCost, type Equipped, type Gear } from "@/lib/items";
 import { ATTRS, type Attr } from "@/lib/game";
 import { Sheet } from "@/components/kit";
 import { PetPortrait } from "./portrait";
@@ -91,6 +91,9 @@ export function Arsenal({ owned, levels, gold, drops, kills, equipped, trophies,
             <div key={k} className="rounded-[8px] bg-white/[.05] py-1.5"><b className="block text-[14px]">{f(now[k])}</b><span className="block text-[9.5px] text-white/50">{l}</span>{d > 0 && <span className="block text-[9.5px]" style={{ color: "#30d158" }}>+{f(d)}</span>}</div>); })}</div>
           <p className="text-[11px] text-white/45 mt-1">Em verde, o que os itens somam aos atributos da fase.{gearNow.gold ? ` +${gearNow.gold}% de Ouro nas masmorras.` : ""}</p></div>
       </div>}
+      {activeSets(equipped).length > 0 && <div className="mt-3 flex flex-wrap gap-2">{activeSets(equipped).map((st) => (
+        <span key={st.floor} className="rounded-full border border-[#30d15855] bg-[#30d15814] px-3 py-1 text-[12px]">🔗 {st.name} ({st.pieces} peças): <StatChips c={st.bonus} /></span>))}</div>}
+      <p className="text-[11px] text-white/40 mt-2">Conjuntos: equipe 2 ou 3 itens que caem do mesmo andar para ganhar bônus ({Object.values(SETS).map((x) => x.name.replace("Conjunto ", "")).slice(0, 3).join(", ")}…).</p>
       {!ready && <p className="text-[13px] mt-3" style={{ color: A }}>Para equipar, comprar e evoluir, rode o SQL <b>20261127000000_itens.sql</b> no Supabase.</p>}
 
       <div className="-mx-1 mt-4 flex gap-1 overflow-x-auto rounded-[12px] bg-white/[.05] p-1" role="tablist">

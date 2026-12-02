@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { finishDungeon, pendingDungeon, startDungeon } from "@/app/(app)/mascote-actions";
 import { Battle } from "./battle";
 import { DiscoveryJournal } from "./journal";
+import { DungeonExtras } from "./extras";
 import type { WornGear } from "./gear-on-pet";
 import { PetPortrait } from "./portrait";
 import { DUNGEONS, RUNS_PER_DAY, SKILLS, power, recommended, type Stats } from "@/lib/dungeon";
@@ -59,6 +60,7 @@ export function Dungeons({ d, pet, gear = [] }: { d: D; pet: { name: string; spe
       <div className="relative mt-4"><p className="text-[12px] text-white/55 mb-1.5">Habilidades (cada fase libera uma)</p>
         <div className="flex flex-wrap gap-1.5">{SKILLS.map((s) => { const on = s.stage <= d.stage || (d.skills ?? []).includes(s.key); return <span key={s.key} title={s.desc} className="rounded-full px-2.5 py-1 text-[11.5px] border" style={{ borderColor: on ? A + "66" : "rgba(255,255,255,.08)", color: on ? "#fff" : "rgba(255,255,255,.35)" }}>{on ? s.name : `🔒 ${s.name} · ${STAGES[s.stage].name}`}</span>; })}</div></div>
 
+      <DungeonExtras best={d.best} busy={busy} left={left} onEnter={(id) => start(async () => { setErr(""); const r = await startDungeon(id, "normal"); if (r.error) return setErr(r.error); if (r.run) setRun(r.run); })} />
       {/* Clima do dia e modo */}
       <div className="relative mt-5 grid gap-2 sm:grid-cols-[1.3fr_1fr]">
         <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[.04] p-3">

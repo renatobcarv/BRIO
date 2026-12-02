@@ -11,7 +11,7 @@ import { SkillFx } from "./skill-fx";
 import { TurnDie } from "./turn-die";
 import { modsFor } from "@/lib/modes";
 import { ArenaAir, RageAura, Shadow, SpeechBubble } from "./arena-fx";
-import { DUNGEONS, type Stats } from "@/lib/dungeon";
+import { DUNGEONS, getDungeon, type Stats } from "@/lib/dungeon";
 import { STAGES } from "@/lib/pet";
 import { TIER } from "@/lib/items";
 import { ambientStart, ambientStop, bossMusicRage, bossMusicStart, bossMusicStop, sfx, victoryJingle, sfxOff, setSfxOff } from "@/lib/sfx";
@@ -22,7 +22,7 @@ import { speciesOf } from "@/lib/pet";
 import { PetWithGear, type WornGear } from "./gear-on-pet";
 
 const A = "#ffb21e", RED = "#ff453a", GREEN = "#30d158", BLUE = "#78aaff";
-type Run = { id: number; seed: number; hp: number; stage: number; stats: Stats; ally?: boolean; skills?: string[]; mode?: "normal" | "heroico"; date?: string };
+type Run = { id: number; seed: number; hp: number; stage: number; stats: Stats; ally?: boolean; skills?: string[]; mode?: "normal" | "heroico"; date?: string; helper?: string };
 type Pop = { id: number; side: "pet" | "foe"; text: string; color: string; big?: boolean };
 const INTENT_ICON: Record<string, string> = { ataque: "⚔️", pesado: "🪓", rapido: "⚡", defesa: "🛡️", veneno: "☠️", carga: "⏳" };
 
@@ -41,8 +41,8 @@ function Hp({ v, max, color, label }: { v: number; max: number; color: string; l
 
 /** Batalha da masmorra em tela cheia: você escolhe cada ação; o inimigo mostra a intenção antes. */
 export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name: string; species: string }; gear?: WornGear[]; onClose: () => void }) {
-  const d = DUNGEONS.find((x) => x.id === run.id)!;
-  const [s, setS] = useState<State>(() => startState(run.stats, run.hp, d, run.seed, !!run.ally, run.skills ?? [], modsFor(run.mode ?? "normal", run.date ?? new Date().toISOString().slice(0, 10))));
+  const d = getDungeon(run.id)!;
+  const [s, setS] = useState<State>(() => startState(run.stats, run.hp, d, run.seed, !!run.ally, run.skills ?? [], { ...modsFor(run.mode ?? "normal", run.date ?? new Date().toISOString().slice(0, 10)), helper: run.helper }));
   const acts = useRef<(ActKey | ChoiceKey | EventAct | FieldAct)[]>([]);
   const [pops, setPops] = useState<Pop[]>([]);
   const [busy, setBusy] = useState(false);
@@ -55,7 +55,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
   const lineTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const speak = (t: string) => { setLine({ t, id: ++popId.current }); if (lineTimer.current) clearTimeout(lineTimer.current); lineTimer.current = setTimeout(() => setLine(null), 2600); };
   const zoom = useAnimationControls();
-  const [result, setResult] = useState<null | { win: boolean; gold: number; essence: number; drop: { id: string; name: string; tier: string } | null; error?: string }>(null);
+  const [result, setResult] = useState<null | { win: boolean; gold: number; essence: number; drop: { id: string; name: string; tier: string } | null; error?: string; missions?: { icon: string; text: string; gold: number }[] }>(null);
   const shake = useAnimationControls(), reduce = useReducedMotion();
   const popId = useRef(0);
   const [mounted, setMounted] = useState(false);
@@ -75,6 +75,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
   }), [run.seed, run.stage, pet.species, d.rooms, d.id, evList]);
   const [engaged, setEngaged] = useState(false);
   const [rollId, setRollId] = useState(0);
+  const [bj, setBj] = useState<{ v: number; pot: number; bust: boolean; id: number } | null>(null);
   const [fx, setFx] = useState<{ a: ActKey; id: number } | null>(null);
   const sRef = useRef(s); sRef.current = s;
   const resultRef = useRef(result); resultRef.current = result;
@@ -119,7 +120,9 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
         const p = { id: ++popId.current, side, text, color: e.k === "heal" ? GREEN : e.k === "block" ? BLUE : e.k === "gold" ? A : "#d9c3ff" } as Pop;
         setPops((x) => [...x, p]); setTimeout(() => setPops((x) => x.filter((y) => y.id !== p.id)), 1100);
         await new Promise((r) => setTimeout(r, 200));
-      } else if (e.k === "line") { speak(e.t); await new Promise((r) => setTimeout(r, 700)); }
+      } else if (e.k === "bj") { sfx(e.bust ? "hurt" : "click"); setBj({ v: e.v, pot: e.pot, bust: !!e.bust, id: ++popId.current }); await new Promise((r) => setTimeout(r, 250)); }
+      else if (e.k === "ally") { const p = { id: ++popId.current, side: "foe" as const, text: `🐾 ${e.name}`, color: "#7ee787", big: false }; setPops((x) => [...x, p]); setTimeout(() => setPops((x) => x.filter((y) => y.id !== p.id)), 1100); await new Promise((r) => setTimeout(r, 200)); }
+      else if (e.k === "line") { speak(e.t); await new Promise((r) => setTimeout(r, 700)); }
       else if (e.k === "phase2") { sfx("charge"); bossMusicRage(); if (!reduce) { setCritFlash((n) => n + 1); shake.start({ x: [0, -16, 14, -10, 8, -4, 0], transition: { duration: 0.6 } }); } await new Promise((r) => setTimeout(r, 650)); }
       else if (e.k === "roll") { setRollId((n) => n + 1); }
       else if (e.k === "fx") { setFx({ a: e.a, id: ++popId.current }); await new Promise((r) => setTimeout(r, 220)); }
@@ -130,7 +133,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
     }
   };
 
-  const act = async (a: ActKey | ChoiceKey | EventAct | "rr") => {
+  const act = async (a: ActKey | ChoiceKey | EventAct | "rr" | "bj") => {
     if (busy || result) return;
     sfx("click");
     const r = step(s, a, run.stats, run.stage, d);
@@ -150,7 +153,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
     let r: Awaited<ReturnType<typeof finishDungeon>>;
     try { r = await finishDungeon(acts.current); }
     catch { setBusy(false); setSay("A conexão falhou ao guardar a masmorra. Toque em “Receber recompensa” para tentar de novo."); return; }
-    setResult(r.error ? { win: false, gold: 0, essence: 0, drop: null, error: r.error } : { win: !!r.win, gold: r.gold ?? 0, essence: r.essence ?? 0, drop: r.drop ?? null });
+    setResult(r.error ? { win: false, gold: 0, essence: 0, drop: null, error: r.error } : { win: !!r.win, gold: r.gold ?? 0, essence: r.essence ?? 0, drop: r.drop ?? null, missions: r.missions ?? [] });
     if (r.win) victoryJingle(); else sfx("loss"); if (r.drop) setTimeout(() => sfx("loot"), 600);
     setBusy(false);
   };
@@ -177,7 +180,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
   const st = STAGES[run.stage];
   return createPortal(
     <motion.div role="dialog" aria-modal aria-label={`Masmorra: ${d.name}`} className="fixed inset-0 z-[90] flex flex-col overflow-hidden bg-black text-white" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-      <Image src={`/cards/masmorras/${d.id}.webp`} fill alt="" unoptimized className="-z-20 object-cover opacity-60" />
+      <Image src={`/cards/masmorras/${d.id > 100 ? 8 : d.id}.webp`} fill alt="" unoptimized className="-z-20 object-cover opacity-60" />
       <span aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(70%_60%_at_50%_45%,transparent,#000_85%),linear-gradient(180deg,#000a,#0000_30%,#000e)]" />
       <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 film-grain opacity-10" />
 
@@ -321,6 +324,9 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
                 <p className="text-[10px] font-bold tracking-[.3em]" style={{ color: TIER[result.drop.tier as keyof typeof TIER].color }}>SAQUE {TIER[result.drop.tier as keyof typeof TIER].label.toUpperCase()}</p>
                 <p className="mt-1 text-[16px] font-semibold">{result.drop.name}</p>
               </motion.div>)}
+            {!!result.missions?.length && <div className="mt-4 space-y-1.5 text-left">{result.missions.map((m, i) => (
+              <motion.p key={i} initial={{ x: -20, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: 0.8 + i * 0.2 }} className="flex items-center gap-2 rounded-lg bg-[#30d15818] px-3 py-2 text-[13px]">
+                <span>{m.icon}</span><span className="flex-1">Missão cumprida: {m.text}</span><b style={{ color: A }}>+{m.gold}</b></motion.p>))}</div>}
             <button className="btn btn-accent mt-5 w-full" onClick={onClose}>Voltar ao reino</button>
           </motion.div>
         ) : exploring ? (
@@ -352,8 +358,15 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
           </div>
         ) : s.phase === "luta" ? (<>
           <TurnDie v={s.die} rollId={rollId + s.room * 1000} rerolls={s.rerolls} disabled={busy} onReroll={() => act("rr")} />
+          <div className="mb-3 flex items-center justify-center gap-2 rounded-xl border border-[#ffd60a33] bg-[#ffd60a0d] px-3 py-2">
+            <span className="text-[12px] font-bold text-[#ffd60a]">🎰 Vinte-e-um</span>
+            <motion.span key={bj?.id ?? 0} initial={{ scale: 1.6 }} animate={{ scale: 1 }} className={`min-w-14 rounded-lg px-2 py-1 text-center font-display text-xl ${bj?.bust ? "bg-[#ff453a] text-black" : (s.pot ?? 0) === 21 ? "bg-[#ffd60a] text-black" : "bg-black/50"}`}>{bj?.bust ? "💥" : s.pot ?? 0}<span className="text-[11px] opacity-60">/21</span></motion.span>
+            {bj && !bj.bust && <span className="text-[11px] text-white/60">+{bj.v}</span>}
+            <button className="rounded-lg border border-white/15 bg-black/50 px-3 py-1.5 text-[12px] font-bold disabled:opacity-40" disabled={busy} onClick={() => act("bj")}>Puxar 🎲</button>
+            <button className="rounded-lg bg-[#ffd60a] px-3 py-1.5 text-[12px] font-bold text-black disabled:opacity-40" disabled={busy || !(s.pot > 0)} onClick={() => act("cobrar")}>Cobrar</button>
+          </div>
           <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
-            {available(s, run.stage).map((a) => {
+            {available(s, run.stage).filter((a) => a.key !== "cobrar").map((a) => {
               const meta = ACTS.find((x) => x.key === a.key)!;
               return (
                 <motion.button key={a.key} whileTap={{ scale: 0.92 }} disabled={busy || !a.ready} onClick={() => act(a.key)} title={meta.desc} aria-label={`${meta.name}: ${meta.desc}`}

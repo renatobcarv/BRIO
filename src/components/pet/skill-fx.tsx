@@ -19,6 +19,7 @@ const FX: Record<ActKey, Spec> = {
   regenerar: { at: PET, kind: "spark", color: "#7ee787", label: "REGENERAR" },
   toxina: { at: FOE, kind: "bubbles", color: "#5fd35f", label: "TOXINA" },
   grito: { at: PET, kind: "aura", color: "#ff6a00", label: "GRITO DE GUERRA" },
+  cobrar: { at: FOE, kind: "flash", color: "#ffd60a", label: "APOSTA!" },
 };
 
 export function SkillFx({ fx }: { fx: { a: ActKey; id: number } | null }) {

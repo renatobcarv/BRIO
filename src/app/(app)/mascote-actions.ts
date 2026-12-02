@@ -122,7 +122,7 @@ export async function attemptTame(key: string, ok: boolean): Promise<string | nu
 }
 
 // ── Masmorra interativa: o jogador escolhe cada ação; o servidor guarda a semente e confere tudo no fim ──
-type Run = { id: number; seed: number; hp: number; stage: number; stats: import("@/lib/dungeon").Stats; at: string; goldBuff?: number; ally?: boolean; skills?: string[]; mode?: "normal" | "heroico"; date?: string };
+type Run = { id: number; seed: number; hp: number; stage: number; stats: import("@/lib/dungeon").Stats; at: string; goldBuff?: number; ally?: boolean; skills?: string[]; mode?: "normal" | "heroico"; date?: string; helper?: string };
 export type Journal = { lore: string[]; kinds: Record<string, number>; explorador: { ajudou: number | null; voltou: boolean } };
 const emptyJournal = (): Journal => ({ lore: [], kinds: {}, explorador: { ajudou: null, voltou: false } });
 async function readPrefs(sb: Awaited<ReturnType<typeof createClient>>) {
@@ -133,8 +133,9 @@ async function readPrefs(sb: Awaited<ReturnType<typeof createClient>>) {
 /** Entra na masmorra: confere limites, gasta a entrada do dia e devolve a semente da luta. */
 export async function startDungeon(id: number, mode: "normal" | "heroico" = "normal"): Promise<{ error?: string; run?: Run; name?: string }> {
   if (mode !== "normal" && mode !== "heroico") return { error: "Modo inválido." };
-  const { DUNGEONS, RUNS_PER_DAY } = await import("@/lib/dungeon");
-  const d = DUNGEONS.find((x) => x.id === id); if (!d) return { error: "Masmorra inválida." };
+  const { RUNS_PER_DAY, getDungeon, ABYSS_BASE } = await import("@/lib/dungeon");
+  const d = getDungeon(id); if (!d || id > ABYSS_BASE + 500) return { error: "Masmorra inválida." };
+  const isAbyss = id > ABYSS_BASE;
   const sb = await createClient();
   const g = await loadGame(sb, await getSettings(sb), todayISO());
   if (!g.dungeon || !g.pet) return { error: "Adote um mascote primeiro." };
@@ -144,10 +145,12 @@ export async function startDungeon(id: number, mode: "normal" | "heroico" = "nor
   const owner = isOwner((await sb.auth.getUser()).data.user?.email);
   if (owner) g.dungeon.hp = g.dungeon.stats.maxHp;
   if (!owner && g.dungeon.runsToday >= RUNS_PER_DAY) return { error: `O mascote já entrou ${RUNS_PER_DAY} vezes hoje. Ele volta amanhã.` };
-  if (d.id > g.dungeon.best + 1) return { error: "Vença o andar anterior primeiro." };
-  if (mode === "heroico" && d.id > g.dungeon.best) return { error: "O modo Heroico abre depois que você vence o andar no Normal." };
+  const prefs0 = await readPrefs(sb), abyssBest = Number((prefs0.abismo as { best?: number } | undefined)?.best ?? 0);
+  if (isAbyss) { if (g.dungeon.best < 3) return { error: "O Abismo abre depois do andar 3." }; if (id - ABYSS_BASE > abyssBest + 1) return { error: "Vença a profundidade anterior primeiro." }; if (mode !== "normal") return { error: "O Abismo não tem modo Heroico." }; }
+  else if (d.id > g.dungeon.best + 1) return { error: "Vença o andar anterior primeiro." };
+  if (!isAbyss && mode === "heroico" && d.id > g.dungeon.best) return { error: "O modo Heroico abre depois que você vence o andar no Normal." };
   if (g.dungeon.hp < g.dungeon.stats.maxHp * 0.2) return { error: "Vida baixa demais. Deixe o mascote descansar (regenera 25% por hora)." };
-  const prefs = await readPrefs(sb);
+  const prefs = prefs0;
   // Humor e comida mexem no ataque desta entrada; o bônus da comida é gasto aqui.
   const { mood } = await import("@/lib/pet-care");
   const care = (prefs.petCare ?? {}) as { fedAt?: string; buff?: { atk?: number; gold?: number } | null; meals?: number };
@@ -155,7 +158,12 @@ export async function startDungeon(id: number, mode: "normal" | "heroico" = "nor
   const atkMult = 1 + m.atk + (care.buff?.atk ?? 0);
   const j = (prefs.descobertas as Journal | undefined) ?? emptyJournal();
   const ally = j.explorador.ajudou !== null && j.explorador.ajudou < id && !j.explorador.voltou;
-  const run: Run = { mode, date: todayISO(), ally, skills: (prefs.habilidades as string[] | undefined) ?? [], id, seed: randomInt(1, 2 ** 31 - 1), hp: g.dungeon.hp, stage: g.dungeon.stage, stats: { ...g.dungeon.stats, atk: Math.round(g.dungeon.stats.atk * atkMult) }, at: new Date().toISOString(), goldBuff: care.buff?.gold ?? 0 };
+  const helperId = (g.items as { active?: string | null } | undefined)?.active ?? null;
+  const helper = helperId ? (await import("@/lib/bestiary")).ALL(helperId as never).name : undefined;
+  const { applyClass } = await import("@/lib/classes");
+  const cls = (prefs0.classes as { active?: string } | undefined)?.active ?? null;
+  g.dungeon.stats = applyClass(g.dungeon.stats, cls as never);
+  const run: Run = { helper, mode, date: todayISO(), ally, skills: (prefs.habilidades as string[] | undefined) ?? [], id, seed: randomInt(1, 2 ** 31 - 1), hp: g.dungeon.hp, stage: g.dungeon.stage, stats: { ...g.dungeon.stats, atk: Math.round(g.dungeon.stats.atk * atkMult) }, at: new Date().toISOString(), goldBuff: care.buff?.gold ?? 0 };
   const { data: cur } = await sb.from("pets").select("dungeon_runs").maybeSingle();
   const runs = { ...((cur?.dungeon_runs ?? {}) as Record<string, number>), [todayISO()]: g.dungeon.runsToday + 1 };
   await sb.from("pets").update({ dungeon_runs: runs }).not("user_id", "is", null);
@@ -165,8 +173,7 @@ export async function startDungeon(id: number, mode: "normal" | "heroico" = "nor
 }
 
 /** Sai da masmorra: refaz a luta com as ações enviadas, aplica vida, ouro, essência e o saque do chefe. */
-export async function finishDungeon(acts: string[]): Promise<{ error?: string; win?: boolean; gold?: number; essence?: number; drop?: { id: string; name: string; tier: string } | null }> {
-  const { DUNGEONS } = await import("@/lib/dungeon");
+export async function finishDungeon(acts: string[]): Promise<{ error?: string; win?: boolean; gold?: number; essence?: number; drop?: { id: string; name: string; tier: string } | null; missions?: { icon: string; text: string; gold: number }[] }> {
   const { replay, rewards, discoveries } = await import("@/lib/combat");
   const { modsFor } = await import("@/lib/modes");
   const { dungeonDrop } = await import("@/lib/items");
@@ -175,21 +182,28 @@ export async function finishDungeon(acts: string[]): Promise<{ error?: string; w
   const prefs = await readPrefs(sb);
   const run = prefs.dungeonRun as Run | undefined;
   if (!run) return { error: "Nenhuma masmorra em andamento." };
-  const d = DUNGEONS.find((x) => x.id === run.id)!;
-  const s = replay(run.stats, run.stage, run.hp, d, run.seed, list as never, !!run.ally, run.skills ?? [], modsFor(run.mode ?? "normal", run.date ?? todayISO()));
+  const { getDungeon, ABYSS_BASE } = await import("@/lib/dungeon");
+  const d = getDungeon(run.id)!, isAbyss = run.id > ABYSS_BASE;
+  const s = replay(run.stats, run.stage, run.hp, d, run.seed, list as never, !!run.ally, run.skills ?? [], { ...modsFor(run.mode ?? "normal", run.date ?? todayISO()), helper: run.helper });
   // Saiu no meio (ou fechou o app): conta como retirada.
   const r = rewards(s, d);
   const { data: cur } = await sb.from("pets").select("dungeon_gold,dungeon_best,bonus_essence,bought").maybeSingle();
   const owned = new Set<string>(((cur?.bought ?? []) as string[]));
-  const dropId = s.win ? dungeonDrop(run.mode === "heroico" ? Math.min(8, d.id + 2) : d.id, run.seed, owned, run.mode === "heroico") : null;
+  const lootFloor = isAbyss ? Math.min(8, 2 + Math.floor((run.id - ABYSS_BASE) / 2)) : run.mode === "heroico" ? Math.min(8, d.id + 2) : d.id;
+  const dropId = s.win ? dungeonDrop(lootFloor, run.seed, owned, run.mode === "heroico") : null;
   // Item achado no chão do mapa: vale mesmo sem vencer o chefe (você carregou ele até a saída).
-  const groundId = s.field?.i ? dungeonDrop(d.id, (run.seed ^ 0x9e3779b9) >>> 0, new Set([...owned, ...(dropId ? [dropId] : [])])) : null;
+  const groundId = s.field?.i ? dungeonDrop(lootFloor, (run.seed ^ 0x9e3779b9) >>> 0, new Set([...owned, ...(dropId ? [dropId] : [])])) : null;
   const g = await loadGame(sb, await getSettings(sb), todayISO());
   const goldMult = 1 + (g.dungeon?.gear?.gold ?? 0) / 100 + (run.goldBuff ?? 0);
-  const gold = Math.round(r.gold * goldMult);
+  // Missões do dia: conferidas aqui, pagam ouro uma vez cada.
+  const { missionsOf } = await import("@/lib/missions");
+  const today = run.date ?? todayISO(), ms = (prefs.missoes as { date?: string; done?: string[] } | undefined) ?? {};
+  const doneBefore = ms.date === today ? ms.done ?? [] : [];
+  const newly = missionsOf(today).filter((m) => !doneBefore.includes(m.key) && m.check(s, { boss: true, heroic: run.mode === "heroico", abyss: isAbyss }));
+  const gold = Math.round(r.gold * goldMult) + newly.reduce((a, m) => a + m.gold, 0);
   const { error } = await sb.from("pets").update({ hp: Math.max(0, r.hp), hp_at: new Date().toISOString(),
     dungeon_gold: Number(cur?.dungeon_gold ?? 0) + gold, bonus_essence: Number(cur?.bonus_essence ?? 0) + r.essence,
-    dungeon_best: Math.max(Number(cur?.dungeon_best ?? 0), s.win ? d.id : 0),
+    dungeon_best: Math.max(Number(cur?.dungeon_best ?? 0), s.win && !isAbyss ? d.id : 0),
     ...((dropId && !owned.has(dropId)) || (groundId && !owned.has(groundId)) ? { bought: [...new Set([...owned, ...(dropId ? [dropId] : []), ...(groundId ? [groundId] : [])])] } : {}) }).not("user_id", "is", null);
   if (error) return { error: error.message };
   const { dungeonRun: _drop, ...rest } = prefs; void _drop;
@@ -197,11 +211,47 @@ export async function finishDungeon(acts: string[]): Promise<{ error?: string; w
   const found = discoveries(s, d, list), j = (prefs.descobertas as Journal | undefined) ?? emptyJournal();
   const kinds = { ...j.kinds }; for (const k of found.kinds) kinds[k] = (kinds[k] ?? 0) + 1;
   const explorador = found.returned ? { ...j.explorador, voltou: true } : found.helped ? { ajudou: d.id, voltou: false } : j.explorador;
+  rest.missoes = { date: today, done: [...doneBefore, ...newly.map((m) => m.key)] };
+  // Cada missão cumprida também dá 1 bilhete de sorteio de classe.
+  if (newly.length) { const c = (prefs.classes as { owned?: string[]; active?: string | null; tickets?: number } | undefined) ?? {}; rest.classes = { owned: c.owned ?? [], active: c.active ?? null, tickets: (c.tickets ?? 0) + newly.length }; }
+  if (isAbyss && s.win) { const ab = (prefs.abismo as { best?: number } | undefined)?.best ?? 0; rest.abismo = { best: Math.max(ab, run.id - ABYSS_BASE) }; }
   rest.descobertas = { lore: [...new Set([...j.lore, ...found.lore])], kinds, explorador } satisfies Journal;
   await sb.from("settings").update({ prefs: rest }).not("id", "is", null);
   revalidatePath("/mascote");
   const it = dropId ? gearById(dropId) : groundId ? gearById(groundId) : null;
-  return { win: s.win, gold, essence: r.essence, drop: it ? { id: it.id, name: it.name, tier: it.tier } : null };
+  return { win: s.win, gold, essence: r.essence, drop: it ? { id: it.id, name: it.name, tier: it.tier } : null, missions: newly.map((m) => ({ icon: m.icon, text: m.text, gold: m.gold })) };
+}
+
+/** Classes do mascote. */
+export async function getClasses() {
+  const sb = await createClient(), c = ((await readPrefs(sb)).classes ?? {}) as { owned?: string[]; active?: string | null; tickets?: number };
+  return { owned: c.owned ?? [], active: c.active ?? null, tickets: c.tickets ?? 0 };
+}
+/** Sorteio de classe: gasta 1 bilhete (das missões) ou ouro. */
+export async function spinClass(pay: "ticket" | "gold"): Promise<{ error?: string; got?: string }> {
+  const { drawClass, SPIN_GOLD } = await import("@/lib/classes");
+  const w = await walletState(); if ("err" in w) return { error: w.err! };
+  const prefs = await readPrefs(w.sb), c = (prefs.classes ?? {}) as { owned?: string[]; active?: string | null; tickets?: number };
+  const owned = (c.owned ?? []) as never[], tickets = c.tickets ?? 0;
+  if (pay === "ticket" && tickets < 1) return { error: "Sem bilhetes. Cumpra missões de masmorra para ganhar." };
+  if (pay === "gold" && w.items.gold < SPIN_GOLD) return { error: `Ouro insuficiente: o sorteio custa ${SPIN_GOLD}.` };
+  const got = drawClass(owned, randomInt(0, 1_000_000) / 1_000_000); if (!got) return { error: "Você já tem todas as classes." };
+  if (pay === "gold") { const { error } = await w.sb.from("pets").update({ spent: Number(w.pet.spent ?? 0) + SPIN_GOLD }).not("user_id", "is", null); if (error) return { error: error.message }; }
+  await w.sb.from("settings").update({ prefs: { ...prefs, classes: { owned: [...owned, got], active: c.active ?? got, tickets: pay === "ticket" ? tickets - 1 : tickets } } }).not("id", "is", null);
+  revalidatePath("/mascote");
+  return { got };
+}
+export async function setClass(key: string | null): Promise<string | null> {
+  const sb = await createClient(), prefs = await readPrefs(sb), c = (prefs.classes ?? {}) as { owned?: string[]; active?: string | null; tickets?: number };
+  if (key && !(c.owned ?? []).includes(key)) return "Você ainda não tem essa classe.";
+  await sb.from("settings").update({ prefs: { ...prefs, classes: { owned: c.owned ?? [], active: key, tickets: c.tickets ?? 0 } } }).not("id", "is", null);
+  revalidatePath("/mascote"); return null;
+}
+
+/** Estado das missões do dia e recorde do Abismo. */
+export async function getDungeonExtras(): Promise<{ date: string; done: string[]; abyssBest: number }> {
+  const sb = await createClient(), prefs = await readPrefs(sb), today = todayISO(), ms = (prefs.missoes as { date?: string; done?: string[] } | undefined) ?? {};
+  return { date: today, done: ms.date === today ? ms.done ?? [] : [], abyssBest: Number((prefs.abismo as { best?: number } | undefined)?.best ?? 0) };
 }
 
 /** Diário de descobertas do jogador. */

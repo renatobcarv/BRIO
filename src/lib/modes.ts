@@ -1,6 +1,6 @@
 // Modos e clima do dia nas masmorras: mudam a força dos inimigos e as recompensas. Puro (o servidor e a tela usam o mesmo).
 export type Mode = "normal" | "heroico";
-export type Mods = { foe: number; foeAtk: number; gold: number; essence: number; dodge: number; heal: number; label: string[] };
+export type Mods = { foe: number; foeAtk: number; gold: number; essence: number; dodge: number; heal: number; label: string[]; helper?: string };
 export const MODES: Record<Mode, { name: string; icon: string; desc: string; foe: number; gold: number; essence: number }> = {
   normal: { name: "Normal", icon: "⚔️", desc: "O andar como ele é.", foe: 1, gold: 1, essence: 1 },
   heroico: { name: "Heroico", icon: "💀", desc: "Inimigos +45% de vida e ataque. Ouro ×2, essência ×1,5 e item garantido no chefe.", foe: 1.45, gold: 2, essence: 1.5 },

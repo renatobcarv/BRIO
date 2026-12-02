@@ -1,6 +1,14 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-02-abismo", date: "2026-12-02", title: "Abismo, missões, classes, conjuntos e cassino", items: [
+    "🕳️ Abismo infinito: profundidades sem fim, cada vez mais fortes, com recorde (abre depois do andar 3).",
+    "📋 3 missões por dia: ouro e um bilhete de sorteio por missão cumprida.",
+    "🎟️ Sorteio de classes: Caçador, Guardião, Alquimista, Sombra, Berserker, Apostador e Domador. Cada uma muda o jeito de lutar.",
+    "🔗 Conjuntos: 2 ou 3 itens do mesmo andar dão bônus extras.",
+    "🐾 Sua fera domada ativa entra na luta e ataca a cada 3 turnos.",
+    "🎰 Vinte-e-um na luta: puxe dados até 21 e cobre um golpe com a força acumulada. Estourou, leva dano.",
+  ] },
   { id: "2026-12-02-modos", date: "2026-12-02", title: "Modo Heroico, clima do dia e mais entradas", items: [
     "6 entradas por dia (eram 3).",
     "💀 Modo Heroico nos andares já vencidos: inimigos +45%, ouro ×2, essência ×1,5 e item garantido no chefe (de um andar mais alto).",

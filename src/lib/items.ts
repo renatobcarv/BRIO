@@ -334,7 +334,28 @@ export const addCombat = (a: Combat, b: Combat): Combat => Object.fromEntries(KE
 export const diffCombat = (a: Combat, b: Combat): Combat => Object.fromEntries(KEYS.map((k) => [k, a[k] - b[k]])) as Combat;
 /** Soma dos itens equipados (cada espaço conta uma vez). */
 export function equippedCombat(eq: Equipped, levels: Record<string, number> = {}): Combat {
-  return Object.values(eq).reduce((acc, s) => { const it = s && gearById(s.id); return it ? addCombat(acc, gearCombat(it, levels[it.id])) : acc; }, { ...ZERO });
+  const base = Object.values(eq).reduce((acc, s) => { const it = s && gearById(s.id); return it ? addCombat(acc, gearCombat(it, levels[it.id])) : acc; }, { ...ZERO });
+  return activeSets(eq).reduce((acc, st) => addCombat(acc, st.bonus), base);
+}
+/** Conjuntos: peças do saque do mesmo andar. 2 peças equipadas = bônus; 3 = bônus maior. */
+export const SETS: Record<number, { name: string; two: Partial<Combat>; three: Partial<Combat> }> = {
+  1: { name: "Conjunto da Toca", two: { def: 4, hp: 20 }, three: { thorns: 10 } },
+  2: { name: "Conjunto da Matilha", two: { spd: 4, crit: 3 }, three: { dodge: 6 } },
+  3: { name: "Conjunto do Lamaçal", two: { hp: 30 }, three: { regen: 4 } },
+  4: { name: "Conjunto da Serpe", two: { crit: 4 }, three: { vamp: 5 } },
+  5: { name: "Conjunto do Rio", two: { def: 6 }, three: { gold: 15, regen: 3 } },
+  6: { name: "Conjunto do Grifo", two: { spd: 6, dodge: 4 }, three: { crit: 6 } },
+  7: { name: "Conjunto do Titã", two: { atk: 8 }, three: { thorns: 20 } },
+  8: { name: "Conjunto do Guardião", two: { atk: 10, def: 6 }, three: { vamp: 8, hp: 60 } },
+};
+export function activeSets(eq: Equipped): { floor: number; name: string; pieces: number; bonus: Combat }[] {
+  const ids = Object.values(eq).filter(Boolean).map((s) => s!.id), out: { floor: number; name: string; pieces: number; bonus: Combat }[] = [];
+  for (const [f, pool] of Object.entries(DUNGEON_LOOT)) {
+    const n = pool.filter((id) => ids.includes(id)).length, set = SETS[Number(f)]; if (!set || n < 2) continue;
+    const bonus = { ...ZERO, ...set.two } as Combat; if (n >= 3) for (const [k, v] of Object.entries(set.three)) bonus[k as keyof Combat] += v as number;
+    out.push({ floor: Number(f), name: set.name, pieces: n, bonus });
+  }
+  return out;
 }
 /** Descrição legível do efeito do item. */
 export function gearEffect(it: Gear, level = 1) {

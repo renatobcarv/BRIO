@@ -37,6 +37,18 @@ export const DUNGEONS: Dungeon[] = [
   { id: 7, name: "Forja do Titã", level: 7, rooms: [F("titan", "Titã de Ferro", 7), F("juggernaut", "Juggernaut", 7, true)], gold: 400, essence: 170 },
   { id: 8, name: "Portão do Guardião", level: 8, rooms: [F("sentinela", "Sentinela", 8), F("titan", "Titã", 8), F("guardiao", "O Último Guardião", 8, true)], gold: 560, essence: 240 },
 ];
+/** Abismo infinito: profundidade n (id 100+n), cada vez mais fundo e mais forte. */
+const ABYSS_BEASTS: BeastId[] = ["golem", "lobo", "javali", "serpe", "crocodilo", "grifo", "titan", "juggernaut", "sentinela", "guardiao"];
+export const ABYSS_BASE = 100;
+export function abyss(n: number): Dungeon {
+  const depth = Math.max(1, Math.floor(n)), lv = 2.5 + depth * 0.55;
+  const pick = (k: number) => ABYSS_BEASTS[(depth * 7 + k * 3) % ABYSS_BEASTS.length];
+  const boss = pick(2);
+  return { id: ABYSS_BASE + depth, name: `Abismo · Profundidade ${depth}`, level: Math.round(lv), gold: Math.round(60 + depth * 28), essence: Math.round(30 + depth * 14),
+    rooms: [F(pick(0), `Sombra de ${pick(0)}`, lv), F(pick(1), `Eco de ${pick(1)}`, lv), F(boss, `Senhor do Abismo ${depth}`, lv + 0.5, true)] };
+}
+export const getDungeon = (id: number) => (id > ABYSS_BASE ? abyss(id - ABYSS_BASE) : DUNGEONS.find((x) => x.id === id));
+
 /** Poder do mascote e poder recomendado do andar (para avisar antes de entrar). */
 export const power = (s: Stats) => Math.round(s.maxHp * 0.25 + s.atk * 3 + s.def * 2 + s.spd);
 export const recommended = (d: Dungeon) => Math.round(d.rooms.reduce((a, f) => a + f.hp * 0.25 + f.atk * 3 + f.def * 2 + f.spd, 0) / d.rooms.length * 1.15);
