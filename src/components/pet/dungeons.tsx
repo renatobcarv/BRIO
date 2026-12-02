@@ -6,6 +6,7 @@ import { finishDungeon, pendingDungeon, startDungeon } from "@/app/(app)/mascote
 import { Battle } from "./battle";
 import { DiscoveryJournal } from "./journal";
 import { DungeonExtras } from "./extras";
+import { Ranking } from "./ranking";
 import type { WornGear } from "./gear-on-pet";
 import { PetPortrait } from "./portrait";
 import { DUNGEONS, RUNS_PER_DAY, SKILLS, power, recommended, type Stats } from "@/lib/dungeon";
@@ -45,6 +46,7 @@ export function Dungeons({ d, pet, gear = [] }: { d: D; pet: { name: string; spe
         </div>)}
       {run && <Battle run={run} pet={pet} gear={gear} onClose={() => { setRun(null); setPending(false); router.refresh(); }} />}
       <DiscoveryJournal best={d.best} />
+      <Ranking />
       {!d.ready && <p className="text-[13px] mt-3" style={{ color: A }}>Rode o SQL <b>20261203000000_masmorras.sql</b> no Supabase para liberar as masmorras.</p>}
 
       <div className="relative mt-4 grid grid-cols-[88px_1fr] gap-4 items-center">

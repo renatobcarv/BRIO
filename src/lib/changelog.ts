@@ -1,6 +1,10 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-02-ranking", date: "2026-12-02", title: "Ranking semanal", items: [
+    "🏆 Ranking da semana nas masmorras: profundidade do Abismo, chefes e vitórias. Zera toda segunda.",
+    "Aparece só o nome do mascote: nada de e-mail ou dados pessoais.",
+  ] },
   { id: "2026-12-02-abismo", date: "2026-12-02", title: "Abismo, missões, classes, conjuntos e cassino", items: [
     "🕳️ Abismo infinito: profundidades sem fim, cada vez mais fortes, com recorde (abre depois do andar 3).",
     "📋 3 missões por dia: ouro e um bilhete de sorteio por missão cumprida.",

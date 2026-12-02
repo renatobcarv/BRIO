@@ -217,9 +217,36 @@ export async function finishDungeon(acts: string[]): Promise<{ error?: string; w
   if (isAbyss && s.win) { const ab = (prefs.abismo as { best?: number } | undefined)?.best ?? 0; rest.abismo = { best: Math.max(ab, run.id - ABYSS_BASE) }; }
   rest.descobertas = { lore: [...new Set([...j.lore, ...found.lore])], kinds, explorador } satisfies Journal;
   await sb.from("settings").update({ prefs: rest }).not("id", "is", null);
+  // Ranking semanal (tabela pública só com o nome do mascote e o placar). Se a tabela não existir, segue sem ranking.
+  if (s.win) await bumpRanking(sb, { abyss: isAbyss ? run.id - ABYSS_BASE : 0, boss: d.rooms.some((f) => f.boss) }).catch(() => {});
   revalidatePath("/mascote");
   const it = dropId ? gearById(dropId) : groundId ? gearById(groundId) : null;
   return { win: s.win, gold, essence: r.essence, drop: it ? { id: it.id, name: it.name, tier: it.tier } : null, missions: newly.map((m) => ({ icon: m.icon, text: m.text, gold: m.gold })) };
+}
+
+const weekOf = (iso: string) => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return todayISO(d); };
+const score = (r: { abismo: number; vitorias: number; chefes: number }) => r.abismo * 100 + r.chefes * 30 + r.vitorias * 10;
+async function bumpRanking(sb: Awaited<ReturnType<typeof createClient>>, x: { abyss: number; boss: boolean }) {
+  const { data: me } = await sb.auth.getUser(); if (!me.user) return;
+  const { data: pet } = await sb.from("pets").select("name").maybeSingle();
+  const semana = weekOf(todayISO());
+  const { data: cur, error } = await sb.from("ranking_semanal").select("abismo,vitorias,chefes").eq("user_id", me.user.id).eq("semana", semana).maybeSingle();
+  if (error) return;
+  const row = { abismo: Math.max(cur?.abismo ?? 0, x.abyss), vitorias: (cur?.vitorias ?? 0) + 1, chefes: (cur?.chefes ?? 0) + (x.boss ? 1 : 0) };
+  await sb.from("ranking_semanal").upsert({ user_id: me.user.id, semana, apelido: String(pet?.name ?? "Mascote").slice(0, 40), ...row, pontos: score(row), atualizado: new Date().toISOString() });
+}
+/** Top 20 da semana e a sua posição. */
+export async function getRanking(): Promise<{ ready: boolean; semana: string; top: { apelido: string; abismo: number; vitorias: number; chefes: number; pontos: number; me: boolean }[]; mine: number | null }> {
+  const sb = await createClient(), semana = weekOf(todayISO());
+  const { data: me } = await sb.auth.getUser();
+  const { data, error } = await sb.from("ranking_semanal").select("user_id,apelido,abismo,vitorias,chefes,pontos").eq("semana", semana).order("pontos", { ascending: false }).limit(20);
+  if (error) return { ready: false, semana, top: [], mine: null };
+  const top = (data ?? []).map((r) => ({ apelido: r.apelido as string, abismo: r.abismo as number, vitorias: r.vitorias as number, chefes: r.chefes as number, pontos: r.pontos as number, me: r.user_id === me.user?.id }));
+  let mine: number | null = top.findIndex((r) => r.me); if (mine < 0) {
+    const { data: my } = await sb.from("ranking_semanal").select("pontos").eq("user_id", me.user?.id ?? "").eq("semana", semana).maybeSingle();
+    if (my) { const { count } = await sb.from("ranking_semanal").select("user_id", { count: "exact", head: true }).eq("semana", semana).gt("pontos", my.pontos); mine = (count ?? 0); } else mine = null;
+  }
+  return { ready: true, semana, top, mine: mine === null ? null : mine + 1 };
 }
 
 /** Classes do mascote. */
