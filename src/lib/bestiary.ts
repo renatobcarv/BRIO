@@ -35,7 +35,8 @@ const B: Record<BeastId, Def> = {
 };
 export const ANGELS: BeastId[] = ["aureo", "alcion", "vertice", "fulgor", "eter", "orbita"];
 export const FERAS: BeastId[] = ["golem", "lobo", "javali", "serpe", "titan", "juggernaut", "sentinela", "guardiao", "crocodilo", "grifo"];
-export const hasEncounterArt = (id: BeastId) => FERAS.includes(id);
+const DUNGEON_ENCOUNTER_ART: BeastId[] = ["urso", "sapo", "escorpiao", "draco"];
+export const hasEncounterArt = (id: BeastId) => FERAS.includes(id) || DUNGEON_ENCOUNTER_ART.includes(id);
 export const ALL = (id: BeastId) => B[id];
 const clamp = (n: number) => Math.max(1, Math.min(5, n)) as Beast["threat"];
 
