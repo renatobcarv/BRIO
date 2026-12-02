@@ -277,7 +277,7 @@ export function step(s0: State, act: ActKey | ChoiceKey | EventAct | FieldAct | 
 /** Refaz a masmorra inteira com as ações enviadas (o servidor usa isto para validar). */
 export function replay(stats: Stats, stage: number, hp: number, d: Dungeon, seed: number, acts: (ActKey | ChoiceKey | EventAct | FieldAct | `use:${string}` | `lv:${string}` | "chest" | "greed")[], ally = false, skills: string[] = [], mods: Mods = NO_MODS) {
   let s = startState(stats, hp, d, seed, ally, skills, mods);
-  for (const a of acts.slice(0, 600)) { if (s.phase === "fim") break; s = step(s, a, stats, stage, d).s; }
+  for (const a of acts.slice(0, 20000)) { if (s.phase === "fim") break; s = step(s, a, stats, stage, d).s; }
   return s;
 }
 

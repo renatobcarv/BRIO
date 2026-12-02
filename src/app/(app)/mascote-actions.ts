@@ -194,7 +194,7 @@ export async function finishDungeon(acts: string[]): Promise<{ error?: string; w
   const { replay, rewards, discoveries } = await import("@/lib/combat");
   const { modsFor } = await import("@/lib/modes");
   const { dungeonDrop } = await import("@/lib/items");
-  const list = z.array(z.string().max(20)).max(600).parse(acts);
+  const list = z.array(z.string().max(20)).max(20000).parse(acts);
   const sb = await createClient();
   const prefs = await readPrefs(sb);
   const run = prefs.dungeonRun as Run | undefined;
