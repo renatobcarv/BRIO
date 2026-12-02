@@ -6,14 +6,12 @@ import { finishDungeon, pendingDungeon, startDungeon } from "@/app/(app)/mascote
 import { Battle } from "./battle";
 import { DiscoveryJournal } from "./journal";
 import type { WornGear } from "./gear-on-pet";
-import { CreaturePortrait } from "@/components/body/creature-portrait";
 import { PetPortrait } from "./portrait";
-import { DUNGEONS, RUNS_PER_DAY, SKILLS, power, recommended, type Line, type Stats } from "@/lib/dungeon";
+import { DUNGEONS, RUNS_PER_DAY, SKILLS, power, recommended, type Stats } from "@/lib/dungeon";
 import { STAGES } from "@/lib/pet";
 
 const A = "#ffb21e", RED = "#ff453a", GREEN = "#30d158";
 type D = { ready: boolean; stage: number; stats: Stats; hp: number; best: number; runsToday: number; skills?: string[] };
-type Result = { win: boolean; cleared: number; hp: number; log: Line[]; gold: number; essence: number };
 
 function Bar({ v, max, color }: { v: number; max: number; color: string }) {
   return <div className="h-2.5 rounded-full bg-white/10 overflow-hidden"><i className="block h-full rounded-full transition-all duration-300" style={{ width: `${Math.max(0, Math.min(100, (v / Math.max(1, max)) * 100))}%`, background: color }} /></div>;
@@ -22,17 +20,12 @@ function Bar({ v, max, color }: { v: number; max: number; color: string }) {
 /** Masmorras: o mascote luta com as habilidades da fase; vida regenera com o tempo. */
 export function Dungeons({ d, pet, gear = [] }: { d: D; pet: { name: string; species: string }; gear?: WornGear[] }) {
   const router = useRouter();
-  const [battle, setBattle] = useState<{ id: number; name: string; r: Result } | null>(null), [k, setK] = useState(0), [err, setErr] = useState(""), [busy, start] = useTransition();
+  const [err, setErr] = useState(""), [busy, start] = useTransition();
   const p = power(d.stats), left = RUNS_PER_DAY - d.runsToday;
-  useEffect(() => { if (!battle || k >= battle.r.log.length) return; const t = setTimeout(() => setK(k + 1), 420); return () => clearTimeout(t); }, [battle, k]);
   const [run, setRun] = useState<Awaited<ReturnType<typeof startDungeon>>["run"] | null>(null);
   const [pending, setPending] = useState(false);
   useEffect(() => { pendingDungeon().then((r) => setPending(!!r)).catch(() => {}); }, []);
   const go = (id: number) => start(async () => { setErr(""); const r = await startDungeon(id); if (r.error) return setErr(r.error); if (r.run) setRun(r.run); });
-  const floor = battle ? DUNGEONS.find((x) => x.id === battle.id) : null;
-  const cur = battle?.r.log[Math.min(k, battle.r.log.length - 1)];
-  const foe = cur ? floor?.rooms[cur.foe] : null;
-  const over = battle && k >= battle.r.log.length;
   return (
     <section className="hunt-card p-5 mt-6 relative overflow-hidden">
       <div aria-hidden className="absolute -left-16 -top-16 h-56 w-56 rounded-full" style={{ background: `radial-gradient(circle, ${RED}22, transparent 70%)` }} />
@@ -62,40 +55,7 @@ export function Dungeons({ d, pet, gear = [] }: { d: D; pet: { name: string; spe
       <div className="relative mt-4"><p className="text-[12px] text-white/55 mb-1.5">Habilidades (cada fase libera uma)</p>
         <div className="flex flex-wrap gap-1.5">{SKILLS.map((s) => { const on = s.stage <= d.stage || (d.skills ?? []).includes(s.key); return <span key={s.key} title={s.desc} className="rounded-full px-2.5 py-1 text-[11.5px] border" style={{ borderColor: on ? A + "66" : "rgba(255,255,255,.08)", color: on ? "#fff" : "rgba(255,255,255,.35)" }}>{on ? s.name : `🔒 ${s.name} · ${STAGES[s.stage].name}`}</span>; })}</div></div>
 
-      {battle ? (
-        <div className="relative mt-5 overflow-hidden rounded-2xl border border-white/15 bg-[#110e16]">
-          <div className="relative isolate overflow-hidden p-4">
-            <Image src={`/cards/masmorras/${battle.id}.webp`} fill alt="" unoptimized className="-z-20 object-cover" />
-            <span aria-hidden="true" className="absolute inset-0 -z-10 bg-[linear-gradient(0deg,#110e16,#110e1650_75%,#110e16bb)]" />
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h3 className="font-display text-xl">{battle.name}</h3>
-              {cur && floor && <p className="text-xs font-semibold text-[#ffd78d]">{foe?.boss ? "Sala do chefe" : `Sala ${cur.foe + 1} de ${floor.rooms.length}`}</p>}
-            </div>
-            {foe && cur && <div className="mt-2 grid grid-cols-2 items-end gap-3">
-              <div className="min-w-0 text-center">
-                <div key={over ? "fim" : `pet-${k}`} className={!over && cur.who === "pet" ? "dg-lunge" : !over && cur.who === "foe" ? "dg-hit" : ""}>
-                  <PetPortrait species={pet.species} stage={STAGES[d.stage]} size={116} adventure={!over && cur.who === "pet"} className="mx-auto" />
-                </div>
-                <Bar v={cur.petHp} max={d.stats.maxHp} color={GREEN} /><p className="mt-1 text-xs text-white/85">{pet.name} · {cur.petHp} PV</p>
-              </div>
-              <div className="min-w-0 text-center">
-                <div key={over ? "fim" : `foe-${k}`} className={`mx-auto size-[116px] max-w-full ${!over && cur.who === "pet" ? "dg-hit" : ""}`} style={{ filter: cur.foeHp <= 0 ? "grayscale(1) opacity(.4)" : undefined }}>
-                  <CreaturePortrait id={foe.beast} className="h-full w-full" />
-                </div>
-                <Bar v={cur.foeHp} max={foe.hp} color={RED} /><p className="mt-1 text-xs text-white/85">{foe.name} · {cur.foeHp} PV</p>
-              </div>
-            </div>}
-          </div>
-          <div className="p-4 pt-0">
-          <ul className="mt-3 grid gap-1 max-h-40 overflow-y-auto text-[13px]">{battle.r.log.slice(Math.max(0, k - 5), k + 1).map((l, j) => <li key={j} className="chat-in" style={{ color: l.who === "pet" ? GREEN : l.who === "foe" ? "#ff8a80" : A }}>{l.t}</li>)}</ul>
-          {over ? <div className="chat-in mt-3 text-center">
-            <p className="font-display text-3xl" style={{ color: battle.r.win ? A : "#ff8a80" }}>{battle.r.win ? "Vitória!" : "Derrota."}</p>
-            <p className="text-[13px] text-white/65">{battle.r.win ? "Andar limpo." : `Venceu ${battle.r.cleared} de ${floor?.rooms.length} salas.`} +{battle.r.gold} Ouro · +{battle.r.essence} essência (o mascote evolui com ela).</p>
-            <button className="btn btn-accent w-full mt-3" onClick={() => { setBattle(null); router.refresh(); }}>Voltar</button>
-          </div> : <button className="min-h-10 text-xs text-white/75 underline" onClick={() => setK(battle.r.log.length)}>Pular animação</button>}
-          </div>
-        </div>
-      ) : (
+      {(
         <div className="relative mt-5 grid gap-3 sm:grid-cols-2">
           {DUNGEONS.map((x) => {
             const rec = recommended(x);

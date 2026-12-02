@@ -41,41 +41,6 @@ export const DUNGEONS: Dungeon[] = [
 export const power = (s: Stats) => Math.round(s.maxHp * 0.25 + s.atk * 3 + s.def * 2 + s.spd);
 export const recommended = (d: Dungeon) => Math.round(d.rooms.reduce((a, f) => a + f.hp * 0.25 + f.atk * 3 + f.def * 2 + f.spd, 0) / d.rooms.length * 1.15);
 
-function rng(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-export type Line = { t: string; who: "pet" | "foe" | "info"; petHp: number; foeHp: number; foe: number };
-/** Luta o andar inteiro, sala a sala, começando com `hp`. Vitória = derrotar o chefe. */
-export function fight(stats: Stats, stage: number, hp: number, d: Dungeon, seed: number) {
-  const r = rng(seed), log: Line[] = [], sk = new Set(skillsOf(stage).map((k) => k.key));
-  let cur = Math.max(0, Math.min(stats.maxHp, hp)), cleared = 0;
-  for (let fi = 0; fi < d.rooms.length && cur > 0; fi++) {
-    const f = d.rooms[fi]; let fh = f.hp, cdI = 0, cdR = 0, cdS = 0, weak = 0, dodge = false, legend = sk.has("lendario");
-    log.push({ t: `${f.boss ? "Chefe: " : ""}${f.name} aparece.`, who: "info", petHp: cur, foeHp: fh, foe: fi });
-    for (let turn = 0; turn < 40 && fh > 0 && cur > 0; turn++) {
-      // Mascote age
-      let mult = 1, name = "Mordida";
-      if (legend && fh > f.hp * 0.5 && f.boss) { mult = 3; name = "Golpe Lendário"; legend = false; }
-      else if (sk.has("investida") && cdI === 0) { mult = 1.6; name = "Investida"; cdI = 3; }
-      else if (sk.has("rugido") && cdR === 0 && weak === 0) { mult = 0.6; name = "Rugido"; cdR = 4; weak = 2; }
-      else if (sk.has("sombra") && cdS === 0 && fh > f.atk * 2) { mult = 0.8; name = "Passo das Sombras"; cdS = 4; dodge = true; }
-      if (sk.has("furia") && cur < stats.maxHp * 0.4) mult *= 1.5;
-      const crit = r() < stats.crit, dmg = Math.max(1, Math.round((stats.atk * mult * (0.9 + r() * 0.2) - f.def * 0.5) * (crit ? 1.7 : 1)));
-      fh = Math.max(0, fh - dmg);
-      log.push({ t: `${name}${crit ? " crítico" : ""}: ${dmg} de dano.`, who: "pet", petHp: cur, foeHp: fh, foe: fi });
-      cdI = Math.max(0, cdI - 1); cdR = Math.max(0, cdR - 1); cdS = Math.max(0, cdS - 1);
-      if (fh <= 0) break;
-      // Inimigo age
-      if (dodge) { dodge = false; log.push({ t: `${f.name} ataca, mas o mascote se esquiva.`, who: "foe", petHp: cur, foeHp: fh, foe: fi }); continue; }
-      const hit = Math.max(1, Math.round((f.atk * (weak > 0 ? 0.7 : 1) * (0.85 + r() * 0.3) - stats.def * 0.6)));
-      weak = Math.max(0, weak - 1); cur = Math.max(0, cur - hit);
-      log.push({ t: `${f.name} acerta ${hit}.`, who: "foe", petHp: cur, foeHp: fh, foe: fi });
-    }
-    if (fh <= 0) { cleared++; log.push({ t: `${f.name} foi derrotado!`, who: "info", petHp: cur, foeHp: 0, foe: fi }); }
-  }
-  const win = cleared === d.rooms.length;
-  // Derrota rende só uma parte (o que foi conquistado até cair).
-  const share = win ? 1 : cleared / d.rooms.length / 2;
-  return { win, cleared, hp: cur, log, gold: Math.round(d.gold * share), essence: Math.round(d.essence * share) };
-}
 
 /** Vida regenera 25% da máxima por hora; nas lutas, não passa da máxima. */
 export const regen = (hp: number | null, at: string | null, maxHp: number, now = Date.now()) =>
