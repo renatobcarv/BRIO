@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { dieLabel, dieMult } from "@/lib/combat";
+import { SkillArt } from "./skill-art";
 
 /** Dado do turno (d20): rola na tela antes da sua escolha. Toque nele para gastar uma ficha e rolar de novo. */
 export function TurnDie({ v, rollId, rerolls, disabled, onReroll }: { v: number; rollId: number; rerolls: number; disabled: boolean; onReroll: () => void }) {
@@ -15,7 +16,7 @@ export function TurnDie({ v, rollId, rerolls, disabled, onReroll }: { v: number;
   }, [rollId, v, reduce]);
   const m = dieMult(shown), c = spinning ? "#ffffff" : shown >= 20 ? "#ffd60a" : shown >= 15 ? "#30d158" : shown <= 1 ? "#ff453a" : shown <= 7 ? "#ff9f0a" : "#f5f5f7";
   return (
-    <div className="mb-3 flex items-center justify-center gap-3">
+    <div className="mb-2 flex items-center justify-center gap-3">
       <motion.button type="button" aria-label={`Dado do turno: ${v}. ${rerolls ? "Toque para rolar de novo" : "Sem fichas"}`} disabled={disabled || rerolls <= 0 || spinning} onClick={onReroll}
         key={rollId} initial={reduce ? false : { rotate: -200, scale: 0.4, y: -30 }} animate={{ rotate: 0, scale: 1, y: 0 }} transition={{ type: "spring", stiffness: 260, damping: 14 }}
         whileTap={{ scale: 0.9, rotate: 25 }} className="relative grid h-16 w-16 place-items-center disabled:cursor-default">
@@ -24,7 +25,8 @@ export function TurnDie({ v, rollId, rerolls, disabled, onReroll }: { v: number;
           <polygon points="50,22 77,66 23,66" fill="none" stroke={c} strokeOpacity=".35" strokeWidth="2" />
           <path d="M50 3 50 22M93 27 77 66M7 27 23 66M50 97 77 66M50 97 23 66M93 73 77 66M7 73 23 66" stroke={c} strokeOpacity=".25" strokeWidth="2" />
         </svg>
-        <span className="relative font-display text-2xl" style={{ color: c, textShadow: shown >= 20 && !spinning ? `0 0 14px ${c}` : undefined }}>{shown}</span>
+        <SkillArt skill="dado" icon="🎲" className="absolute inset-2 opacity-80" />
+        <span className="relative rounded-md bg-black/75 px-1.5 font-display text-2xl" style={{ color: c, textShadow: shown >= 20 && !spinning ? `0 0 14px ${c}` : undefined }}>{shown}</span>
       </motion.button>
       <div className="text-left">
         <p className="text-[13px] font-bold" style={{ color: c }}>{spinning ? "Rolando…" : dieLabel(shown)}</p>

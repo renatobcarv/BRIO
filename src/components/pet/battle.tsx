@@ -6,8 +6,9 @@ import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from 
 import { finishDungeon } from "@/app/(app)/mascote-actions";
 import { CreaturePortrait } from "@/components/body/creature-portrait";
 import { PetPortrait } from "./portrait";
-import { ACTS, CHOICES, EVENTS, ROOM_TEXT, BOSS_LINES, bjRule, available, groundItem, eventsFor, offers, startState, step, type ActKey, type ChoiceKey, type EventAct, type FieldAct, type Ev, type State } from "@/lib/combat";
+import { CHOICES, EVENTS, ROOM_TEXT, BOSS_LINES, bjRule, available, groundItem, eventsFor, offers, startState, step, type ActKey, type ChoiceKey, type EventAct, type FieldAct, type Ev, type State } from "@/lib/combat";
 import { SkillFx } from "./skill-fx";
+import { SkillArt } from "./skill-art";
 import { TurnDie } from "./turn-die";
 import { PixelFire } from "./pixel-fire";
 import { PixelBg, PixelSprite } from "./pixel-sprite";
@@ -191,7 +192,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
   if (!mounted) return null;
   const st = STAGES[run.stage];
   return createPortal(
-    <motion.div role="dialog" aria-modal aria-label={`Masmorra: ${d.name}`} className="fixed inset-0 z-[90] flex flex-col overflow-hidden bg-black text-white" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+    <motion.div role="dialog" aria-modal aria-label={`Masmorra: ${d.name}`} className="fixed inset-0 isolate z-[90] flex flex-col overflow-hidden bg-[#09090c] text-white" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       {isAbyss
         ? <PixelBg key={heatName(abyssDepth(d.id - 100, s.room))} src={`/masmorra/abismo/${heatName(abyssDepth(d.id - 100, s.room)).toLowerCase()}.webp`} className="absolute inset-0 -z-20 h-full w-full object-cover opacity-60"
             fallback={<PixelBg src="/cards/masmorras/8.webp" className="absolute inset-0 -z-20 h-full w-full object-cover opacity-60" />} />
@@ -200,7 +201,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
       <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 film-grain opacity-10" />
 
       {/* Topo: andar e salas */}
-      <header className="flex items-center justify-between gap-3 px-4 pt-[calc(env(safe-area-inset-top)+12px)]">
+      <header className="flex items-center justify-between gap-3 border-b border-white/10 bg-black/55 px-4 pb-2.5 pt-[calc(env(safe-area-inset-top)+12px)] backdrop-blur-md">
         <div className="min-w-0 flex-1">
           <p className="text-[10px] font-bold tracking-[.35em] text-white/60">{s.mods?.label?.length ? `${s.mods.label.join(" · ")} · ` : ""}{isAbyss ? `🔥 ${heatName(abyssDepth(d.id - 100, s.room)).toUpperCase()} · PROFUNDIDADE ${abyssDepth(d.id - 100, s.room)}` : `ANDAR ${d.id}`} · SALA {isAbyss ? (s.room % 3) + 1 : s.room + 1}/{isAbyss ? 3 : d.rooms.length} · ✦ {s.found}/{evList.length}</p>
           <p className="truncate font-display text-lg leading-tight sm:text-xl">{d.name}</p>
@@ -308,10 +309,11 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
           </div>
           <div className="relative text-center">
             {s.phase === "luta" && (
-              <motion.div key={`${s.room}-${s.turn}`} initial={{ y: -8, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="mx-auto mb-2 w-fit rounded-full border px-3 py-1 text-[12px] font-semibold backdrop-blur"
+              <motion.div key={`${s.room}-${s.turn}`} initial={{ y: -8, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="mx-auto mb-2 flex w-fit items-center gap-2 rounded-xl border px-2 py-1 text-left text-[12px] font-semibold backdrop-blur"
                 style={{ borderColor: s.intent.kind === "pesado" || s.charged ? RED : "#ffffff33", background: "#000a", color: s.intent.kind === "pesado" ? "#ffb3ad" : "#fff" }}
                 title="O que o inimigo vai fazer no próximo turno">
-                {INTENT_ICON[s.intent.kind]} {s.intent.label}{s.intent.dmg ? ` · ${s.intent.dmg}${s.intent.hits > 1 ? `×${s.intent.hits}` : ""}` : ""}
+                <SkillArt skill={`intent-${s.intent.kind}`} icon={INTENT_ICON[s.intent.kind]} className="size-7" />
+                <span><small className="block text-[9px] uppercase tracking-wide text-white/65">Próximo golpe</small>{s.intent.label}{s.intent.dmg ? ` · ${s.intent.dmg}${s.intent.hits > 1 ? `×${s.intent.hits}` : ""}` : ""}</span>
               </motion.div>)}
             <Shadow w={s.foe.boss ? 160 : 130} active={!!s.foe.enraged} />
             <SpeechBubble line={line} />
@@ -333,7 +335,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
       <AnimatePresence mode="wait"><motion.p key={say} className="px-4 text-center text-[14px] text-white/85" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>{say}</motion.p></AnimatePresence>
 
       {/* Ações / escolhas / resultado */}
-      <footer className="mx-auto w-full max-w-3xl px-4 pb-[calc(env(safe-area-inset-bottom)+16px)] pt-3">
+      <footer className="relative mx-auto w-full max-w-4xl shrink-0 overflow-y-auto px-3 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-2 max-h-[58dvh] sm:px-5">
         {result ? (
           <motion.div initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="rounded-[14px] border border-white/15 bg-black/70 p-5 text-center backdrop-blur-xl">
             <motion.p initial={{ scale: 3, opacity: 0, letterSpacing: "0.5em" }} animate={{ scale: 1, opacity: 1, letterSpacing: "0.05em" }} transition={{ type: "spring", stiffness: 200, damping: 13 }} className="font-display text-5xl uppercase drop-shadow-[0_0_24px_currentColor]" style={{ color: result.win ? A : "#ff8a80" }}>{result.error ? "Erro" : result.win ? "Vitória" : "Derrota"}</motion.p>
@@ -393,22 +395,23 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
               <motion.span key={bj?.id ?? 0} initial={{ scale: 1.6 }} animate={{ scale: 1 }} className={`min-w-16 rounded-lg px-2 py-1 text-center font-display text-xl ${bj?.bust ? "bg-[#ff453a] text-black" : (s.pot ?? 0) === rule.target ? "bg-[#ffd60a] text-black" : "bg-black/60"}`}>{bj?.bust ? "💥" : s.pot ?? 0}<span className="text-[11px] opacity-60">/{rule.target}</span></motion.span>
               {bj && !bj.bust && <span className="text-[11px] text-white/70">+{bj.v}{rule.fire ? " (d8)" : ""}</span>}
               <button className="rounded-lg border border-white/15 bg-black/60 px-3 py-1.5 text-[12px] font-bold disabled:opacity-40" disabled={busy} onClick={() => act("bj")}>Puxar 🎲</button>
-              <button className="rounded-lg px-3 py-1.5 text-[12px] font-bold text-black disabled:opacity-40" style={{ background: col }} disabled={busy || !(s.pot > 0)} onClick={() => act("cobrar")}>Cobrar</button>
+              <button className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-[12px] font-bold text-black disabled:opacity-40" style={{ background: col }} disabled={busy || !(s.pot > 0)} onClick={() => act("cobrar")}><SkillArt skill="cobrar" icon="🎰" className="size-6 text-white" /> Cobrar</button>
             </div>
             <p className="relative mt-1 text-center text-[10.5px] text-white/60">{rule.desc}</p>
             <AnimatePresence>{bjd && <motion.p key={bjd.id} initial={{ y: 8, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ opacity: 0 }} className="relative mt-1 text-center text-[12px] font-bold" style={{ color: bjd.result === "ganhou" ? "#30d158" : bjd.result === "perdeu" ? "#ff453a" : "#fff" }}>
               🃏 Chefe: {bjd.dealer}{bjd.bust ? " (estourou!)" : ""} · você {bjd.result === "ganhou" ? "ganhou a mão" : bjd.result === "perdeu" ? "perdeu a mão" : "empatou"}</motion.p>}</AnimatePresence>
           </div>); })()}
-          <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
-            {available(s, run.stage).filter((a) => a.key !== "cobrar").map((a) => {
-              const meta = ACTS.find((x) => x.key === a.key)!;
-              return (
-                <motion.button key={a.key} whileTap={{ scale: 0.92 }} disabled={busy || !a.ready} onClick={() => act(a.key)} title={meta.desc} aria-label={`${meta.name}: ${meta.desc}`}
-                  className="relative flex min-h-[64px] flex-col items-center justify-center rounded-[12px] border border-white/15 bg-black/60 px-1 backdrop-blur disabled:opacity-40">
-                  <span className="text-xl">{meta.icon}</span><span className="mt-0.5 text-[10.5px] font-semibold leading-tight">{meta.name}</span>
-                  {a.left > 0 && <span className="absolute inset-0 grid place-items-center rounded-[12px] bg-black/70 text-lg font-bold">{a.left}</span>}
-                </motion.button>);
-            })}
+          <div className="grid grid-cols-4 gap-1.5 rounded-xl border border-white/10 bg-black/65 p-1.5 backdrop-blur-sm sm:grid-cols-8 lg:grid-cols-7">
+            {available(s, run.stage).filter((a) => a.key !== "cobrar").map((a) => (
+              <motion.button key={a.key} whileTap={{ scale: 0.96 }} disabled={busy || !a.ready} onClick={() => act(a.key)} title={a.desc}
+                aria-label={`${a.name}. ${a.desc}${a.left ? ` Recarga: ${a.left} turnos.` : ""}`}
+                className="group relative isolate flex min-h-14 items-end justify-center overflow-hidden rounded-lg border border-white/15 bg-[#101014] px-1 pb-1.5 text-center hover:border-[#ffb21e] focus-visible:outline-2 focus-visible:outline-[#ffb21e] disabled:opacity-60 sm:min-h-[70px]">
+                <SkillArt skill={a.key} icon={a.icon} className="!absolute inset-0 -z-20 rounded-none transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none" />
+                <span aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-black via-black/35 to-transparent" />
+                <span className="text-[10.5px] font-semibold leading-tight drop-shadow-sm">{a.name}</span>
+                {a.left > 0 && <span className="absolute right-1 top-1 rounded-md bg-black/90 px-1.5 font-mono text-[12px] font-bold text-[#ffdb85]">{a.left}</span>}
+              </motion.button>
+            ))}
           </div></>
         ) : <p className="text-center text-white/60">Contando os despojos…</p>}
       </footer>

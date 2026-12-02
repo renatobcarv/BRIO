@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { choosePet, drawPet, renamePet } from "@/app/(app)/mascote-actions";
 import { PetPortrait } from "./portrait";
+import { Art } from "./art";
 import { PetKingdom, type PetHud } from "./kingdom";
 import { Sheet } from "@/components/kit";
 import { DRAWS_PER_MONTH, DUPLICATE_ESSENCE, RARITY, SPECIES, STAGES, speciesOf, stageOf, type PetStage } from "@/lib/pet";
@@ -39,14 +40,17 @@ export function PetCard({ p }: { p: PetView | null }) {
       <p className="label">Mascote</p><p className="font-semibold mt-1">Sorteie seu primeiro mascote →</p><p className="text-[12px] text-white/50">Ele cresce com o que você faz e às vezes te dá bônus de XP.</p>
     </Link>);
   const m = MOOD[p.mood] ?? MOOD.satisfeito;
+  const species = speciesOf(p.species);
   return (
-    <Link href="/mascote" className="hunt-card flex items-center gap-4 p-4 mt-4">
-      <PetArt p={p} size={84} />
+    <Link href="/mascote" className="group relative isolate mt-4 flex min-h-36 items-center gap-4 overflow-hidden rounded-2xl border border-white/15 bg-[#111117] p-4 hover:border-white/40">
+      <Art key={species.key} src={`/mascotes/lares/${species.key}.webp`} className="absolute inset-0 -z-20 h-full w-full object-cover opacity-75 transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none" />
+      <span aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-l from-black via-black/70 to-black/25" />
+      <PetArt p={p} size={96} />
       <div className="min-w-0 flex-1">
         <p className="label">{p.stage.name} · <span style={{ color: m.c }}>{m.t}</span></p>
         <p className="font-display text-2xl truncate">{p.name}</p>
         <div className="flex gap-[2px] mt-2" aria-hidden>{Array.from({ length: 12 }, (_, i) => <i key={i} className="h-[4px] flex-1" style={{ background: i < Math.round(p.progress * 12) ? p.stage.aura : "rgba(255,255,255,.08)" }} />)}</div>
-        <p className="text-[11.5px] mt-1.5" style={{ color: p.todayBuff ? "#ffb21e" : undefined }}>{p.todayBuff ? `Bônus hoje: ${p.todayBuff.label}` : "Sem bônus hoje. Talvez amanhã."}</p>
+        <p className="mt-2 text-xs text-white/80">{p.todayBuff ? `Bônus hoje: ${p.todayBuff.label}` : `Evolução: ${Math.round(p.progress * 100)}%`}</p><span className="mt-2 block text-xs font-semibold" style={{ color: p.stage.aura }}>Entrar no reino ↗</span>
       </div>
     </Link>);
 }

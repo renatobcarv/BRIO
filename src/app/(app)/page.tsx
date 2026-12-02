@@ -33,12 +33,13 @@ import { isOwner } from "@/lib/edition";
 export const dynamic = "force-dynamic";
 const f1 = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
 
-function Mini({ href, label, value, sub, color, pct, meter }: { href: string; label: string; value: string; sub?: string; color: string; pct?: number; meter?: React.ReactNode }) {
+function Mini({ href, image, label, value, sub, color, pct, meter }: { href: string; image?: string; label: string; value: string; sub?: string; color: string; pct?: number; meter?: React.ReactNode }) {
   return (
-    <Link href={href} className="glass rise relative isolate overflow-hidden p-4 block">
-      {href === "/pioneiro" && <CardArt name="pioneiro" />}
+    <Link href={href} className="glass rise group relative isolate block min-h-24 overflow-hidden p-3 hover:border-white/35 sm:p-4">
+      {image && <img src={image} alt="" className="pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover object-center opacity-65 transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none" />}
+      <span aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-black/95 via-black/65 to-black/20" />
       <div className="flex items-start justify-between gap-1"><p className="label" style={{ color }}>{label}</p>{meter && <span className="-mt-1 -mr-1 shrink-0">{meter}</span>}</div>
-      <p className={`num text-2xl leading-none ${meter ? "-mt-3" : "mt-2"}`}>{value}</p>
+      <p className={`num text-2xl leading-none ${meter ? "-mt-1" : "mt-2"}`}>{value}</p>
       {sub && <p className="text-xs text-muted mt-1">{sub}</p>}
       {pct != null && <div className="bar mt-3" style={{ height: 4 }}><i style={{ width: `${Math.min(100, pct * 100)}%`, background: color }} /></div>}
     </Link>
@@ -187,9 +188,9 @@ export default async function Hoje() {
       {full && <Streak count={clean.count} best={clean.best} todayDone={clean.todayDone} week={week} next={clean.next} ready={!cleanQ.error} started={clean.started} nextAt={clean.nextAt}
         challenge={((s.prefs as { clean?: CleanPrefs } | undefined)?.clean) ?? {}} history={{ clean: [...cleanSet], relapses: marks.filter((m) => m.kind === "recaida").map((m) => m.date) }} />}
       <div className={`grid ${owner ? "grid-cols-3" : "grid-cols-2"} gap-3 mt-4`}>
-        {owner && <Mini href="/pioneiro" label="Pioneiro" color="#f5f5f7" value={toHMM(pMin)} sub={`de ${toHMM(pGoalMin)}`} pct={pGoalMin ? pMin / pGoalMin : 0} meter={<Hourglass pct={pGoalMin ? pMin / pGoalMin : 0} size={24} />} />}
-        <Mini href="/status?aba=corpo" label="Água" color="#30d158" value={`${f1(ml / 1000)} L`} sub={`de ${f1(s.water_goal_ml / 1000)} L`} pct={ml / s.water_goal_ml} meter={<MiniBottle pct={ml / s.water_goal_ml} size={22} />} />
-        <Mini href="/status?aba=corpo&sub=peso" label="Peso" color="#30d158" value={kg ? f1(kg) : "—"} sub={`meta ${f1(s.weight_goal_kg)} kg`} />
+        {owner && <Mini href="/pioneiro" image="/cards/pioneiro.webp" label="Pioneiro" color="#f5f5f7" value={toHMM(pMin)} sub={`de ${toHMM(pGoalMin)}`} pct={pGoalMin ? pMin / pGoalMin : 0} meter={<Hourglass pct={pGoalMin ? pMin / pGoalMin : 0} size={24} />} />}
+        <Mini href="/status?aba=corpo" image="/atalhos/agua.webp" label="Água" color="#30d158" value={`${f1(ml / 1000)} L`} sub={`de ${f1(s.water_goal_ml / 1000)} L`} pct={ml / s.water_goal_ml} meter={<MiniBottle pct={ml / s.water_goal_ml} size={22} />} />
+        <Mini href="/status?aba=corpo&sub=peso" image="/atalhos/peso.webp" label="Peso" color="#30d158" value={kg ? f1(kg) : "—"} sub={`meta ${f1(s.weight_goal_kg)} kg`} />
       </div>
 
       {/* Relatório financeiro */}
