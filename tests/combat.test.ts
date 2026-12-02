@@ -121,3 +121,15 @@ test("vinte-e-um muda de regra: clássico, fogo, alvo do chefe e mesa", async ()
   for (let i = 0; i < 5 && b.phase !== "luta"; i++) b = step(b, "descansar", st, 5, DUNGEONS[0]).s;
   if (b.foe.boss) { const r = bjRule(b, DUNGEONS[0]); assert.equal(r.key, "alvo"); assert.ok(r.target >= 17 && r.target <= 24); b.foe.enraged = true; assert.equal(bjRule(b, DUNGEONS[0]).key, "mesa"); }
 });
+
+test("run: XP sobe de nível, bônus multiplicam, baú encarece e ganância endurece", async () => {
+  const { startState, step, boonOffers, chestCost, boosted } = await import("../src/lib/combat.ts");
+  const d = DUNGEONS[0], st = petStats(5, 20000);
+  let s = startState(st, st.maxHp, d, 11);
+  for (let i = 0; i < 30 && s.phase === "luta"; i++) s = step(s, "atacar", st, 5, d).s;
+  assert.equal(s.phase, "escolha"); assert.ok(s.run.xp > 0 || s.run.lv > 1); assert.ok(s.gold > 0);
+  s.run.picks = 1; const k = boonOffers(s)[0]; const a = step(s, `lv:${k}`, st, 5, d).s; assert.deepEqual(a.run.boons, [k]);
+  a.run.boons = ["dano", "dano"]; assert.ok(boosted(st, a).atk > st.atk * 1.8);
+  a.gold = 10000; const c0 = chestCost(a, d); const b = step(a, "chest", st, 5, d).s; assert.ok(chestCost(b, d) > c0 && b.run.picks === a.run.picks + 1);
+  const g = step(b, "greed", st, 5, d).s; assert.equal(g.run.greed, 1); assert.ok(g.gold > b.gold);
+});

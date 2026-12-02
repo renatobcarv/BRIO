@@ -1,6 +1,12 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-02-run", date: "2026-12-02", title: "Runs estilo roguelike e Legado", items: [
+    "Dentro da run: cada inimigo dá XP e ouro. Ao subir de nível, escolha 1 de 3 bônus (dano, vida, crítico, roubo, esquiva, espinhos…). Bônus iguais se multiplicam e somem no fim da run.",
+    "Entre as salas: abra baús com o ouro da run (cada um mais caro) para ganhar bônus, ou use o Santuário da Ganância (+ouro, inimigos +5%).",
+    "Legado: ganhe Prata nas runs, complete missões e compre desbloqueios permanentes (XP+, Dado Viciado, Chave Mestra, Pacto Dourado, Começo Forte, Slot Extra e um secreto).",
+    "Abismo exponencial: o chefe da profundidade 20 tem ~120 mil de vida.",
+  ] },
   { id: "2026-12-02-abismo-mapas", date: "2026-12-02", title: "Abismo com mapa novo a cada profundidade", items: [
     "Cada profundidade gera um mapa novo com 3 inimigos; você explora e encontra o chefe de novo.",
     "Inimigos endurecem muito mais a cada nível: +9% de vida e +7% de ataque por profundidade, além do nível.",

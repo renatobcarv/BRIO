@@ -10,6 +10,7 @@ import { Art } from "./art";
 import { SkillArt } from "./skill-art";
 import { ACTS } from "@/lib/combat";
 import { Ranking } from "./ranking";
+import { LegacyPanel } from "./legacy";
 import type { WornGear } from "./gear-on-pet";
 import { PetPortrait } from "./portrait";
 import { DUNGEONS, RUNS_PER_DAY, power, recommended, type Stats } from "@/lib/dungeon";
@@ -76,6 +77,7 @@ export function Dungeons({ d, pet, gear = [] }: { d: D; pet: { name: string; spe
         </div>
       </section>
 
+      <LegacyPanel />
       <DungeonExtras best={d.best} busy={busy} left={left} onEnter={(id) => start(async () => { setErr(""); const r = await startDungeon(id, "normal"); if (r.error) return setErr(r.error); if (r.run) setRun(r.run); })} />
       {/* Clima do dia e modo */}
       <div className="relative mt-5 grid gap-2 sm:grid-cols-[1.3fr_1fr]">

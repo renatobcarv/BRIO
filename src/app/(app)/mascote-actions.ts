@@ -122,7 +122,7 @@ export async function attemptTame(key: string, ok: boolean): Promise<string | nu
 }
 
 // ── Masmorra interativa: o jogador escolhe cada ação; o servidor guarda a semente e confere tudo no fim ──
-type Run = { id: number; seed: number; hp: number; stage: number; stats: import("@/lib/dungeon").Stats; at: string; goldBuff?: number; ally?: boolean; skills?: string[]; mode?: "normal" | "heroico"; date?: string; helper?: string; bag?: Record<string, number> };
+type Run = { id: number; seed: number; hp: number; stage: number; stats: import("@/lib/dungeon").Stats; at: string; goldBuff?: number; ally?: boolean; skills?: string[]; mode?: "normal" | "heroico"; date?: string; helper?: string; bag?: Record<string, number>; meta?: string[] };
 export type Journal = { lore: string[]; kinds: Record<string, number>; explorador: { ajudou: number | null; voltou: boolean } };
 const emptyJournal = (): Journal => ({ lore: [], kinds: {}, explorador: { ajudou: null, voltou: false } });
 async function readPrefs(sb: Awaited<ReturnType<typeof createClient>>) {
@@ -166,7 +166,8 @@ export async function startDungeon(id: number, mode: "normal" | "heroico" = "nor
   // Mochila: o que vai junto sai do inventário agora; o que sobrar volta no fim.
   const { packFor } = await import("@/lib/bag");
   const inv = (prefs0.mochila ?? {}) as Record<string, number>, pack = packFor(inv) as Record<string, number>;
-  const run: Run = { bag: pack, helper, mode, date: todayISO(), ally, skills: (prefs.habilidades as string[] | undefined) ?? [], id, seed: randomInt(1, 2 ** 31 - 1), hp: g.dungeon.hp, stage: g.dungeon.stage, stats: { ...g.dungeon.stats, atk: Math.round(g.dungeon.stats.atk * atkMult) }, at: new Date().toISOString(), goldBuff: care.buff?.gold ?? 0 };
+  const meta = ((prefs0.legado as { owned?: string[] } | undefined)?.owned ?? []);
+  const run: Run = { meta, bag: pack, helper, mode, date: todayISO(), ally, skills: (prefs.habilidades as string[] | undefined) ?? [], id, seed: randomInt(1, 2 ** 31 - 1), hp: g.dungeon.hp, stage: g.dungeon.stage, stats: { ...g.dungeon.stats, atk: Math.round(g.dungeon.stats.atk * atkMult) }, at: new Date().toISOString(), goldBuff: care.buff?.gold ?? 0 };
   const { data: cur } = await sb.from("pets").select("dungeon_runs").maybeSingle();
   const runs = { ...((cur?.dungeon_runs ?? {}) as Record<string, number>), [todayISO()]: g.dungeon.runsToday + 1 };
   await sb.from("pets").update({ dungeon_runs: runs }).not("user_id", "is", null);
@@ -177,7 +178,7 @@ export async function startDungeon(id: number, mode: "normal" | "heroico" = "nor
 }
 
 /** Sai da masmorra: refaz a luta com as ações enviadas, aplica vida, ouro, essência e o saque do chefe. */
-export async function finishDungeon(acts: string[]): Promise<{ error?: string; win?: boolean; gold?: number; essence?: number; drop?: { id: string; name: string; tier: string } | null; missions?: { icon: string; text: string; gold: number }[] }> {
+export async function finishDungeon(acts: string[]): Promise<{ error?: string; win?: boolean; gold?: number; essence?: number; drop?: { id: string; name: string; tier: string } | null; missions?: { icon: string; text: string; gold: number }[]; silver?: number; runLv?: number }> {
   const { replay, rewards, discoveries } = await import("@/lib/combat");
   const { modsFor } = await import("@/lib/modes");
   const { dungeonDrop } = await import("@/lib/items");
@@ -188,7 +189,7 @@ export async function finishDungeon(acts: string[]): Promise<{ error?: string; w
   if (!run) return { error: "Nenhuma masmorra em andamento." };
   const { getDungeon, ABYSS_BASE } = await import("@/lib/dungeon");
   const d = getDungeon(run.id)!, isAbyss = run.id > ABYSS_BASE;
-  const s = replay(run.stats, run.stage, run.hp, d, run.seed, list as never, !!run.ally, run.skills ?? [], { ...modsFor(run.mode ?? "normal", run.date ?? todayISO()), helper: run.helper, bag: run.bag });
+  const s = replay(run.stats, run.stage, run.hp, d, run.seed, list as never, !!run.ally, run.skills ?? [], { ...modsFor(run.mode ?? "normal", run.date ?? todayISO()), helper: run.helper, bag: run.bag, meta: run.meta ?? [] });
   // Saiu no meio (ou fechou o app): conta como retirada.
   const r = rewards(s, d);
   const { data: cur } = await sb.from("pets").select("dungeon_gold,dungeon_best,bonus_essence,bought").maybeSingle();
@@ -217,6 +218,9 @@ export async function finishDungeon(acts: string[]): Promise<{ error?: string; w
   const explorador = found.returned ? { ...j.explorador, voltou: true } : found.helped ? { ajudou: d.id, voltou: false } : j.explorador;
   // O que sobrou da mochila volta para o inventário.
   { const inv = { ...((prefs.mochila ?? {}) as Record<string, number>) }; for (const [k, n] of Object.entries(s.bag ?? {})) inv[k] = (inv[k] ?? 0) + Math.max(0, n); rest.mochila = inv; }
+  // Legado: Prata e estatísticas permanentes.
+  { const { addRun, EMPTY_LEGACY } = await import("@/lib/legacy"); const l = (prefs.legado as typeof EMPTY_LEGACY | undefined) ?? EMPTY_LEGACY;
+    rest.legado = addRun({ ...EMPTY_LEGACY, ...l, stats: { ...EMPTY_LEGACY.stats, ...(l.stats ?? {}) } }, s, isAbyss ? reachedEarly(run.id, s.cleared) : 0); }
   rest.missoes = { date: today, done: [...doneBefore, ...newly.map((m) => m.key)] };
   // Cada missão cumprida também dá 1 bilhete de sorteio de classe.
   if (newly.length) { const c = (prefs.classes as { owned?: string[]; active?: string | null; tickets?: number } | undefined) ?? {}; rest.classes = { owned: c.owned ?? [], active: c.active ?? null, tickets: (c.tickets ?? 0) + newly.length }; }
@@ -228,7 +232,8 @@ export async function finishDungeon(acts: string[]): Promise<{ error?: string; w
   if (s.win || reached > 0) await bumpRanking(sb, { abyss: reached, boss: true }).catch(() => {});
   revalidatePath("/mascote");
   const it = dropId ? gearById(dropId) : groundId ? gearById(groundId) : null;
-  return { win: s.win, gold, essence: r.essence, drop: it ? { id: it.id, name: it.name, tier: it.tier } : null, missions: newly.map((m) => ({ icon: m.icon, text: m.text, gold: m.gold })) };
+  const { silverOf } = await import("@/lib/legacy");
+  return { silver: silverOf(s), runLv: s.run?.lv ?? 1, win: s.win, gold, essence: r.essence, drop: it ? { id: it.id, name: it.name, tier: it.tier } : null, missions: newly.map((m) => ({ icon: m.icon, text: m.text, gold: m.gold })) };
 }
 
 const reachedEarly = (id: number, cleared: number) => id - 100 - 1 + Math.floor(cleared / 3);
@@ -273,6 +278,24 @@ export async function buyBagItem(key: string): Promise<string | null> {
   inv[key] = (inv[key] ?? 0) + 1;
   await w.sb.from("settings").update({ prefs: { ...prefs, mochila: inv } }).not("id", "is", null);
   return doneItems();
+}
+
+/** Legado (metaprogressão). */
+export async function getLegacy() {
+  const { EMPTY_LEGACY } = await import("@/lib/legacy");
+  const sb = await createClient(), l = ((await readPrefs(sb)).legado ?? {}) as Partial<typeof EMPTY_LEGACY>;
+  return { ...EMPTY_LEGACY, ...l, stats: { ...EMPTY_LEGACY.stats, ...(l.stats ?? {}) } };
+}
+export async function buyPerk(key: string): Promise<string | null> {
+  const { PERKS, EMPTY_LEGACY } = await import("@/lib/legacy");
+  const p = PERKS.find((x) => x.key === key); if (!p) return "Desbloqueio inválido.";
+  const sb = await createClient(), prefs = await readPrefs(sb), raw = (prefs.legado ?? {}) as Partial<typeof EMPTY_LEGACY>;
+  const l = { ...EMPTY_LEGACY, ...raw, stats: { ...EMPTY_LEGACY.stats, ...(raw.stats ?? {}) } };
+  if (l.owned.includes(key)) return "Você já tem esse desbloqueio.";
+  if (!p.done(l)) return `Complete a missão primeiro: ${p.quest}.`;
+  if (l.silver < p.price) return `Prata insuficiente: custa ${p.price}.`;
+  await sb.from("settings").update({ prefs: { ...prefs, legado: { ...l, silver: l.silver - p.price, owned: [...l.owned, key] } } }).not("id", "is", null);
+  revalidatePath("/mascote"); return null;
 }
 
 /** Classes do mascote. */

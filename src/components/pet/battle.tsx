@@ -6,7 +6,7 @@ import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from 
 import { finishDungeon } from "@/app/(app)/mascote-actions";
 import { CreaturePortrait } from "@/components/body/creature-portrait";
 import { PetPortrait } from "./portrait";
-import { CHOICES, EVENTS, ROOM_TEXT, BOSS_LINES, bjRule, available, groundItem, eventsFor, offers, startState, step, type ActKey, type ChoiceKey, type EventAct, type FieldAct, type Ev, type State } from "@/lib/combat";
+import { CHOICES, EVENTS, ROOM_TEXT, BOSS_LINES, BOONS, bjRule, boonOffers, chestCost, xpToNext, available, groundItem, eventsFor, offers, startState, step, type ActKey, type ChoiceKey, type EventAct, type FieldAct, type Ev, type State } from "@/lib/combat";
 import { SkillFx } from "./skill-fx";
 import { SkillArt } from "./skill-art";
 import { TurnDie } from "./turn-die";
@@ -27,7 +27,7 @@ import { speciesOf } from "@/lib/pet";
 import { PetWithGear, type WornGear } from "./gear-on-pet";
 
 const A = "#ffb21e", RED = "#ff453a", GREEN = "#30d158", BLUE = "#78aaff";
-type Run = { id: number; seed: number; hp: number; stage: number; stats: Stats; ally?: boolean; skills?: string[]; mode?: "normal" | "heroico"; date?: string; helper?: string; bag?: Record<string, number> };
+type Run = { id: number; seed: number; hp: number; stage: number; stats: Stats; ally?: boolean; skills?: string[]; mode?: "normal" | "heroico"; date?: string; helper?: string; bag?: Record<string, number>; meta?: string[] };
 type Pop = { id: number; side: "pet" | "foe"; text: string; color: string; big?: boolean };
 const INTENT_ICON: Record<string, string> = { ataque: "⚔️", pesado: "🪓", rapido: "⚡", defesa: "🛡️", veneno: "☠️", carga: "⏳" };
 
@@ -48,8 +48,8 @@ function Hp({ v, max, color, label }: { v: number; max: number; color: string; l
 export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name: string; species: string }; gear?: WornGear[]; onClose: () => void }) {
   const d = getDungeon(run.id)!;
   const isAbyss = run.id > 100;
-  const [s, setS] = useState<State>(() => startState(run.stats, run.hp, d, run.seed, !!run.ally, run.skills ?? [], { ...modsFor(run.mode ?? "normal", run.date ?? new Date().toISOString().slice(0, 10)), helper: run.helper, bag: run.bag }));
-  const acts = useRef<(ActKey | ChoiceKey | EventAct | FieldAct | `use:${string}`)[]>([]);
+  const [s, setS] = useState<State>(() => startState(run.stats, run.hp, d, run.seed, !!run.ally, run.skills ?? [], { ...modsFor(run.mode ?? "normal", run.date ?? new Date().toISOString().slice(0, 10)), helper: run.helper, bag: run.bag, meta: run.meta ?? [] }));
+  const acts = useRef<(ActKey | ChoiceKey | EventAct | FieldAct | `use:${string}` | `lv:${string}` | "chest" | "greed")[]>([]);
   const [pops, setPops] = useState<Pop[]>([]);
   const [busy, setBusy] = useState(false);
   const [say, setSay] = useState(`${d.rooms[0].name} bloqueia a passagem.`);
@@ -61,7 +61,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
   const lineTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const speak = (t: string) => { setLine({ t, id: ++popId.current }); if (lineTimer.current) clearTimeout(lineTimer.current); lineTimer.current = setTimeout(() => setLine(null), 2600); };
   const zoom = useAnimationControls();
-  const [result, setResult] = useState<null | { win: boolean; gold: number; essence: number; drop: { id: string; name: string; tier: string } | null; error?: string; missions?: { icon: string; text: string; gold: number }[] }>(null);
+  const [result, setResult] = useState<null | { win: boolean; gold: number; essence: number; drop: { id: string; name: string; tier: string } | null; error?: string; missions?: { icon: string; text: string; gold: number }[]; silver?: number; runLv?: number }>(null);
   const shake = useAnimationControls(), reduce = useReducedMotion();
   const popId = useRef(0);
   const [mounted, setMounted] = useState(false);
@@ -83,6 +83,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
   }), [run.seed, run.stage, pet.species, d.rooms, d.id, evList, depthIdx, isAbyss]);
   const [engaged, setEngaged] = useState(false);
   const [rollId, setRollId] = useState(0);
+  const [lvFlash, setLvFlash] = useState(0);
   const [bj, setBj] = useState<{ v: number; pot: number; bust: boolean; id: number } | null>(null);
   const [bjd, setBjd] = useState<{ dealer: number; bust: boolean; result: string; id: number } | null>(null);
   const [fx, setFx] = useState<{ a: ActKey; id: number } | null>(null);
@@ -132,7 +133,10 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
         const p = { id: ++popId.current, side, text, color: e.k === "heal" ? GREEN : e.k === "block" ? BLUE : e.k === "gold" ? A : "#d9c3ff" } as Pop;
         setPops((x) => [...x, p]); setTimeout(() => setPops((x) => x.filter((y) => y.id !== p.id)), 1100);
         await new Promise((r) => setTimeout(r, 200));
-      } else if (e.k === "bj") { sfx(e.bust ? "hurt" : "click"); setBj({ v: e.v, pot: e.pot, bust: !!e.bust, id: ++popId.current }); await new Promise((r) => setTimeout(r, 250)); }
+      } else if (e.k === "xp") { const p = { id: ++popId.current, side: "pet" as const, text: `+${e.v} XP`, color: "#64d2ff", big: false }; setPops((x) => [...x, p]); setTimeout(() => setPops((x) => x.filter((y) => y.id !== p.id)), 1100); }
+      else if (e.k === "lvup") { sfx("loot"); setLvFlash(e.lv); setTimeout(() => setLvFlash(0), 1600); await new Promise((r) => setTimeout(r, 500)); }
+      else if (e.k === "boon") { sfx("heal"); }
+      else if (e.k === "bj") { sfx(e.bust ? "hurt" : "click"); setBj({ v: e.v, pot: e.pot, bust: !!e.bust, id: ++popId.current }); await new Promise((r) => setTimeout(r, 250)); }
       else if (e.k === "bjd") { sfx(e.result === "ganhou" ? "loot" : "hurt"); setBjd({ ...e, id: ++popId.current }); setTimeout(() => setBjd(null), 2600); await new Promise((r) => setTimeout(r, 700)); }
       else if (e.k === "ally") { const p = { id: ++popId.current, side: "foe" as const, text: `🐾 ${e.name}`, color: "#7ee787", big: false }; setPops((x) => [...x, p]); setTimeout(() => setPops((x) => x.filter((y) => y.id !== p.id)), 1100); await new Promise((r) => setTimeout(r, 200)); }
       else if (e.k === "line") { speak(e.t); await new Promise((r) => setTimeout(r, 700)); }
@@ -146,7 +150,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
     }
   };
 
-  const act = async (a: ActKey | ChoiceKey | EventAct | "rr" | "bj" | `use:${string}`) => {
+  const act = async (a: ActKey | ChoiceKey | EventAct | "rr" | "bj" | `use:${string}` | `lv:${string}` | "chest" | "greed") => {
     if (busy || result) return;
     sfx("click");
     const r = step(s, a, run.stats, run.stage, d);
@@ -166,7 +170,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
     let r: Awaited<ReturnType<typeof finishDungeon>>;
     try { r = await finishDungeon(acts.current); }
     catch { setBusy(false); setSay("A conexão falhou ao guardar a masmorra. Toque em “Receber recompensa” para tentar de novo."); return; }
-    setResult(r.error ? { win: false, gold: 0, essence: 0, drop: null, error: r.error } : { win: !!r.win, gold: r.gold ?? 0, essence: r.essence ?? 0, drop: r.drop ?? null, missions: r.missions ?? [] });
+    setResult(r.error ? { win: false, gold: 0, essence: 0, drop: null, error: r.error } : { win: !!r.win, gold: r.gold ?? 0, essence: r.essence ?? 0, drop: r.drop ?? null, missions: r.missions ?? [], silver: r.silver ?? 0, runLv: r.runLv ?? 1 });
     if (r.win) victoryJingle(); else sfx("loss"); if (r.drop) setTimeout(() => sfx("loot"), 600);
     setBusy(false);
   };
@@ -215,6 +219,31 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
         {!result && <button className="rounded-full bg-black/50 px-3 py-2 text-[12px] text-white/70 backdrop-blur" disabled={busy} onClick={() => { if (confirm("Fugir da masmorra? Você leva só parte do que conquistou.")) finish(); }}>Fugir</button>}
         </div>
       </header>
+      {/* Run: nível, XP, ouro da run e bônus escolhidos */}
+      <div className="relative z-10 mx-4 mt-2 flex flex-wrap items-center gap-2 text-[11px]">
+        <span className="rounded-full bg-[#64d2ff] px-2 py-0.5 font-bold text-black">NV {s.run.lv}</span>
+        <span className="h-2 w-28 overflow-hidden rounded-full bg-white/10"><motion.i className="block h-full bg-[#64d2ff]" animate={{ width: `${Math.min(100, (s.run.xp / xpToNext(s)) * 100)}%` }} /></span>
+        <span className="font-semibold text-[#ffd78d]">◉ {s.gold} na run</span>
+        {s.run.greed > 0 && <span className="rounded-full bg-[#ff453a33] px-2 py-0.5 text-[#ffb3ad]">💰 ganância +{s.run.greed * 5}%</span>}
+        <span className="flex flex-wrap gap-0.5">{s.run.boons.map((b, i) => <span key={i} title={BOONS.find((x) => x.key === b)?.name}>{BOONS.find((x) => x.key === b)?.icon}</span>)}</span>
+      </div>
+      <AnimatePresence>{lvFlash > 0 && <motion.div key={lvFlash} className="pointer-events-none absolute inset-x-0 top-1/3 z-40 text-center font-display text-6xl text-[#64d2ff] drop-shadow-[0_0_30px_#64d2ff]" initial={{ scale: 2.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ opacity: 0, y: -30 }}>NÍVEL {lvFlash}!</motion.div>}</AnimatePresence>
+      {/* Escolha de bônus ao subir de nível ou abrir baú */}
+      <AnimatePresence>{s.run.picks > 0 && !result && !busy && lvFlash === 0 && evOpen === null && !evOut && (
+        <motion.div key="boons" className="absolute inset-0 z-[35] grid place-items-center bg-black/75 p-4 backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <div className="w-full max-w-3xl text-center">
+            <p className="text-[11px] font-bold tracking-[.35em] text-[#64d2ff]">ESCOLHA UM BÔNUS{s.run.picks > 1 ? ` (${s.run.picks})` : ""}</p>
+            <p className="mt-1 text-[12px] text-white/50">Vale só nesta run. Bônus iguais se multiplicam.</p>
+            <div className={`mt-4 grid gap-3 ${boonOffers(s).length === 4 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-1 sm:grid-cols-3"}`}>
+              {boonOffers(s).map((k, i) => { const b = BOONS.find((x) => x.key === k)!, n = s.run.boons.filter((x) => x === k).length; return (
+                <motion.button key={k} initial={{ y: 30, opacity: 0, rotateY: 90 }} animate={{ y: 0, opacity: 1, rotateY: 0 }} transition={{ delay: i * 0.08 }} whileHover={{ y: -4 }} whileTap={{ scale: 0.96 }}
+                  onClick={() => act(`lv:${k}`)} className="rounded-2xl border border-[#64d2ff55] bg-[#0d0d10f0] p-4 text-center shadow-[0_0_30px_-10px_#64d2ff]">
+                  <span className="text-4xl">{b.icon}</span><span className="mt-2 block font-display text-lg">{b.name}</span><span className="block text-[12.5px] text-white/65">{b.desc}</span>
+                  {n > 0 && <span className="mt-1 block text-[11px] font-bold text-[#64d2ff]">Você já tem ×{n}</span>}
+                </motion.button>); })}
+            </div>
+          </div>
+        </motion.div>)}</AnimatePresence>
       <AnimatePresence>
         <AnimatePresence>
           {evOpen !== null && !result && evList[evOpen] && (() => {
@@ -346,6 +375,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
                 <p className="text-[10px] font-bold tracking-[.3em]" style={{ color: TIER[result.drop.tier as keyof typeof TIER].color }}>SAQUE {TIER[result.drop.tier as keyof typeof TIER].label.toUpperCase()}</p>
                 <p className="mt-1 text-[16px] font-semibold">{result.drop.name}</p>
               </motion.div>)}
+            {!result.error && <p className="mt-2 text-[13px]"><span className="text-[#64d2ff]">Run: nível {result.runLv}</span> · <span className="text-[#d6dce4]">🥈 +{result.silver} de Prata</span></p>}
             {!!result.missions?.length && <div className="mt-4 space-y-1.5 text-left">{result.missions.map((m, i) => (
               <motion.p key={i} initial={{ x: -20, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: 0.8 + i * 0.2 }} className="flex items-center gap-2 rounded-lg bg-[#30d15818] px-3 py-2 text-[13px]">
                 <span>{m.icon}</span><span className="flex-1">Missão cumprida: {m.text}</span><b style={{ color: A }}>+{m.gold}</b></motion.p>))}</div>}
@@ -354,6 +384,10 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
         ) : exploring ? (
           s.phase === "escolha" ? (
             <div>
+              <div className="mb-2 flex flex-wrap justify-center gap-2">
+                <button disabled={busy || s.gold < chestCost(s, d)} onClick={() => act("chest")} className="rounded-xl border border-[#ffd60a55] bg-[#ffd60a14] px-3 py-2 text-[12.5px] font-bold disabled:opacity-40">🧰 Abrir baú · ◉ {chestCost(s, d)} <span className="font-normal text-white/50">(ganha um bônus)</span></button>
+                <button disabled={busy || s.run.greed >= 10} onClick={() => act("greed")} className="rounded-xl border border-[#ff453a55] bg-[#ff453a14] px-3 py-2 text-[12.5px] font-bold disabled:opacity-40">💰 Santuário da Ganância <span className="font-normal text-white/50">(+ouro, inimigos +5%)</span></button>
+              </div>
               <p className="mb-2 text-center text-[12px] text-white/60">Inimigo vencido! Escolha como seguir para {d.rooms[s.room + 1]?.boss ? "o chefe 👑" : "a próxima sala"}:</p>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {offers(run.seed, s.room).map((k) => { const c = CHOICES.find((x) => x.key === k)!; return (

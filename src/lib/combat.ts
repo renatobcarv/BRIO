@@ -35,7 +35,7 @@ export const CHOICES: { key: ChoiceKey; name: string; desc: string; icon: string
   { key: "descansar", name: "Fogueira", desc: "Recupera 25% da vida.", icon: "🔥" },
   { key: "bau", name: "Baú antigo", desc: "Ouro extra (às vezes é uma armadilha).", icon: "🧰" },
   { key: "treinar", name: "Afiar garras", desc: "+12% de dano até o fim da masmorra.", icon: "🗡️" },
-  { key: "santuario", name: "Santuário", desc: "+15% de vida máxima e cura 10%.", icon: "⛩️" },
+  { key: "santuario", name: "Santuário", desc: "+15% de vida máxima e cura 10%.", icon: "💎" },
 ];
 
 /** Encruzilhadas do mapa: cada entrada sorteia 2 ou 3 caminhos depois de cada sala (determinístico pela semente). */
@@ -66,12 +66,14 @@ export type State = {
   intent: Intent; gold: number; cleared: number; seedState: number; seed0: number; path: ChoiceKey[];
   /** Eventos já resolvidos (índice no mapa) e o bônus de crítico ganho neles. */
   used: number[]; critBuff: number; found: number; ally: boolean; skills: string[];
-  die: number; rerolls: number; mods: Mods; bag: Record<string, number>; pot: number; bjTarget: number; tally: { d20: number; potion: number; bust: number; jackpot: number; hits: number }; regen: number; toxin: number; counter: boolean; rally: number; field: { m: number; k: number; h: number; i: number };
+  die: number; rerolls: number; mods: Mods; bag: Record<string, number>; pot: number; bjTarget: number;
+  /** Run (estilo roguelike): XP, nível, bônus escolhidos, baús abertos e santuários de ganância. */
+  run: { xp: number; lv: number; picks: number; boons: string[]; chests: number; greed: number; clutchUsed: boolean }; tally: { d20: number; potion: number; bust: number; jackpot: number; hits: number; bosses: number; clutch: number }; regen: number; toxin: number; counter: boolean; rally: number; field: { m: number; k: number; h: number; i: number };
 };
 export type Ev =
   | { k: "dmg"; to: "pet" | "foe"; v: number; crit?: boolean; blocked?: number } | { k: "heal"; v: number } | { k: "block"; to: "pet" | "foe"; v: number }
   | { k: "status"; to: "pet" | "foe"; s: "sangramento" | "fraqueza" | "atordoado" | "esquiva" | "fúria" } | { k: "miss"; to: "pet" | "foe" }
-  | { k: "say"; t: string } | { k: "room"; i: number } | { k: "defeat"; who: "pet" | "foe" } | { k: "gold"; v: number } | { k: "fx"; a: ActKey } | { k: "roll"; v: number } | { k: "phase2" } | { k: "line"; t: string } | { k: "bj"; v: number; pot: number; bust?: boolean } | { k: "bjd"; dealer: number; bust: boolean; result: "ganhou" | "perdeu" | "empate" } | { k: "ally"; v: number; name: string };
+  | { k: "say"; t: string } | { k: "room"; i: number } | { k: "defeat"; who: "pet" | "foe" } | { k: "gold"; v: number } | { k: "fx"; a: ActKey } | { k: "roll"; v: number } | { k: "phase2" } | { k: "line"; t: string } | { k: "bj"; v: number; pot: number; bust?: boolean } | { k: "bjd"; dealer: number; bust: boolean; result: "ganhou" | "perdeu" | "empate" } | { k: "xp"; v: number } | { k: "lvup"; lv: number } | { k: "boon"; key: string } | { k: "ally"; v: number; name: string };
 
 function next(seed: number) { const a = (seed + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return { v: ((t ^ (t >>> 14)) >>> 0) / 4294967296, s: a }; }
 
@@ -84,8 +86,8 @@ function intentFor(f: Foe, turn: number, atk: number, charged: boolean, enraged 
 }
 function enterRoom(s: State, d: Dungeon, i: number): State {
   const f = d.rooms[i];
-  const mm = s.mods ?? NO_MODS, fhp = Math.round(f.hp * mm.foe);
-  const foe = { hp: fhp, max: fhp, atk: Math.round(f.atk * mm.foeAtk), def: f.def, name: f.name, beast: f.beast, boss: !!f.boss, block: 0, bleed: 0, weak: 0, stun: 0 };
+  const mm = s.mods ?? NO_MODS, greed = 1 + 0.05 * (s.run?.greed ?? 0), fhp = Math.round(f.hp * mm.foe * greed);
+  const foe = { hp: fhp, max: fhp, atk: Math.round(f.atk * mm.foeAtk * greed), def: f.def, name: f.name, beast: f.beast, boss: !!f.boss, block: 0, bleed: 0, weak: 0, stun: 0 };
   const r = next(s.seedState), r2 = next(r.s);
   // Alvo do vinte-e-um do chefe: muda a cada luta (17 a 24).
   const bjTarget = f.boss ? 17 + Math.floor(r2.v * 8) : 21;
@@ -95,13 +97,13 @@ function enterRoom(s: State, d: Dungeon, i: number): State {
 /** Estado inicial da masmorra. */
 export function startState(stats: Stats, hp: number, d: Dungeon, seed: number, ally = false, skills: string[] = [], mods: Mods = NO_MODS): State {
   const base: State = { room: 0, phase: "luta", win: false, turn: 0, pet: { hp: Math.max(1, Math.min(stats.maxHp, hp)), max: stats.maxHp, block: 0, bleed: 0, weak: 0, stun: 0 },
-    foe: null as never, cds: {}, potion: true, legend: true, dodge: false, buff: 0, charged: false, intent: null as never, gold: 0, cleared: 0, seedState: seed >>> 0, seed0: seed >>> 0, path: [], used: [], critBuff: 0, found: 0, ally, skills, regen: 0, toxin: 0, counter: false, rally: 0, field: { m: 0, k: 0, h: 0, i: 0 }, die: 10, rerolls: 3, mods, bag: { ...(mods.bag ?? {}) }, pot: 0, bjTarget: 21, tally: { d20: 0, potion: 0, bust: 0, jackpot: 0, hits: 0 } };
+    foe: null as never, cds: {}, potion: true, legend: true, dodge: false, buff: 0, charged: false, intent: null as never, gold: 0, cleared: 0, seedState: seed >>> 0, seed0: seed >>> 0, path: [], used: [], critBuff: 0, found: 0, ally, skills, regen: 0, toxin: 0, counter: false, rally: 0, field: { m: 0, k: 0, h: 0, i: 0 }, die: 10, rerolls: 3 + ((mods.meta ?? []).includes("ficha+") ? 1 : 0), mods, bag: { ...(mods.bag ?? {}) }, pot: 0, bjTarget: 21, run: { xp: 0, lv: 1, picks: (mods.meta ?? []).includes("nivel2") ? 1 : 0, boons: [], chests: 0, greed: 0, clutchUsed: false }, tally: { d20: 0, potion: 0, bust: 0, jackpot: 0, hits: 0, bosses: 0, clutch: 0 } };
   return enterRoom(base, d, 0);
 }
 export const available = (s: State, stage: number) => ACTS.filter((a) => a.stage <= stage || (s.skills ?? []).includes(a.key)).map((a) => ({ ...a, ready: (a.key !== "cobrar" || (s.pot ?? 0) > 0) && (a.key !== "pocao" || s.potion) && (a.key !== "lendario" || s.legend) && !(s.cds[a.key] ?? 0), left: s.cds[a.key] ?? 0 }));
 
 /** Um passo: uma ação de luta ou uma escolha entre salas. Devolve o novo estado e os eventos para animar. */
-export function step(s0: State, act: ActKey | ChoiceKey | EventAct | FieldAct | `use:${string}`, stats: Stats, stage: number, d: Dungeon): { s: State; ev: Ev[] } {
+export function step(s0: State, act: ActKey | ChoiceKey | EventAct | FieldAct | `use:${string}` | `lv:${string}` | "chest" | "greed", stats: Stats, stage: number, d: Dungeon): { s: State; ev: Ev[] } {
   const ev: Ev[] = []; let s: State = structuredClone(s0);
   if (act === "rr") {
     if (s.phase !== "luta" || s.rerolls <= 0) return { s: s0, ev };
@@ -133,6 +135,20 @@ export function step(s0: State, act: ActKey | ChoiceKey | EventAct | FieldAct | 
     return { s, ev };
   }
   if (act === "m" || act === "k" || act === "h" || act === "i") return field(s, act, d);
+  // Run: escolher bônus do nível, abrir baú (com o ouro da run) e santuário de ganância.
+  if (typeof act === "string" && act.startsWith("lv:")) {
+    const key = act.slice(3); if (s.run.picks <= 0 || !boonOffers(s).includes(key)) return { s: s0, ev };
+    s.run.picks--; s.run.boons.push(key); applyBoonNow(s, key); ev.push({ k: "boon", key }); return { s, ev };
+  }
+  if (act === "chest") {
+    const cost = chestCost(s, d); if (s.phase !== "escolha" || s.gold < cost) return { s: s0, ev };
+    s.gold -= cost; s.run.chests++; s.run.picks++; ev.push({ k: "say", t: `O baú se abre: escolha um bônus. (Próximo baú: ${chestCost(s, d)} de ouro)` }); return { s, ev };
+  }
+  if (act === "greed") {
+    if (s.phase !== "escolha" || s.run.greed >= 10) return { s: s0, ev };
+    const v = Math.max(5, Math.round(d.gold * 0.12 * ((s.mods?.meta ?? []).includes("ganancia+") ? 1.5 : 1))); s.run.greed++; s.gold += v;
+    ev.push({ k: "gold", v }, { k: "say", t: `O santuário aceita a sua ganância: +${v} de ouro, e os próximos inimigos ficam 5% mais fortes (total +${s.run.greed * 5}%).` }); return { s, ev };
+  }
   if (typeof act === "string" && act.startsWith("ev:")) return resolveEvent(s0, act as EventAct, d);
   const rnd = () => { const n = next(s.seedState); s.seedState = n.s; return n.v; };
   if (s.phase === "fim") return { s, ev };
@@ -152,6 +168,7 @@ export function step(s0: State, act: ActKey | ChoiceKey | EventAct | FieldAct | 
   const can = available(s, stage).find((a) => a.key === act);
   if (!can || !can.ready) return { s: s0, ev };
   const f = d.rooms[s.room];
+  stats = boosted(stats, s);
   const rage = (stage >= 3 && s.pet.hp < s.pet.max * 0.4 ? 1.5 : 1) * (s.rally > 0 ? 1.3 : 1);
   ev.push({ k: "fx", a: act as ActKey });
   const dm = dieMult(s.die);
@@ -231,10 +248,13 @@ export function step(s0: State, act: ActKey | ChoiceKey | EventAct | FieldAct | 
   for (const k of Object.keys(s.cds) as ActKey[]) s.cds[k] = Math.max(0, (s.cds[k] ?? 0) - 1);
   s.turn++;
 
+  if (s.pet.hp <= 0 && (s.mods?.meta ?? []).includes("ultimo") && !s.run.clutchUsed) { s.run.clutchUsed = true; s.pet.hp = 1; ev.push({ k: "say", t: "Último Suspiro! O mascote se recusa a cair (1 de vida)." }); }
   if (s.pet.hp <= 0) { s.phase = "fim"; s.win = false; ev.push({ k: "defeat", who: "pet" }); return { s, ev }; }
   if (s.foe.hp <= 0) {
     s.toxin = 0;
-    if (s.foe.boss) ev.push({ k: "line", t: BOSS_LINES[s.foe.beast]?.[2] ?? "Impossível…" });
+    if (s.foe.boss) { ev.push({ k: "line", t: BOSS_LINES[s.foe.beast]?.[2] ?? "Impossível…" }); s.tally.bosses++; if (s.pet.hp < s.pet.max * 0.1) s.tally.clutch++; }
+    // XP e ouro por inimigo; subir de nível dá escolhas de bônus.
+    gainXp(s, d, s.foe.boss, ev);
     s.cleared++; ev.push({ k: "defeat", who: "foe" });
     if (s.foe.boss && d.id > 100) ev.push({ k: "say", t: `Profundidade ${d.id - 100 + Math.floor(s.room / 3)} vencida! O Abismo esquenta… desça mais.` });
     if (s.room >= d.rooms.length - 1) { s.phase = "fim"; s.win = true; } else s.phase = "escolha";
@@ -252,7 +272,7 @@ export function step(s0: State, act: ActKey | ChoiceKey | EventAct | FieldAct | 
 }
 
 /** Refaz a masmorra inteira com as ações enviadas (o servidor usa isto para validar). */
-export function replay(stats: Stats, stage: number, hp: number, d: Dungeon, seed: number, acts: (ActKey | ChoiceKey | EventAct | FieldAct | `use:${string}`)[], ally = false, skills: string[] = [], mods: Mods = NO_MODS) {
+export function replay(stats: Stats, stage: number, hp: number, d: Dungeon, seed: number, acts: (ActKey | ChoiceKey | EventAct | FieldAct | `use:${string}` | `lv:${string}` | "chest" | "greed")[], ally = false, skills: string[] = [], mods: Mods = NO_MODS) {
   let s = startState(stats, hp, d, seed, ally, skills, mods);
   for (const a of acts.slice(0, 600)) { if (s.phase === "fim") break; s = step(s, a, stats, stage, d).s; }
   return s;
@@ -403,4 +423,47 @@ export function bjRule(s: State, d: Dungeon): BjRule {
   if (s.foe.boss) return { key: "alvo", name: "Alvo Móvel", desc: `Neste chefe o alvo é ${target}, não 21. Passou de ${target}, estoura.`, target, fire, dealer: false };
   if (fire) return { key: "fogo", name: "Dados de Fogo", desc: "Dados de 8 lados: sobe mais rápido e queima mais (estourar tira 14%). 21 exato: 3,2×.", target: 21, fire: true, dealer: false };
   return { key: "classico", name: "Vinte-e-um", desc: "Puxe dados de 6 até chegar perto de 21. Cobre para atacar. 21 exato: 2,8×.", target: 21, fire: false, dealer: false };
+}
+
+// ── Run estilo roguelike: bônus temporários que se multiplicam (somem quando a run acaba) ──
+export const BOONS: { key: string; icon: string; name: string; desc: string }[] = [
+  { key: "dano", icon: "⚔️", name: "Fúria Crescente", desc: "Dano ×1,35" },
+  { key: "vida", icon: "❤️", name: "Coração de Ferro", desc: "Vida máxima ×1,35 (e cura o que ganhou)" },
+  { key: "defesa", icon: "🛡️", name: "Couro de Pedra", desc: "Defesa ×1,4" },
+  { key: "crit", icon: "🎯", name: "Olho Afiado", desc: "+7% de crítico" },
+  { key: "vamp", icon: "🩸", name: "Sede", desc: "+6% de roubo de vida" },
+  { key: "esquiva", icon: "💨", name: "Passo Leve", desc: "+6% de esquiva" },
+  { key: "regen", icon: "🌿", name: "Seiva", desc: "Regenera 3% da vida por turno" },
+  { key: "espinhos", icon: "🌵", name: "Espinhos", desc: "+15% de espinhos" },
+  { key: "ficha", icon: "🎲", name: "Sorte Grande", desc: "+2 fichas para o dado" },
+  { key: "ouro", icon: "💰", name: "Bolso Fundo", desc: "Inimigos dão +40% de ouro na run" },
+];
+const xpNeed = (lv: number) => Math.round(30 * Math.pow(1.35, lv - 1));
+const count = (s: State, k: string) => s.run.boons.filter((b) => b === k).length;
+/** Atributos com os bônus da run (multiplicam: a run vai ficando exagerada). */
+export function boosted(st: Stats, s: State): Stats {
+  if (!s.run?.boons.length) return st;
+  return { ...st, atk: Math.round(st.atk * Math.pow(1.35, count(s, "dano"))), def: Math.round(st.def * Math.pow(1.4, count(s, "defesa"))),
+    crit: Math.min(0.75, st.crit + 0.07 * count(s, "crit")), vamp: (st.vamp ?? 0) + 6 * count(s, "vamp"), dodge: Math.min(45, (st.dodge ?? 0) + 6 * count(s, "esquiva")),
+    regen: (st.regen ?? 0) + Math.round(s.pet.max * 0.03 * count(s, "regen")), thorns: (st.thorns ?? 0) + 15 * count(s, "espinhos") };
+}
+function applyBoonNow(s: State, k: string) {
+  if (k === "vida") { const add = Math.round(s.pet.max * 0.35); s.pet.max += add; s.pet.hp += add; }
+  if (k === "ficha") s.rerolls += 2;
+}
+/** As escolhas do próximo nível (fixas pela semente): 3, ou 4 com o slot extra. */
+export function boonOffers(s: State): string[] {
+  const n = (s.mods?.meta ?? []).includes("escolha4") ? 4 : 3, pool = BOONS.map((b) => b.key), out: string[] = [];
+  let h = (s.seed0 ^ Math.imul(s.run.lv * 31 + s.run.boons.length * 7 + s.run.chests * 13 + 1, 0x9e3779b1)) >>> 0;
+  while (out.length < n) { h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0; const k = pool.splice(h % pool.length, 1)[0]; out.push(k); }
+  return out;
+}
+export const chestCost = (s: State, d: Dungeon) => Math.round((15 + d.gold * 0.15) * Math.pow(1.45, s.run.chests) * ((s.mods?.meta ?? []).includes("bau-") ? 0.85 : 1));
+export const xpToNext = (s: State) => xpNeed(s.run.lv);
+function gainXp(s: State, d: Dungeon, boss: boolean, ev: Ev[]) {
+  const depth = d.id > 100 ? d.id - 100 + Math.floor(s.room / 3) : d.id, greed = 1 + 0.05 * s.run.greed;
+  const xp = Math.round((boss ? 40 : 14) * (1 + depth * 0.25) * greed * ((s.mods?.meta ?? []).includes("xp+") ? 1.25 : 1));
+  const g = Math.round(d.gold * (boss ? 0.15 : 0.06) * greed * Math.pow(1.4, count(s, "ouro")));
+  s.gold += g; s.run.xp += xp; ev.push({ k: "xp", v: xp }, { k: "gold", v: g });
+  while (s.run.xp >= xpNeed(s.run.lv)) { s.run.xp -= xpNeed(s.run.lv); s.run.lv++; s.run.picks++; ev.push({ k: "lvup", lv: s.run.lv }); }
 }
