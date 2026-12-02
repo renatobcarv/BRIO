@@ -21,6 +21,7 @@ export const UPDATES: Update[] = [
   ] },
   { id: "2026-12-02-pixel", date: "2026-12-02", title: "Pixel art no jogo e checkpoints no Abismo", items: [
     "Mascote, inimigos e chefes agora são pixel art no mapa e na luta; as artes pintadas ficam no painel.",
+    "Habilidades, intenções do inimigo, dado e bônus da run também em pixel art dentro da luta.",
     "Abismo: cada descida recomeça, mas o recorde fica. Comece na profundidade 1 ou num checkpoint já alcançado (5, 10, 15…).",
   ] },
   { id: "2026-12-02-mochila", date: "2026-12-02", title: "Mochila", items: [

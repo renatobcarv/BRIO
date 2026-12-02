@@ -11,7 +11,7 @@ import { SkillFx } from "./skill-fx";
 import { SkillArt } from "./skill-art";
 import { TurnDie } from "./turn-die";
 import { PixelFire } from "./pixel-fire";
-import { PixelBg, PixelSprite } from "./pixel-sprite";
+import { PixelBg, PixelImg, PixelSprite } from "./pixel-sprite";
 import { BAG } from "@/lib/bag";
 import { Art } from "./art";
 import { modsFor } from "@/lib/modes";
@@ -225,7 +225,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
         <span className="h-2 w-28 overflow-hidden rounded-full bg-white/10"><motion.i className="block h-full bg-[#64d2ff]" animate={{ width: `${Math.min(100, (s.run.xp / xpToNext(s)) * 100)}%` }} /></span>
         <span className="font-semibold text-[#ffd78d]">◉ {s.gold} na run</span>
         {s.run.greed > 0 && <span className="rounded-full bg-[#ff453a33] px-2 py-0.5 text-[#ffb3ad]">💰 ganância +{s.run.greed * 5}%</span>}
-        <span className="flex flex-wrap gap-0.5">{s.run.boons.map((b, i) => <span key={i} title={BOONS.find((x) => x.key === b)?.name}><Art src={`/cards/bonus/${b}.webp`} className="h-5 w-5 rounded object-cover" fallback={BOONS.find((x) => x.key === b)?.icon} /></span>)}</span>
+        <span className="flex flex-wrap gap-0.5">{s.run.boons.map((b, i) => <span key={i} title={BOONS.find((x) => x.key === b)?.name}><PixelImg src={`/cards/bonus/${b}.webp`} res={16} className="h-5 w-5 rounded" fallback={BOONS.find((x) => x.key === b)?.icon} /></span>)}</span>
       </div>
       <AnimatePresence>{lvFlash > 0 && <motion.div key={lvFlash} className="pointer-events-none absolute inset-x-0 top-1/3 z-40 text-center font-display text-6xl text-[#64d2ff] drop-shadow-[0_0_30px_#64d2ff]" initial={{ scale: 2.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ opacity: 0, y: -30 }}>NÍVEL {lvFlash}!</motion.div>}</AnimatePresence>
       {/* Escolha de bônus ao subir de nível ou abrir baú */}
@@ -238,7 +238,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
               {boonOffers(s).map((k, i) => { const b = BOONS.find((x) => x.key === k)!, n = s.run.boons.filter((x) => x === k).length; return (
                 <motion.button key={k} initial={{ y: 30, opacity: 0, rotateY: 90 }} animate={{ y: 0, opacity: 1, rotateY: 0 }} transition={{ delay: i * 0.08 }} whileHover={{ y: -4 }} whileTap={{ scale: 0.96 }}
                   onClick={() => act(`lv:${k}`)} className="rounded-2xl border border-[#64d2ff55] bg-[#0d0d10f0] p-4 text-center shadow-[0_0_30px_-10px_#64d2ff]">
-                  <Art src={`/cards/bonus/${b.key}.webp`} className="mx-auto h-24 w-24 rounded-xl object-cover" fallback={<span className="text-4xl">{b.icon}</span>} /><span className="mt-2 block font-display text-lg">{b.name}</span><span className="block text-[12.5px] text-white/65">{b.desc}</span>
+                  <PixelImg src={`/cards/bonus/${b.key}.webp`} res={32} className="mx-auto h-24 w-24 rounded-xl" fallback={<span className="text-4xl">{b.icon}</span>} /><span className="mt-2 block font-display text-lg">{b.name}</span><span className="block text-[12.5px] text-white/65">{b.desc}</span>
                   {n > 0 && <span className="mt-1 block text-[11px] font-bold text-[#64d2ff]">Você já tem ×{n}</span>}
                 </motion.button>); })}
             </div>
@@ -341,7 +341,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
               <motion.div key={`${s.room}-${s.turn}`} initial={{ y: -8, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="mx-auto mb-2 flex w-fit items-center gap-2 rounded-xl border px-2 py-1 text-left text-[12px] font-semibold backdrop-blur"
                 style={{ borderColor: s.intent.kind === "pesado" || s.charged ? RED : "#ffffff33", background: "#000a", color: s.intent.kind === "pesado" ? "#ffb3ad" : "#fff" }}
                 title="O que o inimigo vai fazer no próximo turno">
-                <SkillArt skill={`intent-${s.intent.kind}`} icon={INTENT_ICON[s.intent.kind]} className="size-7" />
+                <SkillArt pixel res={16} skill={`intent-${s.intent.kind}`} icon={INTENT_ICON[s.intent.kind]} className="size-7" />
                 <span><small className="block text-[9px] uppercase tracking-wide text-white/65">Próximo golpe</small>{s.intent.label}{s.intent.dmg ? ` · ${s.intent.dmg}${s.intent.hits > 1 ? `×${s.intent.hits}` : ""}` : ""}</span>
               </motion.div>)}
             <Shadow w={s.foe.boss ? 160 : 130} active={!!s.foe.enraged} />
@@ -429,7 +429,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
               <motion.span key={bj?.id ?? 0} initial={{ scale: 1.6 }} animate={{ scale: 1 }} className={`min-w-16 rounded-lg px-2 py-1 text-center font-display text-xl ${bj?.bust ? "bg-[#ff453a] text-black" : (s.pot ?? 0) === rule.target ? "bg-[#ffd60a] text-black" : "bg-black/60"}`}>{bj?.bust ? "💥" : s.pot ?? 0}<span className="text-[11px] opacity-60">/{rule.target}</span></motion.span>
               {bj && !bj.bust && <span className="text-[11px] text-white/70">+{bj.v}{rule.fire ? " (d8)" : ""}</span>}
               <button className="rounded-lg border border-white/15 bg-black/60 px-3 py-1.5 text-[12px] font-bold disabled:opacity-40" disabled={busy} onClick={() => act("bj")}>Puxar 🎲</button>
-              <button className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-[12px] font-bold text-black disabled:opacity-40" style={{ background: col }} disabled={busy || !(s.pot > 0)} onClick={() => act("cobrar")}><SkillArt skill="cobrar" icon="🎰" className="size-6 text-white" /> Cobrar</button>
+              <button className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-[12px] font-bold text-black disabled:opacity-40" style={{ background: col }} disabled={busy || !(s.pot > 0)} onClick={() => act("cobrar")}><SkillArt pixel res={16} skill="cobrar" icon="🎰" className="size-6 text-white" /> Cobrar</button>
             </div>
             <p className="relative mt-1 text-center text-[10.5px] text-white/60">{rule.desc}</p>
             <AnimatePresence>{bjd && <motion.p key={bjd.id} initial={{ y: 8, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ opacity: 0 }} className="relative mt-1 text-center text-[12px] font-bold" style={{ color: bjd.result === "ganhou" ? "#30d158" : bjd.result === "perdeu" ? "#ff453a" : "#fff" }}>
@@ -440,7 +440,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
               <motion.button key={a.key} whileTap={{ scale: 0.96 }} disabled={busy || !a.ready} onClick={() => act(a.key)} title={a.desc}
                 aria-label={`${a.name}. ${a.desc}${a.left ? ` Recarga: ${a.left} turnos.` : ""}`}
                 className="group relative isolate flex min-h-14 items-end justify-center overflow-hidden rounded-lg border border-white/15 bg-[#101014] px-1 pb-1.5 text-center hover:border-[#ffb21e] focus-visible:outline-2 focus-visible:outline-[#ffb21e] disabled:opacity-60 sm:min-h-[70px]">
-                <SkillArt skill={a.key} icon={a.icon} className="!absolute inset-0 -z-20 rounded-none transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none" />
+                <SkillArt pixel res={32} skill={a.key} icon={a.icon} className="!absolute inset-0 -z-20 rounded-none transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none" />
                 <span aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-black via-black/35 to-transparent" />
                 <span className="text-[10.5px] font-semibold leading-tight drop-shadow-sm">{a.name}</span>
                 {a.left > 0 && <span className="absolute right-1 top-1 rounded-md bg-black/90 px-1.5 font-mono text-[12px] font-bold text-[#ffdb85]">{a.left}</span>}

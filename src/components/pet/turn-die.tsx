@@ -25,7 +25,7 @@ export function TurnDie({ v, rollId, rerolls, disabled, onReroll }: { v: number;
           <polygon points="50,22 77,66 23,66" fill="none" stroke={c} strokeOpacity=".35" strokeWidth="2" />
           <path d="M50 3 50 22M93 27 77 66M7 27 23 66M50 97 77 66M50 97 23 66M93 73 77 66M7 73 23 66" stroke={c} strokeOpacity=".25" strokeWidth="2" />
         </svg>
-        <SkillArt skill="dado" icon="🎲" className="absolute inset-2 opacity-80" />
+        <SkillArt pixel res={24} skill="dado" icon="🎲" className="absolute inset-2 opacity-80" />
         <span className="relative rounded-md bg-black/75 px-1.5 font-display text-2xl" style={{ color: c, textShadow: shown >= 20 && !spinning ? `0 0 14px ${c}` : undefined }}>{shown}</span>
       </motion.button>
       <div className="text-left">
