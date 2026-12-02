@@ -102,7 +102,8 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
   const fieldRef = useRef(fieldAct); fieldRef.current = fieldAct;
   const [dashReady, setDashReady] = useState(0);
   // Sala nova (ou fim da luta): volta para o mapa; a próxima luta só abre quando você encontra o inimigo.
-  useEffect(() => { setEngaged(false); }, [s.room, s.phase === "luta"]);
+  const fighting = s.phase === "luta";
+  useEffect(() => { setEngaged(false); }, [s.room, fighting]);
   const exploring = !result && !(engaged && s.phase === "luta");
   useEffect(() => setMuted(sfxOff()), []);
   useEffect(() => { setMounted(true); return () => { bossMusicStop(); ambientStop(); }; }, []);
