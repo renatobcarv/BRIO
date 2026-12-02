@@ -5,6 +5,7 @@
 import type * as PhaserNS from "phaser";
 import { Mrpas } from "mrpas";
 import { layout, type Layout, type Pt } from "@/lib/explore";
+import { ABYSS_BASE } from "@/lib/dungeon";
 
 type PhaserT = typeof PhaserNS;
 export type Bridge = {
@@ -18,7 +19,8 @@ export type DashConfig = {
 export type DashApi = { setStatus: (s: { phase: string; room: number; cleared: number; choices: { k: string; icon: string }[]; used: number[] }) => void; attack: () => void; joystick: (x: number, y: number) => void; pause: (p: boolean) => void; destroy: () => void };
 
 const T = 16, SPEED = 125, ATTACK_SPEED = 500, ATTACK_MS = 165, STAGGER_MS = 200, STAGGER_SPEED = 100, COOLDOWN = ATTACK_MS * 2;
-const RADIUS = 7, FOG = 0.8, DROPOFF = [0.7, 0.6, 0.3, 0.1], ALPHA_PER_MS = 0.004;
+const ART = 64;
+const RADIUS = 8, FOG = 0.62, DROPOFF = [0.57, 0.39, 0.20, 0.08], ALPHA_PER_MS = 0.004;
 
 /** Criaturas em pixel art desenhadas em código (no espírito das gosmas do Dungeon Dash, MIT; arte própria do BRIO). */
 const CRITTERS = ["gosma", "morcego", "rato", "besouro"] as const;
@@ -48,12 +50,32 @@ function makeTiles(scene: PhaserNS.Scene) {
   px(2 * T, 0, T, T, "#100d0b"); px(2 * T, T - 3, T, 3, "#1d1814");
   px(3 * T, 0, T, T, "#4a3f36"); for (let y = 3; y < T; y += 5) px(3 * T, y, T, 1, "#3a3029"); for (let x = 0; x < T; x += 6) px(3 * T + x, 0, 1, T, "#3a3029"); px(3 * T, 0, T, 2, "#5b4e43"); px(3 * T, T - 2, T, 2, "#1a1512");
   px(4 * T, 0, T, T, "#000");
-  // Se a arte existir em public/masmorra, ela entra no lugar do desenho.
-  const put = (key: string, frames: number[]) => { if (!scene.textures.exists(key)) return; const img = scene.textures.get(key).getSourceImage() as HTMLImageElement; for (const f of frames) g.drawImage(img, f * T, 0, T, T); };
-  // A arte do andar (public/masmorra/<andar>/) vence a arte geral.
-  const pick = (k: string) => (scene.textures.exists(`${k}-f`) ? `${k}-f` : k);
-  put(pick("art-chao"), [0, 1]); put(pick("art-topo"), [2]); put(pick("art-parede"), [3]);
   c.refresh();
+
+  // O mapa lógico conserva células de 16. As imagens são desenhadas em uma camada de 64,
+  // escalada no mundo sem perder a resolução que a câmera usa ao aproximar.
+  const art = scene.textures.createCanvas("dd-art", ART * 4, ART)!;
+  const ctx = art.getContext();
+  ctx.imageSmoothingEnabled = false;
+  const kinds = ["chao", "chao", "topo", "parede"] as const;
+  const treatments = ["brightness(1.42) saturate(.8)", "brightness(1.42) saturate(.8)", "brightness(.73) saturate(.85)", "brightness(.84) saturate(.85)"];
+  kinds.forEach((kind, frame) => {
+    const key = [`art-${kind}-f`, `art-${kind}`].find((id) => scene.textures.exists(id));
+    const x = frame * ART;
+    if (key) {
+      const image = scene.textures.get(key).getSourceImage() as HTMLImageElement;
+      ctx.filter = treatments[frame];
+      ctx.drawImage(image, x, 0, ART, ART);
+      ctx.filter = "none";
+    } else {
+      ctx.drawImage(c.getCanvas(), frame * T, 0, T, T, x, 0, ART, ART);
+    }
+    if (kind === "parede") {
+      ctx.fillStyle = "rgba(12, 14, 21, .58)";
+      ctx.fillRect(x, ART - 8, ART, 8);
+    }
+  });
+  art.refresh();
 }
 
 export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<DashApi> {
@@ -80,16 +102,39 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
       (cfg.minionUrls ?? []).forEach((u, i) => this.load.image(`minion${i}`, u));
       // Arte opcional (feita pelo GPT): se existir, substitui o chão e a parede desenhados em código.
       this.load.image("art-chao", "/masmorra/chao.webp"); this.load.image("art-parede", "/masmorra/parede.webp"); this.load.image("art-topo", "/masmorra/topo.webp");
-      for (const k of ["chao", "parede", "topo"]) this.load.image(`art-${k}-f`, `/masmorra/${cfg.floor}/${k}.webp`);
+      // O Abismo tem profundidades ilimitadas e usa a pedra vulcânica da Fenda da Serpe.
+      const artFloor = cfg.floor > ABYSS_BASE ? 4 : cfg.floor;
+      for (const k of ["chao", "parede", "topo"]) this.load.image(`art-${k}-f`, `/masmorra/${artFloor}/${k}.webp`);
       this.load.on("loaderror", () => { /* arte ainda não existe: usa o desenho em código */ });
     }
     create() {
       makeCritters(this); makeTiles(this);
       const data = L.grid.map((row, y) => row.map((c, x) => (c === 0 ? (x * 7 + y * 3) % 5 === 0 ? 1 : 0 : L.grid[y + 1]?.[x] === 0 ? 3 : 2)));
       const map = this.make.tilemap({ data, tileWidth: T, tileHeight: T });
-      const ts = map.addTilesetImage("dd-tiles")!;
-      const ground = map.createLayer(0, ts, 0, 0)!;
+      const ground = map.createLayer(0, map.addTilesetImage("dd-tiles")!, 0, 0)!;
       ground.setCollision([2, 3]);
+      ground.setVisible(false);
+
+      const artMap = this.make.tilemap({ data, tileWidth: ART, tileHeight: ART });
+      artMap.createLayer(0, artMap.addTilesetImage("dd-art")!, 0, 0)!.setScale(T / ART);
+
+      // Marca apenas os limites caminháveis para que o contorno não vire uma grade.
+      const edges = this.add.graphics().setDepth(1);
+      edges.lineStyle(0.65, 0xe0ab6f, 0.58);
+      edges.beginPath();
+      const edge = (x1: number, y1: number, x2: number, y2: number) => {
+        edges.moveTo(x1 * T, y1 * T);
+        edges.lineTo(x2 * T, y2 * T);
+      };
+      L.grid.forEach((row, y) => row.forEach((tile, x) => {
+        if (tile !== 0) return;
+        if (L.grid[y - 1]?.[x] !== 0) edge(x, y, x + 1, y);
+        if (L.grid[y + 1]?.[x] !== 0) edge(x, y + 1, x + 1, y + 1);
+        if (row[x - 1] !== 0) edge(x, y, x, y + 1);
+        if (row[x + 1] !== 0) edge(x + 1, y, x + 1, y + 1);
+      }));
+      edges.strokePath();
+
       // Névoa: camada preta por cima, com alfa por célula (como o FOVLayer do Dungeon Dash).
       const fogMap = this.make.tilemap({ data: L.grid.map((r) => r.map(() => 4)), tileWidth: T, tileHeight: T });
       this.fog = fogMap.createLayer(0, fogMap.addTilesetImage("dd-tiles")!, 0, 0)!; this.fog.setDepth(100);
@@ -184,8 +229,12 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
         t.setAlpha(t.alpha > want ? Math.max(want, t.alpha - step) : Math.min(want, t.alpha + step));
       }
       // Inimigos e criaturas só aparecem onde há luz.
-      for (const f of this.foes) { const fx = Math.floor(f.x / T), fy = Math.floor(f.y / T); f.setAlpha(f.active ? Math.max(0, 1 - (this.want[fy]?.[fx] ?? 1)) * 1.4 : 0); }
-      for (const m of this.minions.getChildren() as PhaserNS.Physics.Arcade.Sprite[]) { const mx = Math.floor(m.x / T), my = Math.floor(m.y / T); m.setAlpha(Math.max(0, 1 - (this.want[my]?.[mx] ?? 1)) * 1.4); }
+      const lit = (sprite: PhaserNS.Physics.Arcade.Sprite) => {
+        const shade = this.want[Math.floor(sprite.y / T)]?.[Math.floor(sprite.x / T)] ?? 1;
+        return shade === FOG ? 0.28 : Math.min(1, (1 - shade) * 1.4);
+      };
+      for (const f of this.foes) f.setAlpha(f.active ? lit(f) : 0);
+      for (const m of this.minions.getChildren() as PhaserNS.Physics.Arcade.Sprite[]) m.setAlpha(lit(m));
     }
     applyStatus() {
       this.eventObjs.forEach((o, i) => { const done = status.used.includes(i); o.setVisible(!done); if (o.body) (o.body as PhaserNS.Physics.Arcade.StaticBody).enable = !done; });
