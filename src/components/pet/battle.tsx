@@ -6,9 +6,10 @@ import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from 
 import { finishDungeon } from "@/app/(app)/mascote-actions";
 import { CreaturePortrait } from "@/components/body/creature-portrait";
 import { PetPortrait } from "./portrait";
-import { ACTS, CHOICES, EVENTS, ROOM_TEXT, available, groundItem, eventsFor, offers, startState, step, type ActKey, type ChoiceKey, type EventAct, type FieldAct, type Ev, type State } from "@/lib/combat";
+import { ACTS, CHOICES, EVENTS, ROOM_TEXT, BOSS_LINES, available, groundItem, eventsFor, offers, startState, step, type ActKey, type ChoiceKey, type EventAct, type FieldAct, type Ev, type State } from "@/lib/combat";
 import { SkillFx } from "./skill-fx";
 import { TurnDie } from "./turn-die";
+import { ArenaAir, RageAura, Shadow, SpeechBubble } from "./arena-fx";
 import { DUNGEONS, type Stats } from "@/lib/dungeon";
 import { STAGES } from "@/lib/pet";
 import { TIER } from "@/lib/items";
@@ -49,6 +50,9 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
   const [lunge, setLunge] = useState<"pet" | "foe" | null>(null);
   const [critFlash, setCritFlash] = useState(0);
   const [bossCard, setBossCard] = useState<string | null>(null);
+  const [line, setLine] = useState<{ t: string; id: number } | null>(null);
+  const lineTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const speak = (t: string) => { setLine({ t, id: ++popId.current }); if (lineTimer.current) clearTimeout(lineTimer.current); lineTimer.current = setTimeout(() => setLine(null), 2600); };
   const zoom = useAnimationControls();
   const [result, setResult] = useState<null | { win: boolean; gold: number; essence: number; drop: { id: string; name: string; tier: string } | null; error?: string }>(null);
   const shake = useAnimationControls(), reduce = useReducedMotion();
@@ -111,10 +115,12 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
         const p = { id: ++popId.current, side, text, color: e.k === "heal" ? GREEN : e.k === "block" ? BLUE : e.k === "gold" ? A : "#d9c3ff" } as Pop;
         setPops((x) => [...x, p]); setTimeout(() => setPops((x) => x.filter((y) => y.id !== p.id)), 1100);
         await new Promise((r) => setTimeout(r, 200));
-      } else if (e.k === "roll") { setRollId((n) => n + 1); }
+      } else if (e.k === "line") { speak(e.t); await new Promise((r) => setTimeout(r, 700)); }
+      else if (e.k === "phase2") { sfx("charge"); if (!reduce) { setCritFlash((n) => n + 1); shake.start({ x: [0, -16, 14, -10, 8, -4, 0], transition: { duration: 0.6 } }); } await new Promise((r) => setTimeout(r, 650)); }
+      else if (e.k === "roll") { setRollId((n) => n + 1); }
       else if (e.k === "fx") { setFx({ a: e.a, id: ++popId.current }); await new Promise((r) => setTimeout(r, 220)); }
       else if (e.k === "say") { setSay(e.t); if (/carregando/i.test(e.t)) sfx("charge"); if (/mímico/i.test(e.t)) sfx("hurt"); }
-      else if (e.k === "room") { sfx("step"); const f = d.rooms[e.i]; if (f?.boss && !reduce) { sfx("charge"); setBossCard(f.name); await new Promise((r) => setTimeout(r, 1700)); setBossCard(null); } }
+      else if (e.k === "room") { sfx("step"); const f = d.rooms[e.i]; if (f?.boss && !reduce) { sfx("charge"); setBossCard(f.name); await new Promise((r) => setTimeout(r, 1700)); setBossCard(null); } if (f?.boss) speak(BOSS_LINES[f.beast]?.[0] ?? "Você chegou longe demais."); }
       else if (e.k === "defeat") { sfx("defeat"); setSay(e.who === "foe" ? "Inimigo derrotado!" : `${pet.name} caiu.`); await new Promise((r) => setTimeout(r, 500)); }
     }
   };
@@ -259,10 +265,11 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
             <motion.span className="mx-auto mt-4 block h-[2px] bg-[#ff453a]" initial={{ width: 0 }} animate={{ width: 260 }} transition={{ delay: 0.4, duration: 0.5 }} />
           </div>
         </motion.div>)}</AnimatePresence>
-      <motion.div animate={zoom} className="relative flex flex-1 items-center justify-center"><motion.div animate={shake} className="relative flex flex-1 items-center justify-center px-4">
+      <motion.div animate={zoom} className="relative flex flex-1 items-center justify-center"><ArenaAir floor={d.id} rage={!!s.foe.enraged && s.foe.hp > 0} /><motion.div animate={shake} className="relative flex flex-1 items-center justify-center px-4">
         <SkillFx fx={fx} />
         <div className="grid w-full max-w-3xl grid-cols-2 items-end gap-6">
           <div className="relative text-center">
+            <Shadow w={130} />
             {pops$("pet")}
             <motion.div animate={hitSide === "pet" ? { x: [-6, 6, 0], filter: ["brightness(2)", "brightness(1)"] } : lunge === "pet" ? { x: 70, scale: 1.08 } : { x: 0, scale: 1, y: [0, -4, 0] }} transition={lunge === "pet" ? { duration: 0.11 } : hitSide ? { duration: 0.25 } : { y: { repeat: Infinity, duration: 2.4, ease: "easeInOut" }, x: { duration: 0.2 } }}>
               <span className="mx-auto block w-[150px]"><PetWithGear gear={gear} size={150}><PetPortrait species={pet.species} stage={st} size={150} className="mx-auto" adventure /></PetWithGear></span>
@@ -278,12 +285,15 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
                 title="O que o inimigo vai fazer no próximo turno">
                 {INTENT_ICON[s.intent.kind]} {s.intent.label}{s.intent.dmg ? ` · ${s.intent.dmg}${s.intent.hits > 1 ? `×${s.intent.hits}` : ""}` : ""}
               </motion.div>)}
+            <Shadow w={s.foe.boss ? 160 : 130} active={!!s.foe.enraged} />
+            <SpeechBubble line={line} />
             {pops$("foe")}
             <motion.div key={s.room} initial={{ x: 60, opacity: 0 }} animate={hitSide === "foe" ? { x: [8, -8, 0], opacity: 1, filter: ["brightness(2.2)", "brightness(1)"] } : lunge === "foe" ? { x: -70, scale: 1.1, opacity: 1 } : s.foe.hp <= 0 ? { x: 0, opacity: 0.25, scale: 0.9, rotate: 8 } : { x: 0, opacity: 1, scale: [1, 1.03, 1] }} transition={lunge === "foe" ? { duration: 0.11 } : hitSide ? { duration: 0.3 } : { scale: { repeat: Infinity, duration: 2, ease: "easeInOut" }, default: { duration: 0.4 } }}
-              className="mx-auto size-[150px]" style={{ filter: s.foe.hp <= 0 ? "grayscale(1)" : undefined }}>
+              className="relative mx-auto size-[150px]" style={{ filter: s.foe.hp <= 0 ? "grayscale(1)" : s.foe.enraged ? "drop-shadow(0 0 18px #ff453a) saturate(1.4) hue-rotate(-12deg)" : undefined }}>
+              {s.foe.enraged && s.foe.hp > 0 && <RageAura />}
               <CreaturePortrait id={s.foe.beast} className="h-full w-full" />
             </motion.div>
-            <p className="mt-1 text-[13px] font-semibold">{s.foe.boss ? "👑 " : ""}{s.foe.name}</p>
+            <p className="mt-1 text-[13px] font-semibold">{s.foe.boss ? "👑 " : ""}{s.foe.name}{s.foe.enraged && <span className="ml-1.5 rounded-full bg-[#ff453a] px-1.5 py-0.5 text-[10px] font-bold text-black">FÚRIA · FASE 2</span>}</p>
             <Hp v={s.foe.hp} max={s.foe.max} color={RED} label="Vida do inimigo" />
             {chips(s.foe)}
           </div>

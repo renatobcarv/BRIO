@@ -58,7 +58,7 @@ const LABEL: Record<IntentKind, string> = { ataque: "Ataque", pesado: "Golpe pes
 type Side = { hp: number; block: number; bleed: number; weak: number; stun: number };
 export type State = {
   room: number; phase: "luta" | "escolha" | "fim"; win: boolean; turn: number;
-  pet: Side & { max: number }; foe: Side & { max: number; atk: number; def: number; name: string; beast: BeastId; boss: boolean };
+  pet: Side & { max: number }; foe: Side & { max: number; atk: number; def: number; name: string; beast: BeastId; boss: boolean; enraged?: boolean };
   cds: Partial<Record<ActKey, number>>; potion: boolean; legend: boolean; dodge: boolean; buff: number; charged: boolean;
   intent: Intent; gold: number; cleared: number; seedState: number; seed0: number; path: ChoiceKey[];
   /** Eventos já resolvidos (índice no mapa) e o bônus de crítico ganho neles. */
@@ -68,12 +68,12 @@ export type State = {
 export type Ev =
   | { k: "dmg"; to: "pet" | "foe"; v: number; crit?: boolean; blocked?: number } | { k: "heal"; v: number } | { k: "block"; to: "pet" | "foe"; v: number }
   | { k: "status"; to: "pet" | "foe"; s: "sangramento" | "fraqueza" | "atordoado" | "esquiva" | "fúria" } | { k: "miss"; to: "pet" | "foe" }
-  | { k: "say"; t: string } | { k: "room"; i: number } | { k: "defeat"; who: "pet" | "foe" } | { k: "gold"; v: number } | { k: "fx"; a: ActKey } | { k: "roll"; v: number };
+  | { k: "say"; t: string } | { k: "room"; i: number } | { k: "defeat"; who: "pet" | "foe" } | { k: "gold"; v: number } | { k: "fx"; a: ActKey } | { k: "roll"; v: number } | { k: "phase2" } | { k: "line"; t: string };
 
 function next(seed: number) { const a = (seed + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return { v: ((t ^ (t >>> 14)) >>> 0) / 4294967296, s: a }; }
 
-function intentFor(f: Foe, turn: number, atk: number, charged: boolean): Intent {
-  const pat = PATTERN[f.beast] ?? ["ataque", "ataque", "pesado"];
+function intentFor(f: Foe, turn: number, atk: number, charged: boolean, enraged = false): Intent {
+  const pat: IntentKind[] = enraged ? ["pesado", "rapido", "ataque", "carga"] : PATTERN[f.beast] ?? ["ataque", "ataque", "pesado"];
   let kind = pat[turn % pat.length];
   if (charged) kind = "pesado";
   const [m, hits] = MULT[kind], boost = charged ? 1.35 : 1;
@@ -185,12 +185,18 @@ export function step(s0: State, act: ActKey | ChoiceKey | EventAct | FieldAct, s
   if (s.pet.hp <= 0) { s.phase = "fim"; s.win = false; ev.push({ k: "defeat", who: "pet" }); return { s, ev }; }
   if (s.foe.hp <= 0) {
     s.toxin = 0;
+    if (s.foe.boss) ev.push({ k: "line", t: BOSS_LINES[s.foe.beast]?.[2] ?? "Impossível…" });
     s.cleared++; ev.push({ k: "defeat", who: "foe" });
     if (s.room >= d.rooms.length - 1) { s.phase = "fim"; s.win = true; } else s.phase = "escolha";
     return { s, ev };
   }
+  // Segunda fase do chefe: abaixo de metade da vida ele se enfurece uma vez (mais ataque, só golpes fortes).
+  if (s.foe.boss && !s.foe.enraged && s.foe.hp <= s.foe.max * 0.5) {
+    s.foe.enraged = true; s.foe.atk = Math.round(s.foe.atk * 1.3); s.foe.block = 0;
+    ev.push({ k: "phase2" }, { k: "line", t: BOSS_LINES[s.foe.beast]?.[1] ?? "Agora é sério." }, { k: "say", t: `${s.foe.name} entra em fúria! Mais forte e mais agressivo.` });
+  }
   if (s.turn > 60) { s.phase = "fim"; s.win = false; ev.push({ k: "say", t: "O mascote recua, exausto." }); return { s, ev }; }
-  s.intent = intentFor(f, s.turn, s.foe.atk, s.charged);
+  s.intent = intentFor(f, s.turn, s.foe.atk, s.charged, !!s.foe.enraged);
   { const r = next(s.seedState); s.seedState = r.s; s.die = 1 + Math.floor(r.v * 20); ev.push({ k: "roll", v: s.die }); }
   return { s, ev };
 }
@@ -307,3 +313,17 @@ function field(s: State, act: FieldAct, d: Dungeon): { s: State; ev: Ev[] } {
   else if (act === "i" && !s.field.i && groundItem(s.seed0)) { s.field.i = 1; ev.push({ k: "say", t: "Algo brilha entre as pedras: um item! Ele vai com você no fim da masmorra." }); }
   return { s, ev };
 }
+
+/** Falas dos chefes: [entrada, segunda fase, derrota]. */
+export const BOSS_LINES: Partial<Record<BeastId, [string, string, string]>> = {
+  golem: ["Pedra… não… se move.", "Rrraaagh! A montanha acorda!", "Volto… a ser… poeira."],
+  lobo: ["A matilha inteira te viu entrar.", "Auuuu! Agora você é a caça!", "A matilha… vai lembrar."],
+  javali: ["Ninguém passa pelo meu lamaçal.", "Presas pra frente! Sem recuar!", "Caí… de frente."],
+  serpe: ["Ssss… paciência. Você vai cansar.", "Chega de esperar. SSSSS!", "Ssss… pele velha. Eu volto."],
+  crocodilo: ["O rio leva os fracos.", "Afunda comigo!", "O rio… muda de dono."],
+  grifo: ["Daqui de cima, você é pequeno.", "Asas abertas! Ninguém escapa do céu!", "Pena… por pena."],
+  juggernaut: ["Correntes não me prendem.", "QUEBRA TUDO!", "Enfim… parado."],
+  guardiao: ["Quem chega ao portão precisa merecê-lo.", "Mostre o que você virou.", "Passe. Você mereceu."],
+  titan: ["A forja não perdoa.", "Ao rubro!", "Esfriou…"],
+  sentinela: ["Vigilância eterna.", "Alerta máximo!", "Vigília… encerrada."],
+};

@@ -1,6 +1,11 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-02-chefes", date: "2026-12-02", title: "Chefes com segunda fase e falas", items: [
+    "Abaixo de metade da vida, o chefe entra em fúria: +30% de ataque, só golpes fortes, aura vermelha e selo FASE 2.",
+    "Cada chefe fala na entrada, ao entrar em fúria e ao cair.",
+    "Arena viva: partículas no ar com a cor de cada andar, sombras no chão e personagens respirando.",
+  ] },
   { id: "2026-12-02-impacto", date: "2026-12-02", title: "Luta com mais impacto", items: [
     "Entrada cinematográfica dos chefes.",
     "Mascote e inimigo avançam a cada golpe; no crítico a tela congela, dá zoom e clareia.",
