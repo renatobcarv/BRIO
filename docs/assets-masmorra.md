@@ -80,3 +80,24 @@ Use o mesmo prompt base de estilo do painel (`docs/assets-painel.md`).
 | `escama-draco.webp` | A single black dragon-like scale with glowing magma edges |
 | `olho-magma.webp` | A glowing molten orb like a fiery eye in a stone setting |
 | `brasa-coracao.webp` | A heart-shaped ember stone glowing orange in a cage of iron |
+
+## Abismo por fase de fogo — `public/masmorra/abismo/` (1920×1080, fundo da luta)
+Prompt base + "no demons, no horns, no skulls, no occult symbols". Mesma composição em todas (um abismo de pedra visto de frente, chão de rocha embaixo), só o fogo aumentando.
+| Arquivo | Pedido |
+|---|---|
+| `sombra.webp` | A vast dark stone abyss, cold violet shadows, faint mist, broken stone bridges over a bottomless pit, no fire yet |
+| `brasa.webp` | The same stone abyss, now with glowing red embers floating up and thin cracks of orange light in the rocks |
+| `chama.webp` | The same abyss with flames licking up from the cracks, smoke, orange light on the stone walls |
+| `fornalha.webp` | The same abyss like a giant furnace: rivers of lava below, roaring fire walls, ash falling, red sky |
+| `inferno.webp` | The same abyss fully ablaze: a sea of lava, towering pillars of fire, burning ruins, blinding heat haze, apocalyptic but no demons or symbols |
+
+Também o cartão do Abismo no menu: `public/masmorra/abismo.webp` (1024×768) — ver seção do painel.
+
+## Mochila — `public/mochila/<id>.webp` (256×256, ícone com fundo transparente)
+| Arquivo | Pedido |
+|---|---|
+| `pocao_g.webp` | A large round red healing potion flask with a cork, glowing, game icon |
+| `bomba.webp` | A round black fire bomb with a lit fuse and sparks, game icon |
+| `elixir.webp` | A tall thin flask of bubbling orange fury elixir with steam, game icon |
+| `ficha.webp` | A golden lucky token coin with a die engraved, game icon |
+| `antidoto.webp` | A small green herbal antidote vial with leaves tied around it, game icon |

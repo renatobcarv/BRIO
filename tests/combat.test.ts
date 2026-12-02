@@ -101,3 +101,13 @@ test("vinte-e-um, abismo, missões e classes", async () => {
   assert.equal(missionsOf("2026-12-02").length, 3); assert.deepEqual(missionsOf("2026-12-02"), missionsOf("2026-12-02"));
   assert.ok(drawClass([], 0.5)); assert.ok(applyClass(st, "cacador").atk > st.atk);
 });
+
+test("mochila: usar item não gasta turno e só se tiver", async () => {
+  const { startState, step } = await import("../src/lib/combat.ts");
+  const { NO_MODS } = await import("../src/lib/modes.ts");
+  const d = DUNGEONS[0], st = petStats(2, 0);
+  const s = startState(st, 50, d, 5, false, [], { ...NO_MODS, bag: { pocao_g: 1, bomba: 1 } });
+  const a = step(s, "use:pocao_g", st, 2, d).s; assert.ok(a.pet.hp > 50 && a.turn === s.turn && a.bag.pocao_g === 0);
+  assert.equal(step(a, "use:pocao_g", st, 2, d).s, a);
+  const b = step(a, "use:bomba", st, 2, d).s; assert.ok(b.foe.hp < a.foe.hp);
+});

@@ -1,6 +1,12 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-02-mochila", date: "2026-12-02", title: "Mochila", items: [
+    "🎒 Nova aba Mochila: compre Poção Grande, Bomba de Fogo, Elixir de Fúria, Ficha da Sorte e Antídoto.",
+    "Eles vão com você para a masmorra e aparecem na luta; usar não gasta o turno. O que sobrar volta.",
+    "A Mochila também mostra todos os equipamentos que você tem.",
+    "O Abismo está pronto para receber um fundo diferente em cada fase de fogo.",
+  ] },
   { id: "2026-12-02-abismo-descida", date: "2026-12-02", title: "Abismo sem fim de verdade", items: [
     "O Abismo agora é uma descida só: vença o chefe e continue descendo, até o mascote cair.",
     "Cada profundidade vencida paga inteira, mesmo se você cair depois. O recorde e o ranking contam até onde você chegou.",

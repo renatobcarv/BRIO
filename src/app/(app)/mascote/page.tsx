@@ -11,6 +11,7 @@ import { Army } from "@/components/pet/army";
 import { Dungeons } from "@/components/pet/dungeons";
 import { power, RUNS_PER_DAY } from "@/lib/dungeon";
 import { PetDashboard } from "@/components/pet/dashboard";
+import { Backpack } from "@/components/pet/backpack";
 
 
 export const dynamic = "force-dynamic";
@@ -49,6 +50,7 @@ export default async function Page() {
   const tabs = [
     { key: "masmorras", label: "Masmorras", icon: "⚔️", node: dungeon ? <Dungeons d={dungeon} pet={{ name: pet.name, species: pet.species }} gear={worn} /> : null },
     { key: "arsenal", label: "Arsenal", icon: "🗡️", node: items ? <Arsenal {...items} petName={pet.name} pet={dungeon ? { species: pet.species, stage: dungeon.stage } : null} base={dungeon?.base ?? null} training={dungeon?.training} skills={dungeon?.skills} /> : null },
+    { key: "mochila", label: "Mochila", icon: "🎒", node: items ? <Backpack owned={items.owned} gold={items.gold} equipped={items.equipped as never} /> : null },
     { key: "reino", label: "Reino", icon: "🏰", node: reino },
     { key: "cuidar", label: "Cuidar", icon: "🍖", node: dungeon && items && careData ? <PetCare name={pet.name} mood={careData.m} care={careData.care} gold={items.gold} hp={dungeon.hp} maxHp={dungeon.stats.maxHp} /> : null },
     { key: "exercito", label: "Feras", icon: "🐺", badge: items?.pending?.length ? String(items.pending.length) : undefined, node: items ? <Army army={items.army} active={items.active} kills={items.kills} ready={items.ready} pending={items.pending} /> : null },

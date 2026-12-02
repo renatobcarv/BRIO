@@ -9,6 +9,8 @@ import { PetPortrait } from "./portrait";
 import { ACTS, CHOICES, EVENTS, ROOM_TEXT, BOSS_LINES, available, groundItem, eventsFor, offers, startState, step, type ActKey, type ChoiceKey, type EventAct, type FieldAct, type Ev, type State } from "@/lib/combat";
 import { SkillFx } from "./skill-fx";
 import { TurnDie } from "./turn-die";
+import { BAG } from "@/lib/bag";
+import { Art } from "./art";
 import { modsFor } from "@/lib/modes";
 import { ArenaAir, RageAura, Shadow, SpeechBubble } from "./arena-fx";
 import { DUNGEONS, abyssDepth, getDungeon, heatName, type Stats } from "@/lib/dungeon";
@@ -22,7 +24,7 @@ import { speciesOf } from "@/lib/pet";
 import { PetWithGear, type WornGear } from "./gear-on-pet";
 
 const A = "#ffb21e", RED = "#ff453a", GREEN = "#30d158", BLUE = "#78aaff";
-type Run = { id: number; seed: number; hp: number; stage: number; stats: Stats; ally?: boolean; skills?: string[]; mode?: "normal" | "heroico"; date?: string; helper?: string };
+type Run = { id: number; seed: number; hp: number; stage: number; stats: Stats; ally?: boolean; skills?: string[]; mode?: "normal" | "heroico"; date?: string; helper?: string; bag?: Record<string, number> };
 type Pop = { id: number; side: "pet" | "foe"; text: string; color: string; big?: boolean };
 const INTENT_ICON: Record<string, string> = { ataque: "⚔️", pesado: "🪓", rapido: "⚡", defesa: "🛡️", veneno: "☠️", carga: "⏳" };
 
@@ -43,8 +45,8 @@ function Hp({ v, max, color, label }: { v: number; max: number; color: string; l
 export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name: string; species: string }; gear?: WornGear[]; onClose: () => void }) {
   const d = getDungeon(run.id)!;
   const isAbyss = run.id > 100;
-  const [s, setS] = useState<State>(() => startState(run.stats, run.hp, d, run.seed, !!run.ally, run.skills ?? [], { ...modsFor(run.mode ?? "normal", run.date ?? new Date().toISOString().slice(0, 10)), helper: run.helper }));
-  const acts = useRef<(ActKey | ChoiceKey | EventAct | FieldAct)[]>([]);
+  const [s, setS] = useState<State>(() => startState(run.stats, run.hp, d, run.seed, !!run.ally, run.skills ?? [], { ...modsFor(run.mode ?? "normal", run.date ?? new Date().toISOString().slice(0, 10)), helper: run.helper, bag: run.bag }));
+  const acts = useRef<(ActKey | ChoiceKey | EventAct | FieldAct | `use:${string}`)[]>([]);
   const [pops, setPops] = useState<Pop[]>([]);
   const [busy, setBusy] = useState(false);
   const [say, setSay] = useState(`${d.rooms[0].name} bloqueia a passagem.`);
@@ -134,7 +136,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
     }
   };
 
-  const act = async (a: ActKey | ChoiceKey | EventAct | "rr" | "bj") => {
+  const act = async (a: ActKey | ChoiceKey | EventAct | "rr" | "bj" | `use:${string}`) => {
     if (busy || result) return;
     sfx("click");
     const r = step(s, a, run.stats, run.stage, d);
@@ -181,7 +183,10 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
   const st = STAGES[run.stage];
   return createPortal(
     <motion.div role="dialog" aria-modal aria-label={`Masmorra: ${d.name}`} className="fixed inset-0 z-[90] flex flex-col overflow-hidden bg-black text-white" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-      <Image src={`/cards/masmorras/${d.id > 100 ? 8 : d.id}.webp`} fill alt="" unoptimized className="-z-20 object-cover opacity-60" />
+      {isAbyss
+        ? <Art key={heatName(abyssDepth(d.id - 100, s.room))} src={`/masmorra/abismo/${heatName(abyssDepth(d.id - 100, s.room)).toLowerCase()}.webp`} className="absolute inset-0 -z-20 h-full w-full object-cover opacity-60"
+            fallback={<Image src="/cards/masmorras/8.webp" fill alt="" unoptimized className="-z-20 object-cover opacity-60" />} />
+        : <Image src={`/cards/masmorras/${d.id}.webp`} fill alt="" unoptimized className="-z-20 object-cover opacity-60" />}
       <span aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(70%_60%_at_50%_45%,transparent,#000_85%),linear-gradient(180deg,#000a,#0000_30%,#000e)]" />
       <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 film-grain opacity-10" />
 
@@ -364,6 +369,13 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
           </div>
         ) : s.phase === "luta" ? (<>
           <TurnDie v={s.die} rollId={rollId + s.room * 1000} rerolls={s.rerolls} disabled={busy} onReroll={() => act("rr")} />
+          {Object.values(s.bag ?? {}).some((n) => n > 0) && <div className="mb-2 flex flex-wrap items-center justify-center gap-1.5">
+            <span className="text-[11px] font-bold text-white/50">🎒</span>
+            {BAG.filter((b) => (s.bag?.[b.key] ?? 0) > 0).map((b) => (
+              <motion.button key={b.key} whileTap={{ scale: 0.92 }} title={b.desc} disabled={busy} onClick={() => act(`use:${b.key}`)}
+                className="flex items-center gap-1 rounded-lg border border-white/15 bg-black/60 px-2.5 py-1.5 text-[12px] font-semibold disabled:opacity-40">
+                <Art src={`/mochila/${b.key}.webp`} className="h-5 w-5 object-contain" fallback={<span>{b.icon}</span>} />{b.name}<span className="rounded bg-white/10 px-1 text-[10px]">×{s.bag[b.key]}</span></motion.button>))}
+          </div>}
           <div className="mb-3 flex items-center justify-center gap-2 rounded-xl border border-[#ffd60a33] bg-[#ffd60a0d] px-3 py-2">
             <span className="text-[12px] font-bold text-[#ffd60a]">🎰 Vinte-e-um</span>
             <motion.span key={bj?.id ?? 0} initial={{ scale: 1.6 }} animate={{ scale: 1 }} className={`min-w-14 rounded-lg px-2 py-1 text-center font-display text-xl ${bj?.bust ? "bg-[#ff453a] text-black" : (s.pot ?? 0) === 21 ? "bg-[#ffd60a] text-black" : "bg-black/50"}`}>{bj?.bust ? "💥" : s.pot ?? 0}<span className="text-[11px] opacity-60">/21</span></motion.span>

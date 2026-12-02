@@ -122,7 +122,7 @@ export async function attemptTame(key: string, ok: boolean): Promise<string | nu
 }
 
 // ── Masmorra interativa: o jogador escolhe cada ação; o servidor guarda a semente e confere tudo no fim ──
-type Run = { id: number; seed: number; hp: number; stage: number; stats: import("@/lib/dungeon").Stats; at: string; goldBuff?: number; ally?: boolean; skills?: string[]; mode?: "normal" | "heroico"; date?: string; helper?: string };
+type Run = { id: number; seed: number; hp: number; stage: number; stats: import("@/lib/dungeon").Stats; at: string; goldBuff?: number; ally?: boolean; skills?: string[]; mode?: "normal" | "heroico"; date?: string; helper?: string; bag?: Record<string, number> };
 export type Journal = { lore: string[]; kinds: Record<string, number>; explorador: { ajudou: number | null; voltou: boolean } };
 const emptyJournal = (): Journal => ({ lore: [], kinds: {}, explorador: { ajudou: null, voltou: false } });
 async function readPrefs(sb: Awaited<ReturnType<typeof createClient>>) {
@@ -163,11 +163,15 @@ export async function startDungeon(id: number, mode: "normal" | "heroico" = "nor
   const { applyClass } = await import("@/lib/classes");
   const cls = (prefs0.classes as { active?: string } | undefined)?.active ?? null;
   g.dungeon.stats = applyClass(g.dungeon.stats, cls as never);
-  const run: Run = { helper, mode, date: todayISO(), ally, skills: (prefs.habilidades as string[] | undefined) ?? [], id, seed: randomInt(1, 2 ** 31 - 1), hp: g.dungeon.hp, stage: g.dungeon.stage, stats: { ...g.dungeon.stats, atk: Math.round(g.dungeon.stats.atk * atkMult) }, at: new Date().toISOString(), goldBuff: care.buff?.gold ?? 0 };
+  // Mochila: o que vai junto sai do inventário agora; o que sobrar volta no fim.
+  const { packFor } = await import("@/lib/bag");
+  const inv = (prefs0.mochila ?? {}) as Record<string, number>, pack = packFor(inv) as Record<string, number>;
+  const run: Run = { bag: pack, helper, mode, date: todayISO(), ally, skills: (prefs.habilidades as string[] | undefined) ?? [], id, seed: randomInt(1, 2 ** 31 - 1), hp: g.dungeon.hp, stage: g.dungeon.stage, stats: { ...g.dungeon.stats, atk: Math.round(g.dungeon.stats.atk * atkMult) }, at: new Date().toISOString(), goldBuff: care.buff?.gold ?? 0 };
   const { data: cur } = await sb.from("pets").select("dungeon_runs").maybeSingle();
   const runs = { ...((cur?.dungeon_runs ?? {}) as Record<string, number>), [todayISO()]: g.dungeon.runsToday + 1 };
   await sb.from("pets").update({ dungeon_runs: runs }).not("user_id", "is", null);
-  const { error } = await sb.from("settings").update({ prefs: { ...prefs, dungeonRun: run, petCare: { ...care, buff: null } } }).not("id", "is", null);
+  const invLeft = Object.fromEntries(Object.entries(inv).map(([k, n]) => [k, Math.max(0, n - (pack[k] ?? 0))]));
+  const { error } = await sb.from("settings").update({ prefs: { ...prefs, mochila: invLeft, dungeonRun: run, petCare: { ...care, buff: null } } }).not("id", "is", null);
   if (error) return { error: error.message };
   return { run, name: d.name };
 }
@@ -184,7 +188,7 @@ export async function finishDungeon(acts: string[]): Promise<{ error?: string; w
   if (!run) return { error: "Nenhuma masmorra em andamento." };
   const { getDungeon, ABYSS_BASE } = await import("@/lib/dungeon");
   const d = getDungeon(run.id)!, isAbyss = run.id > ABYSS_BASE;
-  const s = replay(run.stats, run.stage, run.hp, d, run.seed, list as never, !!run.ally, run.skills ?? [], { ...modsFor(run.mode ?? "normal", run.date ?? todayISO()), helper: run.helper });
+  const s = replay(run.stats, run.stage, run.hp, d, run.seed, list as never, !!run.ally, run.skills ?? [], { ...modsFor(run.mode ?? "normal", run.date ?? todayISO()), helper: run.helper, bag: run.bag });
   // Saiu no meio (ou fechou o app): conta como retirada.
   const r = rewards(s, d);
   const { data: cur } = await sb.from("pets").select("dungeon_gold,dungeon_best,bonus_essence,bought").maybeSingle();
@@ -211,6 +215,8 @@ export async function finishDungeon(acts: string[]): Promise<{ error?: string; w
   const found = discoveries(s, d, list), j = (prefs.descobertas as Journal | undefined) ?? emptyJournal();
   const kinds = { ...j.kinds }; for (const k of found.kinds) kinds[k] = (kinds[k] ?? 0) + 1;
   const explorador = found.returned ? { ...j.explorador, voltou: true } : found.helped ? { ajudou: d.id, voltou: false } : j.explorador;
+  // O que sobrou da mochila volta para o inventário.
+  { const inv = { ...((prefs.mochila ?? {}) as Record<string, number>) }; for (const [k, n] of Object.entries(s.bag ?? {})) inv[k] = (inv[k] ?? 0) + Math.max(0, n); rest.mochila = inv; }
   rest.missoes = { date: today, done: [...doneBefore, ...newly.map((m) => m.key)] };
   // Cada missão cumprida também dá 1 bilhete de sorteio de classe.
   if (newly.length) { const c = (prefs.classes as { owned?: string[]; active?: string | null; tickets?: number } | undefined) ?? {}; rest.classes = { owned: c.owned ?? [], active: c.active ?? null, tickets: (c.tickets ?? 0) + newly.length }; }
@@ -249,6 +255,24 @@ export async function getRanking(): Promise<{ ready: boolean; semana: string; to
     if (my) { const { count } = await sb.from("ranking_semanal").select("user_id", { count: "exact", head: true }).eq("semana", semana).gt("pontos", my.pontos); mine = (count ?? 0); } else mine = null;
   }
   return { ready: true, semana, top, mine: mine === null ? null : mine + 1 };
+}
+
+/** Mochila: inventário de itens de uso. */
+export async function getBag(): Promise<Record<string, number>> {
+  const sb = await createClient(); return ((await readPrefs(sb)).mochila ?? {}) as Record<string, number>;
+}
+export async function buyBagItem(key: string): Promise<string | null> {
+  const { bagItem } = await import("@/lib/bag");
+  const b = bagItem(key); if (!b) return "Item inválido.";
+  const w = await walletState(); if ("err" in w) return w.err!;
+  if (w.items.gold < b.price) return `Ouro insuficiente: custa ${b.price}.`;
+  const prefs = await readPrefs(w.sb), inv = { ...((prefs.mochila ?? {}) as Record<string, number>) };
+  if ((inv[key] ?? 0) >= 20) return "A mochila já está cheia desse item (20).";
+  const { error } = await w.sb.from("pets").update({ spent: Number(w.pet.spent ?? 0) + b.price }).not("user_id", "is", null);
+  if (error) return error.message;
+  inv[key] = (inv[key] ?? 0) + 1;
+  await w.sb.from("settings").update({ prefs: { ...prefs, mochila: inv } }).not("id", "is", null);
+  return doneItems();
 }
 
 /** Classes do mascote. */
