@@ -1,6 +1,12 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-02-impacto", date: "2026-12-02", title: "Luta com mais impacto", items: [
+    "Entrada cinematográfica dos chefes.",
+    "Mascote e inimigo avançam a cada golpe; no crítico a tela congela, dá zoom e clareia.",
+    "Com pouca vida, a borda da tela pulsa em vermelho.",
+    "Vitória e derrota com animação de peso.",
+  ] },
   { id: "2026-12-02-dados", date: "2026-12-02", title: "Luta com dado e itens com personalidade", items: [
     "Dado d20 do turno: ele rola antes de você escolher a ação. 1 erra, 15+ é forte, 20 é crítico.",
     "3 fichas por masmorra para rolar o dado de novo (toque no dado).",

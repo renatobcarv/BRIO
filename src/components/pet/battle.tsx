@@ -46,6 +46,10 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
   const [busy, setBusy] = useState(false);
   const [say, setSay] = useState(`${d.rooms[0].name} bloqueia a passagem.`);
   const [hitSide, setHitSide] = useState<"pet" | "foe" | null>(null);
+  const [lunge, setLunge] = useState<"pet" | "foe" | null>(null);
+  const [critFlash, setCritFlash] = useState(0);
+  const [bossCard, setBossCard] = useState<string | null>(null);
+  const zoom = useAnimationControls();
   const [result, setResult] = useState<null | { win: boolean; gold: number; essence: number; drop: { id: string; name: string; tier: string } | null; error?: string }>(null);
   const shake = useAnimationControls(), reduce = useReducedMotion();
   const popId = useRef(0);
@@ -92,11 +96,14 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
       if (e.k === "dmg") {
         const big = !!e.crit || e.v >= s.pet.max * 0.18;
         sfx(e.to === "foe" ? (e.crit ? "crit" : "hit") : "hurt");
+        // Quem bate avança; o golpe crítico congela a tela por um instante (hit-stop) e dá zoom.
+        if (!reduce) { setLunge(e.to === "foe" ? "pet" : "foe"); await new Promise((r) => setTimeout(r, 110)); }
         setHitSide(e.to);
+        if (e.crit && !reduce) { setCritFlash((n) => n + 1); zoom.start({ scale: [1, 1.07, 1], transition: { duration: 0.45, times: [0, 0.25, 1] } }); await new Promise((r) => setTimeout(r, 120)); }
         if (big && !reduce) { await new Promise((r) => setTimeout(r, 90)); shake.start({ x: [0, -10, 9, -6, 4, 0], transition: { duration: 0.35 } }); }
         const p = { id: ++popId.current, side: e.to, text: `${e.crit ? "CRÍTICO " : ""}-${e.v}${e.blocked ? ` (🛡${e.blocked})` : ""}`, color: e.to === "foe" ? (e.crit ? A : "#fff") : RED, big };
         setPops((x) => [...x, p]); setTimeout(() => setPops((x) => x.filter((y) => y.id !== p.id)), 1100);
-        await new Promise((r) => setTimeout(r, 260)); setHitSide(null);
+        await new Promise((r) => setTimeout(r, 260)); setHitSide(null); setLunge(null);
       } else if (e.k === "heal" || e.k === "block" || e.k === "miss" || e.k === "gold" || e.k === "status") {
         if (e.k !== "status") sfx(e.k);
         const side = e.k === "heal" || e.k === "gold" ? "pet" : e.k === "miss" ? "pet" : e.to;
@@ -107,7 +114,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
       } else if (e.k === "roll") { setRollId((n) => n + 1); }
       else if (e.k === "fx") { setFx({ a: e.a, id: ++popId.current }); await new Promise((r) => setTimeout(r, 220)); }
       else if (e.k === "say") { setSay(e.t); if (/carregando/i.test(e.t)) sfx("charge"); if (/mímico/i.test(e.t)) sfx("hurt"); }
-      else if (e.k === "room") sfx("step");
+      else if (e.k === "room") { sfx("step"); const f = d.rooms[e.i]; if (f?.boss && !reduce) { sfx("charge"); setBossCard(f.name); await new Promise((r) => setTimeout(r, 1700)); setBossCard(null); } }
       else if (e.k === "defeat") { sfx("defeat"); setSay(e.who === "foe" ? "Inimigo derrotado!" : `${pet.name} caiu.`); await new Promise((r) => setTimeout(r, 500)); }
     }
   };
@@ -239,12 +246,25 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
         </div>
       {!exploring && (<>
       {/* Arena */}
-      <motion.div animate={shake} className="relative flex flex-1 items-center justify-center px-4">
+      {/* Pouca vida: a borda da tela pulsa em vermelho */}
+      {s.pet.hp > 0 && s.pet.hp < s.pet.max * 0.3 && !result && <motion.span aria-hidden className="pointer-events-none absolute inset-0 z-[5] shadow-[inset_0_0_120px_30px_#ff000066]" animate={{ opacity: [0.35, 1, 0.35] }} transition={{ repeat: Infinity, duration: 1.1 }} />}
+      {/* Crítico: clarão */}
+      <AnimatePresence>{critFlash > 0 && <motion.span key={critFlash} aria-hidden className="pointer-events-none absolute inset-0 z-[6] bg-white" initial={{ opacity: 0.55 }} animate={{ opacity: 0 }} transition={{ duration: 0.35 }} />}</AnimatePresence>
+      {/* Entrada do chefe */}
+      <AnimatePresence>{bossCard && (
+        <motion.div key="boss" className="absolute inset-0 z-40 grid place-items-center bg-black/80" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.4 } }}>
+          <div className="text-center">
+            <motion.p className="text-[11px] font-bold tracking-[.6em] text-[#ff453a]" initial={{ opacity: 0, letterSpacing: "1.2em" }} animate={{ opacity: 1, letterSpacing: "0.6em" }} transition={{ duration: 0.6 }}>CHEFE</motion.p>
+            <motion.p className="mt-2 font-display text-5xl uppercase text-white drop-shadow-[0_0_30px_#ff453a99] sm:text-7xl" initial={{ scale: 2.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 220, damping: 14, delay: 0.15 }}>👑 {bossCard}</motion.p>
+            <motion.span className="mx-auto mt-4 block h-[2px] bg-[#ff453a]" initial={{ width: 0 }} animate={{ width: 260 }} transition={{ delay: 0.4, duration: 0.5 }} />
+          </div>
+        </motion.div>)}</AnimatePresence>
+      <motion.div animate={zoom} className="relative flex flex-1 items-center justify-center"><motion.div animate={shake} className="relative flex flex-1 items-center justify-center px-4">
         <SkillFx fx={fx} />
         <div className="grid w-full max-w-3xl grid-cols-2 items-end gap-6">
           <div className="relative text-center">
             {pops$("pet")}
-            <motion.div animate={hitSide === "pet" ? { x: [-6, 6, 0], filter: ["brightness(2)", "brightness(1)"] } : { x: 0 }} transition={{ duration: 0.25 }}>
+            <motion.div animate={hitSide === "pet" ? { x: [-6, 6, 0], filter: ["brightness(2)", "brightness(1)"] } : lunge === "pet" ? { x: 70, scale: 1.08 } : { x: 0, scale: 1, y: [0, -4, 0] }} transition={lunge === "pet" ? { duration: 0.11 } : hitSide ? { duration: 0.25 } : { y: { repeat: Infinity, duration: 2.4, ease: "easeInOut" }, x: { duration: 0.2 } }}>
               <span className="mx-auto block w-[150px]"><PetWithGear gear={gear} size={150}><PetPortrait species={pet.species} stage={st} size={150} className="mx-auto" adventure /></PetWithGear></span>
             </motion.div>
             <p className="mt-1 text-[13px] font-semibold">{pet.name}</p>
@@ -259,7 +279,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
                 {INTENT_ICON[s.intent.kind]} {s.intent.label}{s.intent.dmg ? ` · ${s.intent.dmg}${s.intent.hits > 1 ? `×${s.intent.hits}` : ""}` : ""}
               </motion.div>)}
             {pops$("foe")}
-            <motion.div key={s.room} initial={{ x: 60, opacity: 0 }} animate={hitSide === "foe" ? { x: [8, -8, 0], opacity: 1, filter: ["brightness(2.2)", "brightness(1)"] } : { x: 0, opacity: s.foe.hp <= 0 ? 0.25 : 1 }} transition={{ duration: 0.3 }}
+            <motion.div key={s.room} initial={{ x: 60, opacity: 0 }} animate={hitSide === "foe" ? { x: [8, -8, 0], opacity: 1, filter: ["brightness(2.2)", "brightness(1)"] } : lunge === "foe" ? { x: -70, scale: 1.1, opacity: 1 } : s.foe.hp <= 0 ? { x: 0, opacity: 0.25, scale: 0.9, rotate: 8 } : { x: 0, opacity: 1, scale: [1, 1.03, 1] }} transition={lunge === "foe" ? { duration: 0.11 } : hitSide ? { duration: 0.3 } : { scale: { repeat: Infinity, duration: 2, ease: "easeInOut" }, default: { duration: 0.4 } }}
               className="mx-auto size-[150px]" style={{ filter: s.foe.hp <= 0 ? "grayscale(1)" : undefined }}>
               <CreaturePortrait id={s.foe.beast} className="h-full w-full" />
             </motion.div>
@@ -268,7 +288,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
             {chips(s.foe)}
           </div>
         </div>
-      </motion.div>
+      </motion.div></motion.div>
 
       </>)}
       {/* Narração */}
@@ -278,7 +298,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
       <footer className="mx-auto w-full max-w-3xl px-4 pb-[calc(env(safe-area-inset-bottom)+16px)] pt-3">
         {result ? (
           <motion.div initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="rounded-[14px] border border-white/15 bg-black/70 p-5 text-center backdrop-blur-xl">
-            <p className="font-display text-4xl uppercase" style={{ color: result.win ? A : "#ff8a80" }}>{result.error ? "Erro" : result.win ? "Vitória" : "Derrota"}</p>
+            <motion.p initial={{ scale: 3, opacity: 0, letterSpacing: "0.5em" }} animate={{ scale: 1, opacity: 1, letterSpacing: "0.05em" }} transition={{ type: "spring", stiffness: 200, damping: 13 }} className="font-display text-5xl uppercase drop-shadow-[0_0_24px_currentColor]" style={{ color: result.win ? A : "#ff8a80" }}>{result.error ? "Erro" : result.win ? "Vitória" : "Derrota"}</motion.p>
             <p className="mt-1 text-[14px] text-white/70">{result.error ?? `+${result.gold} ouro · +${result.essence} essência · ✦ ${s.found}/${evList.length} descobertas`}</p>
             {result.drop && (
               <motion.div initial={{ rotateY: 180, scale: 0.6, opacity: 0 }} animate={{ rotateY: 0, scale: 1, opacity: 1 }} transition={{ delay: 0.4, type: "spring", stiffness: 120 }}
