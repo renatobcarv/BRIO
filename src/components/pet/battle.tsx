@@ -63,6 +63,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
     bridge: { onEncounter: () => { sfx("charge"); setEngaged(true); }, onPick: (k) => actRef.current(k as ChoiceKey), onSay: (t) => setSay(t), onMinion: () => sfx("hit"), onEvent: (i) => { sfx("step"); setEvOpen(i); } },
   }), [run.seed, run.stage, pet.species, d.rooms, d.id, evList]);
   const [engaged, setEngaged] = useState(false);
+  const [dashReady, setDashReady] = useState(0);
   const exploring = !result && !(engaged && s.phase === "luta");
   useEffect(() => setMuted(sfxOff()), []);
   useEffect(() => setMounted(true), []);
@@ -104,7 +105,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
   actRef.current = (a) => { void act(a); };
   useEffect(() => {
     dash.current?.setStatus({ phase: s.phase, room: s.room, cleared: s.cleared, choices: s.phase === "escolha" ? offers(run.seed, s.room).map((k) => ({ k, icon: CHOICES.find((c) => c.key === k)!.icon })) : [], used: s.used });
-  }, [s.phase, s.room, s.cleared, s.used, run.seed]);
+  }, [s.phase, s.room, s.cleared, s.used, run.seed, dashReady]);
   const finish = async () => {
     setBusy(true);
     let r: Awaited<ReturnType<typeof finishDungeon>>;
@@ -201,15 +202,15 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
           </motion.div>)}
       </AnimatePresence>
 
-      {exploring ? (
-        <div className="relative flex-1 min-h-0 px-2 pt-2">
-          <Dash cfg={dashCfg} apiRef={dash} paused={!exploring} />
+      {/* O mapa fica sempre montado (só some na luta): assim o jogo não reinicia do zero ao voltar da batalha. */}
+        <div className={exploring ? "relative flex-1 min-h-0 px-2 pt-2" : "pointer-events-none invisible absolute inset-0 -z-10"} aria-hidden={!exploring}>
+          <Dash cfg={dashCfg} apiRef={dash} paused={!exploring} onReady={() => setDashReady((n) => n + 1)} />
           <motion.button whileTap={{ scale: 0.9 }} aria-label="Investida (atacar)" onPointerDown={(e) => { e.stopPropagation(); dash.current?.attack(); }}
             className="absolute bottom-4 right-4 z-10 grid h-16 w-16 place-items-center rounded-full border-2 border-[#ffb21e] bg-black/60 text-2xl backdrop-blur md:hidden">⚡</motion.button>
           <p className="pointer-events-none absolute bottom-3 left-3 z-10 hidden rounded-full bg-black/60 px-3 py-1 text-[11px] text-white/75 md:block">Setas/WASD para andar · Espaço para investida · encoste no inimigo para lutar</p>
           <p className="pointer-events-none absolute bottom-4 left-3 z-10 rounded-full bg-black/60 px-3 py-1 text-[11px] text-white/75 md:hidden">Arraste para andar · ⚡ investida</p>
         </div>
-      ) : (<>
+      {!exploring && (<>
       {/* Arena */}
       <motion.div animate={shake} className="relative flex flex-1 items-center justify-center px-4">
         <div className="grid w-full max-w-3xl grid-cols-2 items-end gap-6">

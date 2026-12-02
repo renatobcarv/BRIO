@@ -3,14 +3,15 @@ import { useEffect, useRef } from "react";
 import type { DashApi, DashConfig } from "@/game/dungeon-dash";
 
 /** Monta o jogo (Phaser) dentro da tela e devolve os controles para a batalha. Carrega o motor só aqui. */
-export function Dash({ cfg, apiRef, paused }: { cfg: DashConfig; apiRef: React.MutableRefObject<DashApi | null>; paused: boolean }) {
+export function Dash({ cfg, apiRef, paused, onReady }: { cfg: DashConfig; apiRef: React.MutableRefObject<DashApi | null>; paused: boolean; onReady?: () => void }) {
+  const readyRef = useRef(onReady); readyRef.current = onReady;
   const host = useRef<HTMLDivElement>(null);
   const cfgRef = useRef(cfg); cfgRef.current = cfg;
   useEffect(() => {
     let alive = true, api: DashApi | null = null;
     import("@/game/dungeon-dash").then(({ startDash }) => startDash(host.current!, { ...cfgRef.current, bridge: {
       onEncounter: (i) => cfgRef.current.bridge.onEncounter(i), onPick: (k) => cfgRef.current.bridge.onPick(k), onSay: (t) => cfgRef.current.bridge.onSay(t), onMinion: () => cfgRef.current.bridge.onMinion?.(), onEvent: (i) => cfgRef.current.bridge.onEvent?.(i) } }))
-      .then((a) => { if (!alive) { a.destroy(); return; } api = a; apiRef.current = a; });
+      .then((a) => { if (!alive) { a.destroy(); return; } api = a; apiRef.current = a; readyRef.current?.(); });
     return () => { alive = false; api?.destroy(); apiRef.current = null; };
   }, [apiRef]);
   useEffect(() => { apiRef.current?.pause(paused); }, [paused, apiRef]);
