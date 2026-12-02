@@ -1,6 +1,10 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-02-pixel", date: "2026-12-02", title: "Pixel art no jogo e checkpoints no Abismo", items: [
+    "Mascote, inimigos e chefes agora são pixel art no mapa e na luta; as artes pintadas ficam no painel.",
+    "Abismo: cada descida recomeça, mas o recorde fica. Comece na profundidade 1 ou num checkpoint já alcançado (5, 10, 15…).",
+  ] },
   { id: "2026-12-02-mochila", date: "2026-12-02", title: "Mochila", items: [
     "🎒 Nova aba Mochila: compre Poção Grande, Bomba de Fogo, Elixir de Fúria, Ficha da Sorte e Antídoto.",
     "Eles vão com você para a masmorra e aparecem na luta; usar não gasta o turno. O que sobrar volta.",

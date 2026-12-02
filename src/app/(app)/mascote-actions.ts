@@ -146,7 +146,7 @@ export async function startDungeon(id: number, mode: "normal" | "heroico" = "nor
   if (owner) g.dungeon.hp = g.dungeon.stats.maxHp;
   if (!owner && g.dungeon.runsToday >= RUNS_PER_DAY) return { error: `O mascote já entrou ${RUNS_PER_DAY} vezes hoje. Ele volta amanhã.` };
   const prefs0 = await readPrefs(sb), abyssBest = Number((prefs0.abismo as { best?: number } | undefined)?.best ?? 0);
-  if (isAbyss) { if (g.dungeon.best < 3) return { error: "O Abismo abre depois do andar 3." }; if (id - ABYSS_BASE > abyssBest + 1) return { error: "Vença a profundidade anterior primeiro." }; if (mode !== "normal") return { error: "O Abismo não tem modo Heroico." }; }
+  if (isAbyss) { if (g.dungeon.best < 3) return { error: "O Abismo abre depois do andar 3." }; const st = id - ABYSS_BASE; if (!(st === 1 || (st % 5 === 0 && st <= abyssBest))) return { error: "Comece na profundidade 1 ou num checkpoint que você já alcançou (5, 10, 15…)." }; if (mode !== "normal") return { error: "O Abismo não tem modo Heroico." }; }
   else if (d.id > g.dungeon.best + 1) return { error: "Vença o andar anterior primeiro." };
   if (!isAbyss && mode === "heroico" && d.id > g.dungeon.best) return { error: "O modo Heroico abre depois que você vence o andar no Normal." };
   if (g.dungeon.hp < g.dungeon.stats.maxHp * 0.2) return { error: "Vida baixa demais. Deixe o mascote descansar (regenera 25% por hora)." };

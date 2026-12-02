@@ -14,12 +14,13 @@ const RC = { comum: "#9ea3aa", raro: "#64d2ff", epico: "#ff9f0a" } as const;
 export function DungeonExtras({ best, busy, left, onEnter }: { best: number; busy: boolean; left: number; onEnter: (id: number) => void }) {
   const [x, setX] = useState<{ date: string; done: string[]; abyssBest: number } | null>(null);
   const [cl, setCl] = useState<{ owned: string[]; active: string | null; tickets: number } | null>(null);
+  const [startAt, setStartAt] = useState(1);
   const [spin, setSpin] = useState<{ show: string; got: string | null } | null>(null), [msg, setMsg] = useState(""), [pending, start] = useTransition();
   const reduce = useReducedMotion();
   const load = () => { getDungeonExtras().then(setX).catch(() => {}); getClasses().then(setCl).catch(() => {}); };
   useEffect(load, []);
   if (!x) return null;
-  const ms = missionsOf(x.date), depth = x.abyssBest + 1, ab = abyss(depth), abyssOpen = best >= 3;
+  const ms = missionsOf(x.date), abyssOpen = best >= 3;
 
   const roll = (pay: "ticket" | "gold") => start(async () => {
     setMsg(""); const r = await spinClass(pay); if (r.error) { setMsg(r.error); return; }
@@ -43,11 +44,17 @@ export function DungeonExtras({ best, busy, left, onEnter }: { best: number; bus
       <div className="relative isolate overflow-hidden rounded-xl border border-[#8e7bff44] bg-[radial-gradient(120%_100%_at_50%_0%,#2a1d4a,#0c0a11)] p-3">
         <Art src="/masmorra/abismo.webp" className="absolute inset-0 -z-10 h-full w-full object-cover opacity-50" />
         <p className="text-[10px] font-bold tracking-[.25em] text-[#b9a8ff]">🕳️ ABISMO INFINITO</p>
-        <p className="mt-1 font-display text-2xl">Começa na profundidade {depth}</p>
-        <p className="text-[12px] text-white/60">Recorde: {x.abyssBest}. Uma descida só, sem volta: você desce de profundidade em profundidade até cair. A cada nível o Abismo pega mais fogo.</p>
-        <p className="mt-1 text-[12px] text-[#ffd78d]">Cada profundidade vencida: ~{ab.gold} ouro · {ab.essence} essência (você leva tudo, mesmo caindo)</p>
-        <button className="btn mt-3 w-full !min-h-10 text-[13px] disabled:opacity-40" style={{ background: "#8e7bff", color: "#000" }} disabled={busy || !abyssOpen || left <= 0} onClick={() => onEnter(ABYSS_BASE + depth)}>
-          {abyssOpen ? `Descer à profundidade ${depth}` : "Abre depois do andar 3"}</button>
+        <p className="mt-1 font-display text-2xl">Recorde: profundidade {x.abyssBest}</p>
+        <p className="text-[12px] text-white/60">Uma descida sem volta: você desce até cair e a cada nível o Abismo pega mais fogo. Cada descida recomeça, mas o recorde fica e libera checkpoints.</p>
+        <p className="mt-2 text-[10px] font-bold tracking-[.2em] text-white/45">COMEÇAR EM</p>
+        <div className="mt-1 flex flex-wrap gap-1.5">
+          {[1, ...Array.from({ length: Math.floor(x.abyssBest / 5) }, (_, i) => (i + 1) * 5)].map((c) => (
+            <button key={c} onClick={() => setStartAt(c)} className={`rounded-lg border px-3 py-1.5 text-[12.5px] font-bold ${startAt === c ? "border-[#8e7bff] bg-[#8e7bff] text-black" : "border-white/15 text-white/75"}`}>{c === 1 ? "1 · início" : `🚩 ${c}`}</button>))}
+          {x.abyssBest < 5 && <span className="self-center text-[11px] text-white/40">Chegue à 5 para liberar o 1º checkpoint</span>}
+        </div>
+        <p className="mt-2 text-[12px] text-[#ffd78d]">Cada profundidade vencida paga ~{abyss(startAt).gold}+ ouro (você leva tudo, mesmo caindo)</p>
+        <button className="btn mt-3 w-full !min-h-10 text-[13px] disabled:opacity-40" style={{ background: "#8e7bff", color: "#000" }} disabled={busy || !abyssOpen || left <= 0} onClick={() => onEnter(ABYSS_BASE + startAt)}>
+          {abyssOpen ? `Descer a partir da profundidade ${startAt}` : "Abre depois do andar 3"}</button>
       </div>
 
       {/* Classes */}

@@ -9,6 +9,7 @@ import { PetPortrait } from "./portrait";
 import { ACTS, CHOICES, EVENTS, ROOM_TEXT, BOSS_LINES, available, groundItem, eventsFor, offers, startState, step, type ActKey, type ChoiceKey, type EventAct, type FieldAct, type Ev, type State } from "@/lib/combat";
 import { SkillFx } from "./skill-fx";
 import { TurnDie } from "./turn-die";
+import { PixelBg, PixelSprite } from "./pixel-sprite";
 import { BAG } from "@/lib/bag";
 import { Art } from "./art";
 import { modsFor } from "@/lib/modes";
@@ -184,9 +185,9 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
   return createPortal(
     <motion.div role="dialog" aria-modal aria-label={`Masmorra: ${d.name}`} className="fixed inset-0 z-[90] flex flex-col overflow-hidden bg-black text-white" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       {isAbyss
-        ? <Art key={heatName(abyssDepth(d.id - 100, s.room))} src={`/masmorra/abismo/${heatName(abyssDepth(d.id - 100, s.room)).toLowerCase()}.webp`} className="absolute inset-0 -z-20 h-full w-full object-cover opacity-60"
-            fallback={<Image src="/cards/masmorras/8.webp" fill alt="" unoptimized className="-z-20 object-cover opacity-60" />} />
-        : <Image src={`/cards/masmorras/${d.id}.webp`} fill alt="" unoptimized className="-z-20 object-cover opacity-60" />}
+        ? <PixelBg key={heatName(abyssDepth(d.id - 100, s.room))} src={`/masmorra/abismo/${heatName(abyssDepth(d.id - 100, s.room)).toLowerCase()}.webp`} className="absolute inset-0 -z-20 h-full w-full object-cover opacity-60"
+            fallback={<PixelBg src="/cards/masmorras/8.webp" className="absolute inset-0 -z-20 h-full w-full object-cover opacity-60" />} />
+        : <PixelBg src={`/cards/masmorras/${d.id}.webp`} className="absolute inset-0 -z-20 h-full w-full object-cover opacity-60" fallback={<Image src={`/cards/masmorras/${d.id}.webp`} fill alt="" unoptimized className="-z-20 object-cover opacity-60" />} />}
       <span aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(70%_60%_at_50%_45%,transparent,#000_85%),linear-gradient(180deg,#000a,#0000_30%,#000e)]" />
       <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 film-grain opacity-10" />
 
@@ -291,7 +292,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
             <Shadow w={130} />
             {pops$("pet")}
             <motion.div animate={hitSide === "pet" ? { x: [-6, 6, 0], filter: ["brightness(2)", "brightness(1)"] } : lunge === "pet" ? { x: 70, scale: 1.08 } : { x: 0, scale: 1, y: [0, -4, 0] }} transition={lunge === "pet" ? { duration: 0.11 } : hitSide ? { duration: 0.25 } : { y: { repeat: Infinity, duration: 2.4, ease: "easeInOut" }, x: { duration: 0.2 } }}>
-              <span className="mx-auto block w-[150px]"><PetWithGear gear={gear} size={150}><PetPortrait species={pet.species} stage={st} size={150} className="mx-auto" adventure /></PetWithGear></span>
+              <span className="mx-auto block w-[150px]"><PetWithGear gear={gear} size={150}><PixelSprite src={dashCfg.petUrl} size={150} res={44} className="mx-auto" fallback={<PetPortrait species={pet.species} stage={st} size={150} className="mx-auto" adventure />} /></PetWithGear></span>
             </motion.div>
             <p className="mt-1 text-[13px] font-semibold">{pet.name}</p>
             <Hp v={s.pet.hp} max={s.pet.max} color={s.pet.hp < s.pet.max * 0.3 ? RED : GREEN} label="Vida do mascote" />
@@ -310,7 +311,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
             <motion.div key={s.room} initial={{ x: 60, opacity: 0 }} animate={hitSide === "foe" ? { x: [8, -8, 0], opacity: 1, filter: ["brightness(2.2)", "brightness(1)"] } : lunge === "foe" ? { x: -70, scale: 1.1, opacity: 1 } : s.foe.hp <= 0 ? { x: 0, opacity: 0.25, scale: 0.9, rotate: 8 } : { x: 0, opacity: 1, scale: [1, 1.03, 1] }} transition={lunge === "foe" ? { duration: 0.11 } : hitSide ? { duration: 0.3 } : { scale: { repeat: Infinity, duration: 2, ease: "easeInOut" }, default: { duration: 0.4 } }}
               className="relative mx-auto size-[150px]" style={{ filter: s.foe.hp <= 0 ? "grayscale(1)" : s.foe.enraged ? "drop-shadow(0 0 18px #ff453a) saturate(1.4) hue-rotate(-12deg)" : undefined }}>
               {s.foe.enraged && s.foe.hp > 0 && <RageAura />}
-              <CreaturePortrait id={s.foe.beast} className="h-full w-full" />
+              <PixelSprite src={`/bestiario/${s.foe.beast}.webp`} size={150} res={s.foe.boss ? 56 : 44} flip fallback={<CreaturePortrait id={s.foe.beast} className="h-full w-full" />} />
             </motion.div>
             <p className="mt-1 text-[13px] font-semibold">{s.foe.boss ? "👑 " : ""}{s.foe.name}{s.foe.enraged && <span className="ml-1.5 rounded-full bg-[#ff453a] px-1.5 py-0.5 text-[10px] font-bold text-black">FÚRIA · FASE 2</span>}</p>
             <Hp v={s.foe.hp} max={s.foe.max} color={RED} label="Vida do inimigo" />

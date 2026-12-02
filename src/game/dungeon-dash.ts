@@ -4,6 +4,7 @@
 // inimigos do andar abrem a batalha por turnos (validada no servidor). Arte desenhada em código (sem o tileset pago).
 import type * as PhaserNS from "phaser";
 import { Mrpas } from "mrpas";
+import { pixelate } from "@/lib/pixelate";
 import { layout, type Layout, type Pt } from "@/lib/explore";
 import { ABYSS_BASE } from "@/lib/dungeon";
 
@@ -109,6 +110,10 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
     }
     create() {
       makeCritters(this); makeTiles(this);
+      // Tudo em pixel art: o mascote e as feras viram sprites pixelados (as artes pintadas ficam só no painel).
+      const px = (key: string, res: number) => { if (!this.textures.exists(key)) return; const im = this.textures.get(key).getSourceImage() as HTMLImageElement;
+        const cv = pixelate(im, im.naturalWidth || im.width, im.naturalHeight || im.height, res); this.textures.remove(key); this.textures.addCanvas(key, cv); };
+      px("pet", 20); cfg.foeUrls.forEach((_, i) => px(`foe${i}`, i === cfg.bossIdx ? 30 : 22));
       const data = L.grid.map((row, y) => row.map((c, x) => (c === 0 ? (x * 7 + y * 3) % 5 === 0 ? 1 : 0 : L.grid[y + 1]?.[x] === 0 ? 3 : 2)));
       const map = this.make.tilemap({ data, tileWidth: T, tileHeight: T });
       const ground = map.createLayer(0, map.addTilesetImage("dd-tiles")!, 0, 0)!;
