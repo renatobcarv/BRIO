@@ -65,3 +65,18 @@ Formato **256×256**, cena pequena e clara (vira ícone).
 
 ## 6. Abismo — `masmorra/abismo.webp`
 Formato **1024×768**: A bottomless violet abyss with floating broken stone platforms and faint stars below, vertigo, mysterious.
+
+## 7. Bônus da run — `public/cards/bonus/<id>.webp` (512×512, mesmo estilo das artes de `cards/habilidades/`)
+Carta quadrada, símbolo central brilhando, fundo escuro com brilho azul-ciano (#64d2ff) nas bordas. Sem texto.
+| Arquivo | Pedido |
+|---|---|
+| `dano.webp` | Two crossed beast claws wreathed in rising amber flames, raw power growing |
+| `vida.webp` | A glowing iron-plated heart pulsing with red light |
+| `defesa.webp` | A slab of cracked stone hide fused into a shield, sturdy and heavy |
+| `crit.webp` | A sharp predator eye with a glowing amber iris locked on a target |
+| `vamp.webp` | A drop of crimson energy flowing back into an open claw |
+| `esquiva.webp` | A blurred paw step leaving wind trails and feathers |
+| `regen.webp` | A green sprout growing from a cracked stone, healing light |
+| `espinhos.webp` | A curled armored beast covered in sharp thorns |
+| `ficha.webp` | Two golden dice mid-roll with lucky sparkles |
+| `ouro.webp` | A deep leather pouch overflowing with gold coins |

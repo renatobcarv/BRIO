@@ -225,7 +225,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
         <span className="h-2 w-28 overflow-hidden rounded-full bg-white/10"><motion.i className="block h-full bg-[#64d2ff]" animate={{ width: `${Math.min(100, (s.run.xp / xpToNext(s)) * 100)}%` }} /></span>
         <span className="font-semibold text-[#ffd78d]">◉ {s.gold} na run</span>
         {s.run.greed > 0 && <span className="rounded-full bg-[#ff453a33] px-2 py-0.5 text-[#ffb3ad]">💰 ganância +{s.run.greed * 5}%</span>}
-        <span className="flex flex-wrap gap-0.5">{s.run.boons.map((b, i) => <span key={i} title={BOONS.find((x) => x.key === b)?.name}>{BOONS.find((x) => x.key === b)?.icon}</span>)}</span>
+        <span className="flex flex-wrap gap-0.5">{s.run.boons.map((b, i) => <span key={i} title={BOONS.find((x) => x.key === b)?.name}><Art src={`/cards/bonus/${b}.webp`} className="h-5 w-5 rounded object-cover" fallback={BOONS.find((x) => x.key === b)?.icon} /></span>)}</span>
       </div>
       <AnimatePresence>{lvFlash > 0 && <motion.div key={lvFlash} className="pointer-events-none absolute inset-x-0 top-1/3 z-40 text-center font-display text-6xl text-[#64d2ff] drop-shadow-[0_0_30px_#64d2ff]" initial={{ scale: 2.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ opacity: 0, y: -30 }}>NÍVEL {lvFlash}!</motion.div>}</AnimatePresence>
       {/* Escolha de bônus ao subir de nível ou abrir baú */}
@@ -238,7 +238,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
               {boonOffers(s).map((k, i) => { const b = BOONS.find((x) => x.key === k)!, n = s.run.boons.filter((x) => x === k).length; return (
                 <motion.button key={k} initial={{ y: 30, opacity: 0, rotateY: 90 }} animate={{ y: 0, opacity: 1, rotateY: 0 }} transition={{ delay: i * 0.08 }} whileHover={{ y: -4 }} whileTap={{ scale: 0.96 }}
                   onClick={() => act(`lv:${k}`)} className="rounded-2xl border border-[#64d2ff55] bg-[#0d0d10f0] p-4 text-center shadow-[0_0_30px_-10px_#64d2ff]">
-                  <span className="text-4xl">{b.icon}</span><span className="mt-2 block font-display text-lg">{b.name}</span><span className="block text-[12.5px] text-white/65">{b.desc}</span>
+                  <Art src={`/cards/bonus/${b.key}.webp`} className="mx-auto h-24 w-24 rounded-xl object-cover" fallback={<span className="text-4xl">{b.icon}</span>} /><span className="mt-2 block font-display text-lg">{b.name}</span><span className="block text-[12.5px] text-white/65">{b.desc}</span>
                   {n > 0 && <span className="mt-1 block text-[11px] font-bold text-[#64d2ff]">Você já tem ×{n}</span>}
                 </motion.button>); })}
             </div>
