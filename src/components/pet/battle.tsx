@@ -107,7 +107,9 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
   }, [s.phase, s.room, s.cleared, s.used, run.seed]);
   const finish = async () => {
     setBusy(true);
-    const r = await finishDungeon(acts.current);
+    let r: Awaited<ReturnType<typeof finishDungeon>>;
+    try { r = await finishDungeon(acts.current); }
+    catch { setBusy(false); setSay("A conexão falhou ao guardar a masmorra. Toque em “Receber recompensa” para tentar de novo."); return; }
     setResult(r.error ? { win: false, gold: 0, essence: 0, drop: null, error: r.error } : { win: !!r.win, gold: r.gold ?? 0, essence: r.essence ?? 0, drop: r.drop ?? null });
     sfx(r.win ? "victory" : "loss"); if (r.drop) setTimeout(() => sfx("loot"), 600);
     setBusy(false);
@@ -267,6 +269,11 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
                     <span className="text-xl">{c.icon}</span><span className="block text-[13px] font-semibold">{c.name}</span><span className="block text-[10.5px] text-white/55">{c.desc}</span>
                   </motion.button>); })}
               </div>
+            </div>
+          ) : s.phase === "fim" ? (
+            <div className="text-center">
+              <p className="mb-2 text-[13px] text-white/70">{s.win ? "O chefe caiu! A masmorra é sua." : "A masmorra acabou."}</p>
+              <button className="btn btn-accent w-full" disabled={busy} onClick={() => finish()}>{busy ? "Guardando…" : "Receber recompensa"}</button>
             </div>
           ) : <p className="text-center text-[12px] text-white/50">Siga a seta ➤ até {d.rooms[s.room]?.boss ? "o chefe 👑" : "o próximo inimigo"} e encoste nele para lutar.</p>
         ) : s.phase === "escolha" ? (
