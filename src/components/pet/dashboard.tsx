@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { getClasses, getDungeonExtras, getRanking } from "@/app/(app)/mascote-actions";
 import { missionsOf } from "@/lib/missions";
@@ -143,12 +143,16 @@ function Hud({ h, onGo }: { h: DashHud; onGo: (k: string) => void }) {
 
 /** Faixa de arte no topo de cada aba (public/mascote/abas/<aba>.webp). Sem a imagem, não aparece. */
 function TabBanner({ k, label }: { k: string; label: string }) {
-  const [ok, setOk] = useState(true);
-  if (!ok || !k) return null;
+  if (!k) return null;
+  return <BannerInner key={k} k={k} label={label} />;
+}
+function BannerInner({ k, label }: { k: string; label: string }) {
+  const [ok, setOk] = useState(true), ref = useRef<HTMLImageElement>(null);
+  useEffect(() => { setOk(true); const im = ref.current; if (im && im.complete && im.naturalWidth === 0) setOk(false); }, [k]);
+  if (!ok) return null;
   return (
     <div className="relative mt-4 h-28 overflow-hidden rounded-2xl border border-white/10 sm:h-36">
-      { }
-      <img src={`/mascote/abas/${k}.webp`} alt="" className="absolute inset-0 h-full w-full object-cover" onError={() => setOk(false)} />
+      <img ref={ref} src={`/mascote/abas/${k}.webp`} alt="" className="absolute inset-0 h-full w-full object-cover" onError={() => setOk(false)} />
       <span aria-hidden className="absolute inset-0 bg-[linear-gradient(90deg,#000c,#0000_60%),linear-gradient(0deg,#000a,#0000_50%)]" />
       <p className="absolute bottom-3 left-4 font-display text-3xl drop-shadow-[0_2px_8px_#000]">{label}</p>
     </div>);

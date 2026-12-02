@@ -4,7 +4,7 @@ export const UPDATES: Update[] = [
   { id: "2026-12-02-mochila", date: "2026-12-02", title: "Mochila", items: [
     "🎒 Nova aba Mochila: compre Poção Grande, Bomba de Fogo, Elixir de Fúria, Ficha da Sorte e Antídoto.",
     "Eles vão com você para a masmorra e aparecem na luta; usar não gasta o turno. O que sobrar volta.",
-    "A Mochila também mostra todos os equipamentos que você tem.",
+    "Inventário na Mochila: Meus itens, Coleção (o que falta, em %) e Conjuntos (peças que você tem e bônus). Toque num item para ver detalhes e equipar.",
     "O Abismo está pronto para receber um fundo diferente em cada fase de fogo.",
   ] },
   { id: "2026-12-02-abismo-descida", date: "2026-12-02", title: "Abismo sem fim de verdade", items: [
