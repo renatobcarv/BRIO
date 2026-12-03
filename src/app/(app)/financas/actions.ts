@@ -106,9 +106,24 @@ export async function generateRecurring(month: string) {
   return rows.length;
 }
 export async function depositBox(id: string, amount: number) {
-  const sb = await createClient();
-  const { data } = await sb.from("savings_boxes").select("saved").eq("id", z.string().uuid().parse(id)).single();
-  await sb.from("savings_boxes").update({ saved: Number(data?.saved ?? 0) + z.number().min(-1e9).max(1e9).parse(amount) }).eq("id", id);
+  const sb = await createClient(), v = z.number().min(-1e9).max(1e9).parse(amount), bid = z.string().uuid().parse(id);
+  const { data } = await sb.from("savings_boxes").select("saved").eq("id", bid).single();
+  const saved = Math.max(0, Number(data?.saved ?? 0) + v);
+  await sb.from("savings_boxes").update({ saved }).eq("id", bid);
+  // Histórico dos movimentos (últimos 30 por caixinha) em settings.prefs.boxMoves.
+  const { data: st } = await sb.from("settings").select("prefs").maybeSingle();
+  const prefs = (st?.prefs ?? {}) as Record<string, unknown>, moves = { ...((prefs.boxMoves ?? {}) as Record<string, { d: string; v: number }[]>) };
+  moves[bid] = [{ d: new Date().toISOString().slice(0, 10), v }, ...(moves[bid] ?? [])].slice(0, 30);
+  await sb.from("settings").update({ prefs: { ...prefs, boxMoves: moves } }).not("id", "is", null);
+  done();
+}
+/** Prazo e rendimento da caixinha (settings.prefs.boxExtra). */
+export async function saveBoxExtra(id: string, extra: { deadline: string | null; yieldPct: number }) {
+  const bid = z.string().uuid().parse(id);
+  const e = z.object({ deadline: z.string().regex(/^\d{4}-\d{2}$/).nullable(), yieldPct: z.number().min(0).max(100) }).parse(extra);
+  const sb = await createClient(), { data: st } = await sb.from("settings").select("prefs").maybeSingle();
+  const prefs = (st?.prefs ?? {}) as Record<string, unknown>;
+  await sb.from("settings").update({ prefs: { ...prefs, boxExtra: { ...((prefs.boxExtra ?? {}) as object), [bid]: e } } }).not("id", "is", null);
   done();
 }
 

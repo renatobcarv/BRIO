@@ -98,7 +98,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
     const [{ data }, gq] = await Promise.all([sb.from("savings_boxes").select("id,name,target,monthly,saved,color").order("created_at"),
       sb.from("goals").select("id,title,area,unit,target,auto_source,auto_ref").order("created_at")]);
     const goals = (gq.data ?? []).filter((g) => g.area === "financeira" || g.unit === "R$" || g.auto_source === "savings_box").map((g) => ({ id: g.id as string, title: g.title as string, target: Number(g.target), boxId: g.auto_source === "savings_box" ? (g.auto_ref as string | null) : null }));
-    content = <Boxes items={(data ?? []).map((r) => num(r, "target", "monthly", "saved"))} goals={goals} />;
+    const pr = ((s as { prefs?: Record<string, unknown> }).prefs ?? {}) as { boxExtra?: Record<string, { deadline: string | null; yieldPct: number }>; boxMoves?: Record<string, { d: string; v: number }[]> };
+    content = <Boxes items={(data ?? []).map((r) => num(r, "target", "monthly", "saved"))} goals={goals} extra={pr.boxExtra ?? {}} moves={pr.boxMoves ?? {}} />;
   } else {
     const { data } = await sb.from("net_worth_items").select("id,month,kind,name,amount").order("created_at");
     const all = (data ?? []).map((r) => num(r, "amount"));

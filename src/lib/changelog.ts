@@ -1,6 +1,13 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-03-caixinhas2", date: "2026-12-03", title: "Caixinhas mais completas", items: [
+    "Resumo no topo: quanto você guardou em todas as caixinhas.",
+    "Prazo: diz quanto precisa guardar por mês e se você está no ritmo.",
+    "Rendimento % a.a. entra na previsão de quando você chega lá.",
+    "Guardar, Retirar e histórico dos movimentos; marcos de 25/50/75/100% comemorados.",
+    "🎯 Ligar a uma meta direto no card da caixinha.",
+  ] },
   { id: "2026-12-03-caixinhas", date: "2026-12-03", title: "Caixinhas redesenhadas e ligadas às metas", items: [
     "Edição da caixinha refeita: campos com R$, valores inteiros, prévia do pote e quanto falta / em quantos meses.",
     "🎯 Ligue a caixinha a uma meta financeira (ou crie a meta direto dela): a meta acompanha sozinha o valor guardado.",

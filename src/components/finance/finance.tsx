@@ -1,7 +1,7 @@
 "use client";
 import { Jar } from "@/components/meters";
 import { useState, useTransition } from "react";
-import { copyPrevMonth, deleteRow, depositBox, linkBoxGoal, saveRow } from "@/app/(app)/financas/actions";
+import { copyPrevMonth, deleteRow, depositBox, linkBoxGoal, saveBoxExtra, saveRow } from "@/app/(app)/financas/actions";
 import { Card, Empty } from "@/components/ui";
 import { brl, monthLabel } from "@/lib/date";
 
@@ -110,30 +110,64 @@ function RateInput({ id, rate }: { id: string; rate: number }) {
 
 type Box = { id: string; name: string; target: number; monthly: number; saved: number; color: string | null };
 type GoalLink = { id: string; title: string; target: number; boxId: string | null };
+type BoxExtra = { deadline: string | null; yieldPct: number };
+type Move = { d: string; v: number };
 const BOX_COLORS = ["#ffb21e", "#30d158", "#64d2ff", "#bf5af2", "#ff6482", "#ff9f0a", "#5e5ce6", "#f5f5f7"];
-export function Boxes({ items, goals = [] }: { items: Box[]; goals?: GoalLink[] }) {
+/** Meses até chegar no objetivo, com aporte mensal e rendimento (% a.a.) compostos. */
+function monthsToGoal(saved: number, target: number, monthly: number, yieldPct: number) {
+  if (saved >= target) return 0; const r = Math.pow(1 + yieldPct / 100, 1 / 12) - 1; let v = saved;
+  for (let m = 1; m <= 600; m++) { v = v * (1 + r) + monthly; if (v >= target) return m; } return null;
+}
+const monthsUntil = (ym: string) => { const [y, m] = ym.split("-").map(Number), n = new Date(); return Math.max(1, (y - n.getFullYear()) * 12 + (m - 1 - n.getMonth())); };
+const ymLabel = (ym: string) => new Date(ym + "-15T12:00:00").toLocaleDateString("pt-BR", { month: "short", year: "numeric" });
+
+export function Boxes({ items, goals = [], extra = {}, moves = {} }: { items: Box[]; goals?: GoalLink[]; extra?: Record<string, BoxExtra>; moves?: Record<string, Move[]> }) {
   const [pending, start] = useTransition();
   const [edit, setEdit] = useState<string | null>(null);
+  const tot = items.reduce((a, b) => ({ saved: a.saved + b.saved, target: a.target + b.target, monthly: a.monthly + b.monthly }), { saved: 0, target: 0, monthly: 0 });
   return (
     <>
+      {items.length > 0 && (
+        <Card className="mb-4">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div><p className="label">Guardado nas caixinhas</p><p className="font-display text-3xl num">{brl(tot.saved)}</p>
+              <p className="text-xs text-muted">de {brl(tot.target)} · {brl(tot.monthly)}/mês em aportes</p></div>
+            <p className="num font-display text-2xl" style={{ color: ACC }}>{tot.target ? Math.round((tot.saved / tot.target) * 100) : 0}%</p>
+          </div>
+          <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-white/10">
+            {items.map((b) => <i key={b.id} title={`${b.name}: ${brl(b.saved)}`} style={{ width: `${tot.target ? (b.saved / tot.target) * 100 : 0}%`, background: b.color || ACC }} />)}
+          </div>
+        </Card>)}
       <div className="grid sm:grid-cols-2 gap-4">
         {items.map((b) => {
-          const left = Math.max(0, b.target - b.saved), months = b.monthly > 0 ? Math.ceil(left / b.monthly) : null, color = b.color || ACC;
+          const ex = extra[b.id] ?? { deadline: null, yieldPct: 0 }, color = b.color || ACC, pct = b.target ? Math.min(1, b.saved / b.target) : 0;
+          const left = Math.max(0, b.target - b.saved), months = monthsToGoal(b.saved, b.target, b.monthly, ex.yieldPct);
+          const need = ex.deadline && left > 0 ? left / monthsUntil(ex.deadline) : 0, onPace = !ex.deadline || left === 0 || b.monthly >= need * 0.98;
           const goal = goals.find((g) => g.boxId === b.id);
           return (
             <Card key={b.id} className={edit === b.id ? "sm:col-span-2" : ""}>
-              {edit === b.id ? <BoxForm box={b} goals={goals} onDone={() => setEdit(null)} /> : (
+              {edit === b.id ? <BoxForm box={b} goals={goals} extra={ex} onDone={() => setEdit(null)} /> : (<>
                 <button className="w-full text-left flex items-center gap-4" onClick={() => setEdit(b.id)}>
-                  <span className="relative shrink-0"><Jar pct={b.target ? b.saved / b.target : 0} size={70} color={color} /><span className="absolute inset-x-0 bottom-3 text-center num text-xs font-semibold text-black/80">{b.target ? Math.round((b.saved / b.target) * 100) : 0}%</span></span>
+                  <span className="relative shrink-0"><Jar pct={pct} size={70} color={color} /><span className="absolute inset-x-0 bottom-3 text-center num text-xs font-semibold text-black/80">{Math.round(pct * 100)}%</span></span>
                   <span className="flex-1 min-w-0">
-                    <span className="font-display text-xl block truncate">{b.name}</span>
+                    <span className="flex items-center justify-between gap-2"><span className="font-display text-xl block truncate">{b.name}</span><span className="text-[11px] text-faint">editar ✎</span></span>
                     <span className="num block">{brl(b.saved)} <span className="text-muted text-sm">/ {brl(b.target)}</span></span>
-                    <span className="text-xs text-muted">{brl(b.monthly)}/mês · {left === 0 ? "concluída" : months ? `${months} ${months === 1 ? "mês" : "meses"} restantes` : "sem aporte"}</span>
-                    {goal && <span className="mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: color + "22", color }}>🎯 Meta: {goal.title}</span>}
+                    <span className="text-xs text-muted">{brl(b.monthly)}/mês{ex.yieldPct ? ` · rende ${String(ex.yieldPct).replace(".", ",")}% a.a.` : ""} · {left === 0 ? "concluída 🎉" : months ? `chega em ~${months} ${months === 1 ? "mês" : "meses"}` : "sem aporte"}</span>
                   </span>
                 </button>
-              )}
-              {edit !== b.id && <Deposit id={b.id} monthly={b.monthly} />}
+                {/* Barra com marcos de 25/50/75% */}
+                <div className="relative mt-3 h-2.5 rounded-full bg-white/10">
+                  <i className="block h-full rounded-full transition-all" style={{ width: `${pct * 100}%`, background: color }} />
+                  {[0.25, 0.5, 0.75].map((m) => <span key={m} className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2" style={{ left: `${m * 100}%`, borderColor: "#0c0c0f", background: pct >= m ? color : "#3a3a3f" }} title={`${m * 100}%`} />)}
+                </div>
+                {ex.deadline && left > 0 && <p className="mt-2 text-xs" style={{ color: onPace ? "#30d158" : "#ff9f0a" }}>
+                  {onPace ? "✅ No ritmo" : "⚠️ Abaixo do ritmo"} para {ymLabel(ex.deadline)}: precisa de <b className="num">{brl(need)}</b>/mês</p>}
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  {goal ? <a href="/metas" className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-semibold" style={{ background: color + "22", color }}>🎯 Meta: {goal.title}</a>
+                    : <LinkGoal boxId={b.id} goals={goals} />}
+                </div>
+              </>)}
+              {edit !== b.id && <Deposit id={b.id} monthly={b.monthly} saved={b.saved} target={b.target} color={color} history={moves[b.id] ?? []} />}
             </Card>
           );
         })}
@@ -144,12 +178,27 @@ export function Boxes({ items, goals = [] }: { items: Box[]; goals?: GoalLink[] 
     </>
   );
 }
-function BoxForm({ box, goals, onDone }: { box: Box; goals: GoalLink[]; onDone: () => void }) {
+/** Ligar a caixinha a uma meta, direto do card. */
+function LinkGoal({ boxId, goals }: { boxId: string; goals: GoalLink[] }) {
+  const [pending, start] = useTransition(), [err, setErr] = useState("");
+  return (
+    <label className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-white/20 px-2.5 py-1 text-[11.5px] text-muted">
+      🎯 <select className="bg-transparent outline-none" value="" disabled={pending} aria-label="Ligar a uma meta"
+        onChange={(e) => { const v = e.target.value; if (!v) return; start(async () => { try { await linkBoxGoal(boxId, v); } catch (x) { setErr((x as Error).message); } }); }}>
+        <option value="">{pending ? "Ligando…" : "Ligar a uma meta"}</option>
+        {goals.filter((g) => !g.boxId).map((g) => <option key={g.id} value={g.id}>{g.title}</option>)}
+        <option value="nova">+ Criar meta com esta caixinha</option>
+      </select>
+      {err && <span className="text-[#ff6961]">{err}</span>}
+    </label>);
+}
+function BoxForm({ box, goals, extra, onDone }: { box: Box; goals: GoalLink[]; extra: BoxExtra; onDone: () => void }) {
   const [pending, start] = useTransition();
   const cur = goals.find((g) => g.boxId === box.id)?.id ?? "";
-  const [f, setF] = useState({ name: box.name, target: fmtIn(box.target), monthly: fmtIn(box.monthly), saved: fmtIn(box.saved), color: box.color || ACC, goal: cur });
+  const [f, setF] = useState({ name: box.name, target: fmtIn(box.target), monthly: fmtIn(box.monthly), saved: fmtIn(box.saved), color: box.color || ACC, goal: cur, deadline: extra.deadline ?? "", yieldPct: extra.yieldPct ? String(extra.yieldPct).replace(".", ",") : "" });
   const [err, setErr] = useState("");
-  const t = parseMoney(f.target), m = parseMoney(f.monthly), sv = parseMoney(f.saved), left = Math.max(0, t - sv), months = m > 0 ? Math.ceil(left / m) : null;
+  const t = parseMoney(f.target), m = parseMoney(f.monthly), sv = parseMoney(f.saved), yp = Number(f.yieldPct.replace(",", ".")) || 0, left = Math.max(0, t - sv), months = monthsToGoal(sv, t, m, yp);
+  const need = f.deadline && left > 0 ? left / monthsUntil(f.deadline) : 0;
   const fld = (k: "target" | "monthly" | "saved", label: string, hint: string) => (
     <label className="grid min-w-0 gap-1"><span className="label">{label}</span>
       <span className="flex min-w-0 items-center rounded-[10px] border border-white/10 bg-white/[.04] focus-within:border-[#ffb21e88]">
@@ -166,8 +215,16 @@ function BoxForm({ box, goals, onDone }: { box: Box; goals: GoalLink[]; onDone: 
           <input className="field font-display !text-lg" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">{fld("target", "Objetivo", "Quanto quer juntar")}{fld("monthly", "Aporte por mês", "Quanto guarda todo mês")}{fld("saved", "Já guardado", "O que já tem")}</div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="grid gap-1"><span className="label">📅 Prazo (opcional)</span>
+          <input type="month" className="field" value={f.deadline} onChange={(e) => setF({ ...f, deadline: e.target.value })} />
+          <span className="text-[10.5px] text-faint">{need ? `Para chegar a tempo: ${brl(need)}/mês` : "Até quando quer chegar"}</span></label>
+        <label className="grid gap-1"><span className="label">📈 Rendimento ao ano (opcional)</span>
+          <span className="flex items-center rounded-[10px] border border-white/10 bg-white/[.04]"><input className="w-full min-w-0 bg-transparent px-3 py-2.5 num outline-none" inputMode="decimal" placeholder="ex.: 10,5" value={f.yieldPct} onChange={(e) => setF({ ...f, yieldPct: e.target.value })} /><span className="pr-3 text-sm text-muted">% a.a.</span></span>
+          <span className="text-[10.5px] text-faint">Ex.: CDB/Tesouro. Entra na previsão</span></label>
+      </div>
       <p className="rounded-[10px] bg-white/[.04] px-3 py-2 text-[12.5px] text-muted">
-        {left === 0 && t > 0 ? "🎉 Objetivo alcançado." : <>Faltam <b className="num text-ink">{brl(left)}</b>{months ? <> · cerca de <b className="text-ink">{months} {months === 1 ? "mês" : "meses"}</b> no ritmo de {brl(m)}/mês</> : " · defina um aporte mensal para ver o prazo"}</>}
+        {left === 0 && t > 0 ? "🎉 Objetivo alcançado." : <>Faltam <b className="num text-ink">{brl(left)}</b>{months ? <> · cerca de <b className="text-ink">{months} {months === 1 ? "mês" : "meses"}</b> no ritmo de {brl(m)}/mês{yp ? " com rendimento" : ""}</> : " · defina um aporte mensal para ver o prazo"}{need ? <> · para o prazo: <b className="num text-ink">{brl(need)}/mês</b></> : null}</>}
       </p>
       <label className="grid gap-1"><span className="label">🎯 Meta financeira ligada</span>
         <select className="field" value={f.goal} onChange={(e) => setF({ ...f, goal: e.target.value })}>
@@ -190,6 +247,7 @@ function BoxForm({ box, goals, onDone }: { box: Box; goals: GoalLink[]; onDone: 
           try {
             await saveRow("savings_boxes", { name: f.name.trim(), target: t, monthly: m, saved: sv, color: f.color }, box.id);
             if (f.goal !== cur) await linkBoxGoal(box.id, f.goal || null);
+            if ((f.deadline || null) !== (extra.deadline ?? null) || yp !== (extra.yieldPct ?? 0)) await saveBoxExtra(box.id, { deadline: f.deadline || null, yieldPct: yp });
             onDone();
           } catch (e) { setErr((e as Error).message); }
         })}>{pending ? "Salvando…" : "Salvar"}</button>
@@ -237,14 +295,30 @@ export function NetWorth({ month, items, history }: { month: string; items: Row[
   );
 }
 
-function Deposit({ id, monthly }: { id: string; monthly: number }) {
+function Deposit({ id, monthly, saved, target, color, history }: { id: string; monthly: number; saved: number; target: number; color: string; history: Move[] }) {
   const [pending, start] = useTransition();
-  const [v, setV] = useState("");
+  const [v, setV] = useState(""), [hist, setHist] = useState(false), [cheer, setCheer] = useState("");
+  const go = (amount: number) => start(async () => {
+    const before = target ? saved / target : 0, after = target ? (saved + amount) / target : 0;
+    await depositBox(id, amount); setV("");
+    const hit = [1, 0.75, 0.5, 0.25].find((m) => before < m && after >= m);
+    if (hit) { setCheer(hit === 1 ? "🎉 Objetivo alcançado! Parabéns pela constância." : `🏁 Marco de ${hit * 100}% alcançado!`); setTimeout(() => setCheer(""), 4000); }
+  });
   return (
-    <div className="flex gap-2 mt-4">
-      <input className="field !min-h-10 num" inputMode="decimal" placeholder={`R$ ${fmtIn(monthly)}`} value={v} onChange={(e) => setV(e.target.value)} aria-label="Valor do aporte" />
-      <button className="btn !min-h-10" disabled={pending || !parseMoney(v)} onClick={() => start(async () => { await depositBox(id, parseMoney(v)); setV(""); })}>Aportar</button>
-      <button className="btn !min-h-10 text-muted" disabled={pending || !monthly} title="Aportar o valor mensal" onClick={() => start(() => depositBox(id, monthly))}>+{fmtIn(monthly)}</button>
+    <div className="mt-4">
+      {cheer && <p className="mb-2 rounded-[10px] px-3 py-2 text-sm font-semibold" style={{ background: color + "22", color }}>{cheer}</p>}
+      <div className="flex gap-2">
+        <input className="field !min-h-10 num min-w-0" inputMode="decimal" placeholder={`R$ ${fmtIn(monthly)}`} value={v} onChange={(e) => setV(e.target.value)} aria-label="Valor" />
+        <button className="btn btn-accent !min-h-10" disabled={pending || !parseMoney(v)} onClick={() => go(parseMoney(v))}>Guardar</button>
+        <button className="btn !min-h-10" disabled={pending || !parseMoney(v) || parseMoney(v) > saved} title="Tirar dinheiro da caixinha" onClick={() => { if (confirm(`Retirar ${brl(parseMoney(v))} da caixinha?`)) go(-parseMoney(v)); }}>Retirar</button>
+      </div>
+      <div className="mt-2 flex items-center justify-between">
+        <button className="text-xs text-muted underline" disabled={pending || !monthly} onClick={() => go(monthly)}>+ aporte do mês ({brl(monthly)})</button>
+        {history.length > 0 && <button className="text-xs text-muted" onClick={() => setHist(!hist)}>{hist ? "Fechar histórico" : `Histórico (${history.length})`}</button>}
+      </div>
+      {hist && <ul className="mt-2 divide-y divide-white/5 rounded-[10px] bg-black/30 text-sm">
+        {history.map((h, i) => <li key={i} className="flex justify-between px-3 py-1.5"><span className="text-muted">{new Date(h.d + "T12:00:00").toLocaleDateString("pt-BR")}</span><span className="num" style={{ color: h.v >= 0 ? "#30d158" : "#ff6961" }}>{h.v >= 0 ? "+" : "−"}{brl(Math.abs(h.v))}</span></li>)}
+      </ul>}
     </div>
   );
 }
