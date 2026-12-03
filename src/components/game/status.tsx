@@ -1,3 +1,4 @@
+import { NextMedals } from "./next-medals";
 import { Medal } from "./medal";
 import { ASCENSION_CREED, ATTRS, RANKS, RARITY, TITLES, rankIndex, type Attr } from "@/lib/game";
 import { Insignia, TitleBadge } from "./insignia";
@@ -125,6 +126,8 @@ export function StatusSheet({ g }: { g: Game }) {
       </section>
 
       <section className="glass rise p-5 mt-4">
+        <NextMedals list={g.achievements} />
+        <div className="mt-4" />
         <div className="flex justify-between items-baseline mb-3"><p className="label">Conquistas</p><p className="text-sm num text-muted">{done}/{g.achievements.length}</p></div>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 stagger">
           {[...g.achievements].sort((x, y) => Number(y.done) - Number(x.done) || (["lendaria", "epica", "rara", "comum"].indexOf(x.rarity) - ["lendaria", "epica", "rara", "comum"].indexOf(y.rarity)) || y.progress - x.progress).map((a) => {

@@ -26,6 +26,7 @@ import { loadGame } from "@/lib/game-data";
 import { ATTRS, type Attr } from "@/lib/game";
 import { XpProvider } from "@/components/game/xp";
 import { HeroPlayer, ProfileBadge, QuickActions } from "@/components/home/hero";
+import { NextMedals } from "@/components/game/next-medals";
 import { EventCard } from "@/components/events/event-ui";
 import { PetCard, type PetView } from "@/components/pet/pet";
 import { isOwner } from "@/lib/edition";
@@ -176,6 +177,7 @@ export default async function Hoje() {
       </section>}
 
       <HeroPlayer attrs={(Object.keys(ATTRS) as Attr[]).map((k) => ({ key: k, label: ATTRS[k].label, color: ATTRS[k].color, value: game.attrs[k] }))} />
+      <NextMedals list={game.achievements} />
       {full && (() => { const ev = game.events.find((e) => e.stage === "ativo" || e.stage === "contagem"); return ev ? <Link href="/eventos" className="block mt-4"><EventCard e={ev} compact /></Link> : null; })()}
       <div className="mt-4"><QuickActions today={today} contacts={contactsQ.error ? [] : contactsQ.data ?? []} waterMl={ml} waterGoal={s.water_goal_ml} /></div>
       <div className="mt-4"><Checklist date={today} items={s.checklist} done={[...(byDay.get(today) ?? [])]} streak={count} best={best} agenda={agendaAll} google={googleOn} quest={((s.prefs as { quest?: QuestPrefs } | undefined)?.quest) ?? {}}
