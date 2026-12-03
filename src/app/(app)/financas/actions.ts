@@ -50,9 +50,25 @@ export async function saveTx(input: z.infer<typeof Tx>, id?: string) {
   const p = Tx.parse(input);
   const row = { ...p, month: p.date.slice(0, 7) + "-01", note: p.note || null };
   const sb = await createClient();
+  // Investimento: quando o lançamento passa a "pago", o valor entra sozinho na caixinha/investimento ligado.
+  const before = id ? (await sb.from("finance_items").select("paid").eq("id", z.string().uuid().parse(id)).maybeSingle()).data : null;
   const { error } = id ? await sb.from("finance_items").update(row).eq("id", z.string().uuid().parse(id)) : await sb.from("finance_items").insert(row);
   if (error) throw new Error(error.message);
+  if (p.paid && !before?.paid) await applyDest(p.note, p.amount, p.date);
   done();
+}
+/** Destino de um lançamento de investimento, guardado na observação: [destino:caixinha:<id>] ou [destino:investimento:<id>]. */
+const DEST = /\[destino:(caixinha|investimento):([0-9a-f-]{36})\]/;
+async function applyDest(note: string | null | undefined, amount: number, date: string) {
+  const m = DEST.exec(note ?? ""); if (!m || !(amount > 0)) return;
+  if (m[1] === "caixinha") await depositBox(m[2], amount);
+  else await moveInvestment(m[2], "aporte", amount, date);
+}
+/** Caixinhas e investimentos para escolher como destino de um lançamento. */
+export async function listDestinations() {
+  const sb = await createClient();
+  const [b, i] = await Promise.all([sb.from("savings_boxes").select("id,name").order("created_at"), sb.from("investments").select("id,name").order("created_at")]);
+  return { boxes: (b.data ?? []) as { id: string; name: string }[], investments: (i.data ?? []) as { id: string; name: string }[] };
 }
 /** Compra parcelada: cria uma linha por mês ("Nome (k/N)"). Só a 1ª segue o "pago" escolhido; as outras ficam a pagar. */
 export async function saveInstallments(input: z.infer<typeof Tx> & { n: number; mode: "total" | "parcela" }) {
@@ -83,8 +99,11 @@ export async function deleteInstallmentsFrom(group: string, fromNo: number) {
   done();
 }
 export async function setPaid(id: string, paid: boolean) {
-  const sb = await createClient();
-  await sb.from("finance_items").update({ paid: z.boolean().parse(paid) }).eq("id", z.string().uuid().parse(id)); done();
+  const sb = await createClient(), tid = z.string().uuid().parse(id);
+  const { data: before } = await sb.from("finance_items").select("paid,note,amount,date").eq("id", tid).maybeSingle();
+  await sb.from("finance_items").update({ paid: z.boolean().parse(paid) }).eq("id", tid);
+  if (paid && before && !before.paid) await applyDest(before.note as string | null, Number(before.amount), String(before.date ?? new Date().toISOString().slice(0, 10)));
+  done();
 }
 /** Traz os lançamentos recorrentes do mês anterior como "a pagar/receber". */
 export async function generateRecurring(month: string) {

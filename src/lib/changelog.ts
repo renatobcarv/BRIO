@@ -1,6 +1,11 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-03-investir", date: "2026-12-03", title: "Lançamento do tipo Investir", items: [
+    "Além de Despesa e Receita, agora tem Investir: escolha a caixinha ou o investimento de destino.",
+    "Quando o lançamento fica Pago, o valor entra sozinho na caixinha (com histórico) ou vira aporte no investimento.",
+    "Funciona com “Repete todo mês”: cada mês pago também entra.",
+  ] },
   { id: "2026-12-03-caixinhas2", date: "2026-12-03", title: "Caixinhas mais completas", items: [
     "Resumo no topo: quanto você guardou em todas as caixinhas.",
     "Prazo: diz quanto precisa guardar por mês e se você está no ritmo.",

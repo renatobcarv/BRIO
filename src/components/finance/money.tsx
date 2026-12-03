@@ -1,7 +1,7 @@
 "use client";
 import { OpenFinance } from "./open-finance";
-import { useMemo, useState, useTransition } from "react";
-import { convertToInstallments, deleteInstallmentsFrom, deleteRow, generateRecurring, saveInstallments, saveRule, saveTx, setPaid } from "@/app/(app)/financas/actions";
+import { useEffect, useMemo, useState, useTransition } from "react";
+import { convertToInstallments, deleteInstallmentsFrom, deleteRow, generateRecurring, listDestinations, saveInstallments, saveRule, saveTx, setPaid } from "@/app/(app)/financas/actions";
 import { ruleKey } from "@/lib/fin-rules";
 import { RulesManager } from "./rules";
 import { plan as planInst } from "@/lib/installments";
@@ -26,12 +26,17 @@ function useCats(cats: FinCategory[]) {
 /* ───────── Formulário de lançamento ───────── */
 export function TxForm({ tx, month, cats, onDone }: { tx?: Tx; month: string; cats: FinCategory[]; onDone: () => void }) {
   const [pending, start] = useTransition();
-  const [type, setType] = useState<"despesa" | "receita">(tx?.kind === "receita" ? "receita" : "despesa");
+  const DEST_RE = /\s*\[destino:(caixinha|investimento):([0-9a-f-]{36})\]/;
+  const d0 = DEST_RE.exec(tx?.note ?? "");
+  const [type, setType] = useState<"despesa" | "receita" | "investimento">(tx?.kind === "receita" ? "receita" : d0 ? "investimento" : "despesa");
+  const [dest, setDest] = useState(d0 ? `${d0[1]}:${d0[2]}` : "");
+  const [dests, setDests] = useState<{ boxes: { id: string; name: string }[]; investments: { id: string; name: string }[] } | null>(null);
+  useEffect(() => { if (type === "investimento" && !dests) listDestinations().then(setDests).catch(() => setDests({ boxes: [], investments: [] })); }, [type, dests]);
   const today = new Date().toISOString().slice(0, 10);
   const [f, setF] = useState({
     amount: tx ? tx.amount.toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : "", name: tx?.name ?? "",
     category: tx?.category ?? "", date: tx?.date ?? (today.slice(0, 7) === month.slice(0, 7) ? today : month),
-    paid: tx?.paid ?? true, recurring: tx?.recurring ?? false, note: tx?.note ?? "",
+    paid: tx?.paid ?? true, recurring: tx?.recurring ?? false, note: (tx?.note ?? "").replace(/\s*\[destino:[^\]]+\]/, ""),
   });
   const [inst, setInst] = useState({ on: false, n: "10", mode: "total" as "total" | "parcela" });
   const [learn, setLearn] = useState({ on: true, match: tx ? ruleKey(tx.name) : "" });
@@ -42,7 +47,8 @@ export function TxForm({ tx, month, cats, onDone }: { tx?: Tx; month: string; ca
   const cat = cats.find((c) => c.key === f.category);
   const kind = type === "receita" ? "receita" : cat?.kind === "fixo" ? "fixo" : "variavel";
   const save = () => start(async () => {
-    const base = { kind: kind as "receita" | "fixo" | "variavel", name: f.name, amount: n(f.amount), category: f.category || (type === "receita" ? "extra" : "outros"), date: f.date, paid: f.paid, recurring: inst.on ? false : f.recurring, note: f.note };
+    const inv = type === "investimento";
+    const base = { kind: (inv ? "variavel" : kind) as "receita" | "fixo" | "variavel", name: f.name || (inv ? "Investimento" : f.name), amount: n(f.amount), category: inv ? "investimentos" : f.category || (type === "receita" ? "extra" : "outros"), date: f.date, paid: f.paid, recurring: inst.on ? false : f.recurring, note: inv && dest ? `${f.note.trim()} [destino:${dest}]`.trim() : f.note };
     try { if (inst.on && !tx) await saveInstallments({ ...base, n: Math.round(+inst.n), mode: inst.mode });
       else if (inst.on && tx && !tx.inst_group) await convertToInstallments(tx.id, { ...base, n: Math.round(+inst.n), mode: inst.mode });
       else await saveTx(base, tx?.id);
@@ -52,13 +58,24 @@ export function TxForm({ tx, month, cats, onDone }: { tx?: Tx; month: string; ca
   });
   return (
     <div className="grid gap-4">
-      <Segmented value={type} onChange={(v) => { setType(v); setF({ ...f, category: "" }); }} options={[["despesa", "Despesa"], ["receita", "Receita"]]} />
+      <Segmented value={type} onChange={(v) => { setType(v); setF({ ...f, category: "" }); }} options={[["despesa", "Despesa"], ["receita", "Receita"], ["investimento", "Investir"]]} />
       <div className="flex items-baseline gap-2 border-b border-white/10 pb-2">
         <span className="text-muted text-xl">R$</span>
         <input className="bg-transparent outline-none num text-4xl w-full" inputMode="decimal" placeholder="0,00" value={f.amount}
           onChange={(e) => setF({ ...f, amount: e.target.value })} style={{ color: type === "receita" ? IN : undefined }} aria-label="Valor" autoFocus />
       </div>
-      <Field label="Descrição"><input className="field" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder={type === "receita" ? "Ex.: Salário" : "Ex.: Mercado"} /></Field>
+      <Field label="Descrição"><input className="field" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder={type === "receita" ? "Ex.: Salário" : type === "investimento" ? "Ex.: Reserva de emergência" : "Ex.: Mercado"} /></Field>
+      {type === "investimento" ? (
+        <div className="grid gap-2 rounded-[10px] border border-[#30d15855] bg-[#30d1580d] p-3">
+          <p className="label">Para onde vai o dinheiro</p>
+          <select className="field" value={dest} onChange={(e) => setDest(e.target.value)}>
+            <option value="">{dests ? "Escolha a caixinha ou o investimento" : "Carregando…"}</option>
+            {dests?.boxes.length ? <optgroup label="Caixinhas">{dests.boxes.map((b) => <option key={b.id} value={`caixinha:${b.id}`}>🫙 {b.name}</option>)}</optgroup> : null}
+            {dests?.investments.length ? <optgroup label="Investimentos">{dests.investments.map((x) => <option key={x.id} value={`investimento:${x.id}`}>📈 {x.name}</option>)}</optgroup> : null}
+          </select>
+          <p className="text-[11px] text-faint">Quando ficar <b>Pago</b>, o valor entra sozinho no destino. Se repetir todo mês, cada mês pago também entra.</p>
+        </div>
+      ) : (
       <div>
         <p className="label mb-2">Categoria</p>
         <div className="flex flex-wrap gap-2">
@@ -69,6 +86,7 @@ export function TxForm({ tx, month, cats, onDone }: { tx?: Tx; month: string; ca
           ))}
         </div>
       </div>
+      )}
       <div className="grid grid-cols-2 gap-3">
         <Field label="Data"><input type="date" className="field" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
         <Field label="Situação">
@@ -115,7 +133,7 @@ export function TxForm({ tx, month, cats, onDone }: { tx?: Tx; month: string; ca
       <Field label="Observação"><input className="field" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="Opcional" /></Field>
       <div className="flex gap-2">
         {tx && <button className="btn text-muted" disabled={pending} onClick={() => { if (confirm(`Excluir “${tx.name}”?`)) start(async () => { await deleteRow("finance_items", tx.id); onDone(); }); }}>Excluir</button>}
-        <button className="btn btn-accent flex-1" disabled={pending || !n(f.amount) || !f.name.trim()} onClick={save}>{pending ? "Salvando…" : inst.on && preview ? `${tx ? "Parcelar em" : "Lançar"} ${preview.length} parcelas` : tx ? "Salvar" : "Adicionar"}</button>
+        <button className="btn btn-accent flex-1" disabled={pending || !n(f.amount) || (type === "investimento" ? !dest : !f.name.trim())} onClick={save}>{pending ? "Salvando…" : inst.on && preview ? `${tx ? "Parcelar em" : "Lançar"} ${preview.length} parcelas` : tx ? "Salvar" : "Adicionar"}</button>
       </div>
     </div>
   );
