@@ -1,7 +1,7 @@
 "use client";
 import { Jar } from "@/components/meters";
 import { useState, useTransition } from "react";
-import { copyPrevMonth, deleteRow, depositBox, saveRow } from "@/app/(app)/financas/actions";
+import { copyPrevMonth, deleteRow, depositBox, linkBoxGoal, saveRow } from "@/app/(app)/financas/actions";
 import { Card, Empty } from "@/components/ui";
 import { brl, monthLabel } from "@/lib/date";
 
@@ -109,7 +109,9 @@ function RateInput({ id, rate }: { id: string; rate: number }) {
 }
 
 type Box = { id: string; name: string; target: number; monthly: number; saved: number; color: string | null };
-export function Boxes({ items }: { items: Box[] }) {
+type GoalLink = { id: string; title: string; target: number; boxId: string | null };
+const BOX_COLORS = ["#ffb21e", "#30d158", "#64d2ff", "#bf5af2", "#ff6482", "#ff9f0a", "#5e5ce6", "#f5f5f7"];
+export function Boxes({ items, goals = [] }: { items: Box[]; goals?: GoalLink[] }) {
   const [pending, start] = useTransition();
   const [edit, setEdit] = useState<string | null>(null);
   return (
@@ -117,15 +119,17 @@ export function Boxes({ items }: { items: Box[] }) {
       <div className="grid sm:grid-cols-2 gap-4">
         {items.map((b) => {
           const left = Math.max(0, b.target - b.saved), months = b.monthly > 0 ? Math.ceil(left / b.monthly) : null, color = b.color || ACC;
+          const goal = goals.find((g) => g.boxId === b.id);
           return (
-            <Card key={b.id}>
-              {edit === b.id ? <BoxForm box={b} onDone={() => setEdit(null)} /> : (
+            <Card key={b.id} className={edit === b.id ? "sm:col-span-2" : ""}>
+              {edit === b.id ? <BoxForm box={b} goals={goals} onDone={() => setEdit(null)} /> : (
                 <button className="w-full text-left flex items-center gap-4" onClick={() => setEdit(b.id)}>
                   <span className="relative shrink-0"><Jar pct={b.target ? b.saved / b.target : 0} size={70} color={color} /><span className="absolute inset-x-0 bottom-3 text-center num text-xs font-semibold text-black/80">{b.target ? Math.round((b.saved / b.target) * 100) : 0}%</span></span>
-                  <span className="flex-1">
-                    <span className="font-display text-xl block">{b.name}</span>
+                  <span className="flex-1 min-w-0">
+                    <span className="font-display text-xl block truncate">{b.name}</span>
                     <span className="num block">{brl(b.saved)} <span className="text-muted text-sm">/ {brl(b.target)}</span></span>
                     <span className="text-xs text-muted">{brl(b.monthly)}/mês · {left === 0 ? "concluída" : months ? `${months} ${months === 1 ? "mês" : "meses"} restantes` : "sem aporte"}</span>
+                    {goal && <span className="mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: color + "22", color }}>🎯 Meta: {goal.title}</span>}
                   </span>
                 </button>
               )}
@@ -140,27 +144,55 @@ export function Boxes({ items }: { items: Box[] }) {
     </>
   );
 }
-function BoxForm({ box, onDone }: { box: Box; onDone: () => void }) {
+function BoxForm({ box, goals, onDone }: { box: Box; goals: GoalLink[]; onDone: () => void }) {
   const [pending, start] = useTransition();
-  const [f, setF] = useState({ name: box.name, target: fmtIn(box.target), monthly: fmtIn(box.monthly), saved: fmtIn(box.saved), color: box.color || ACC });
-  const fld = (k: "target" | "monthly" | "saved", label: string) => (
-    <label className="grid gap-1"><span className="label">{label}</span>
-      <input className="field num" inputMode="decimal" value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></label>
+  const cur = goals.find((g) => g.boxId === box.id)?.id ?? "";
+  const [f, setF] = useState({ name: box.name, target: fmtIn(box.target), monthly: fmtIn(box.monthly), saved: fmtIn(box.saved), color: box.color || ACC, goal: cur });
+  const [err, setErr] = useState("");
+  const t = parseMoney(f.target), m = parseMoney(f.monthly), sv = parseMoney(f.saved), left = Math.max(0, t - sv), months = m > 0 ? Math.ceil(left / m) : null;
+  const fld = (k: "target" | "monthly" | "saved", label: string, hint: string) => (
+    <label className="grid min-w-0 gap-1"><span className="label">{label}</span>
+      <span className="flex min-w-0 items-center rounded-[10px] border border-white/10 bg-white/[.04] focus-within:border-[#ffb21e88]">
+        <span className="pl-3 text-sm text-muted">R$</span>
+        <input className="w-full min-w-0 bg-transparent px-2 py-2.5 num text-[15px] outline-none" inputMode="decimal" value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
+      </span>
+      <span className="text-[10.5px] text-faint">{hint}</span></label>
   );
   return (
-    <div className="grid gap-2">
-      <input className="field" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} aria-label="Objetivo" />
-      <div className="grid grid-cols-3 gap-2">{fld("target", "Total")}{fld("monthly", "Aporte/mês")}{fld("saved", "Acumulado")}</div>
-      <div className="flex gap-2 items-center">
-        {[ACC, "#ffb21e", "#f5f5f7", "#30d158", "#ff9f0a"].map((c) => <button key={c} aria-label={`Cor ${c}`} aria-pressed={f.color === c} onClick={() => setF({ ...f, color: c })}
-          className="h-9 w-9 rounded-full border-2" style={{ background: c, borderColor: f.color === c ? "#fff" : "transparent" }} />)}
+    <div className="grid gap-4">
+      <div className="flex items-center gap-3">
+        <span className="relative shrink-0"><Jar pct={t ? sv / t : 0} size={56} color={f.color} /><span className="absolute inset-x-0 bottom-2 text-center num text-[10px] font-semibold text-black/80">{t ? Math.min(100, Math.round((sv / t) * 100)) : 0}%</span></span>
+        <label className="grid min-w-0 flex-1 gap-1"><span className="label">Nome da caixinha</span>
+          <input className="field font-display !text-lg" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
       </div>
-      <div className="flex gap-2 justify-end mt-1">
-        <button className="btn text-muted" onClick={() => { if (confirm("Excluir caixinha?")) start(async () => { await deleteRow("savings_boxes", box.id); onDone(); }); }}>Excluir</button>
+      <div className="grid gap-3 sm:grid-cols-3">{fld("target", "Objetivo", "Quanto quer juntar")}{fld("monthly", "Aporte por mês", "Quanto guarda todo mês")}{fld("saved", "Já guardado", "O que já tem")}</div>
+      <p className="rounded-[10px] bg-white/[.04] px-3 py-2 text-[12.5px] text-muted">
+        {left === 0 && t > 0 ? "🎉 Objetivo alcançado." : <>Faltam <b className="num text-ink">{brl(left)}</b>{months ? <> · cerca de <b className="text-ink">{months} {months === 1 ? "mês" : "meses"}</b> no ritmo de {brl(m)}/mês</> : " · defina um aporte mensal para ver o prazo"}</>}
+      </p>
+      <label className="grid gap-1"><span className="label">🎯 Meta financeira ligada</span>
+        <select className="field" value={f.goal} onChange={(e) => setF({ ...f, goal: e.target.value })}>
+          <option value="">Nenhuma</option>
+          {goals.map((g) => <option key={g.id} value={g.id}>{g.title}{g.boxId && g.boxId !== box.id ? " (ligada a outra caixinha)" : ""}</option>)}
+          <option value="nova">+ Criar uma meta com esta caixinha</option>
+        </select>
+        <span className="text-[10.5px] text-faint">A meta passa a acompanhar sozinha o valor guardado nesta caixinha.</span></label>
+      <div className="grid gap-1"><span className="label">Cor</span>
+        <div className="flex flex-wrap gap-2">
+          {BOX_COLORS.map((c) => <button key={c} aria-label={`Cor ${c}`} aria-pressed={f.color === c} onClick={() => setF({ ...f, color: c })}
+            className="grid h-8 w-8 place-items-center rounded-full transition" style={{ background: c, boxShadow: f.color === c ? `0 0 0 2px #0c0c0f, 0 0 0 4px ${c}` : undefined }}>{f.color === c && <span className="text-[13px] font-bold text-black/70">✓</span>}</button>)}
+        </div></div>
+      {err && <p className="text-sm text-[#ff6961]">{err}</p>}
+      <div className="flex flex-wrap gap-2 border-t border-white/10 pt-3">
+        <button className="btn text-[#ff6961]" onClick={() => { if (confirm("Excluir caixinha?")) start(async () => { await deleteRow("savings_boxes", box.id); onDone(); }); }}>Excluir</button>
+        <span className="flex-1" />
         <button className="btn" onClick={onDone}>Cancelar</button>
-        <button className="btn btn-accent" disabled={pending} onClick={() => start(async () => {
-          await saveRow("savings_boxes", { name: f.name, target: parseMoney(f.target), monthly: parseMoney(f.monthly), saved: parseMoney(f.saved), color: f.color }, box.id); onDone();
-        })}>Salvar</button>
+        <button className="btn btn-accent" disabled={pending || !f.name.trim()} onClick={() => start(async () => {
+          try {
+            await saveRow("savings_boxes", { name: f.name.trim(), target: t, monthly: m, saved: sv, color: f.color }, box.id);
+            if (f.goal !== cur) await linkBoxGoal(box.id, f.goal || null);
+            onDone();
+          } catch (e) { setErr((e as Error).message); }
+        })}>{pending ? "Salvando…" : "Salvar"}</button>
       </div>
     </div>
   );
@@ -210,7 +242,7 @@ function Deposit({ id, monthly }: { id: string; monthly: number }) {
   const [v, setV] = useState("");
   return (
     <div className="flex gap-2 mt-4">
-      <input className="field !min-h-10 num" inputMode="decimal" placeholder={`Aporte (ex.: ${fmtIn(monthly)})`} value={v} onChange={(e) => setV(e.target.value)} aria-label="Valor do aporte" />
+      <input className="field !min-h-10 num" inputMode="decimal" placeholder={`R$ ${fmtIn(monthly)}`} value={v} onChange={(e) => setV(e.target.value)} aria-label="Valor do aporte" />
       <button className="btn !min-h-10" disabled={pending || !parseMoney(v)} onClick={() => start(async () => { await depositBox(id, parseMoney(v)); setV(""); })}>Aportar</button>
       <button className="btn !min-h-10 text-muted" disabled={pending || !monthly} title="Aportar o valor mensal" onClick={() => start(() => depositBox(id, monthly))}>+{fmtIn(monthly)}</button>
     </div>

@@ -95,8 +95,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
       <Investments items={items} moves={moves} monthlyCost={monthlyCost} today={today} />
     </>;
   } else if (tab === "caixinhas") {
-    const { data } = await sb.from("savings_boxes").select("id,name,target,monthly,saved,color").order("created_at");
-    content = <Boxes items={(data ?? []).map((r) => num(r, "target", "monthly", "saved"))} />;
+    const [{ data }, gq] = await Promise.all([sb.from("savings_boxes").select("id,name,target,monthly,saved,color").order("created_at"),
+      sb.from("goals").select("id,title,area,unit,target,auto_source,auto_ref").order("created_at")]);
+    const goals = (gq.data ?? []).filter((g) => g.area === "financeira" || g.unit === "R$" || g.auto_source === "savings_box").map((g) => ({ id: g.id as string, title: g.title as string, target: Number(g.target), boxId: g.auto_source === "savings_box" ? (g.auto_ref as string | null) : null }));
+    content = <Boxes items={(data ?? []).map((r) => num(r, "target", "monthly", "saved"))} goals={goals} />;
   } else {
     const { data } = await sb.from("net_worth_items").select("id,month,kind,name,amount").order("created_at");
     const all = (data ?? []).map((r) => num(r, "amount"));

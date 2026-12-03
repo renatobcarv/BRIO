@@ -237,3 +237,19 @@ export async function deleteRule(match: string) {
   done();
 }
 export async function getRules(): Promise<FinRule[]> { return (await readRules(await createClient())).rules; }
+
+/** Liga uma caixinha a uma meta financeira (a meta passa a acompanhar o valor guardado). `goalId` null desliga; "nova" cria a meta. */
+export async function linkBoxGoal(boxId: string, goalId: string | null) {
+  const bid = z.string().uuid().parse(boxId), sb = await createClient();
+  // Uma caixinha alimenta uma meta: tira a ligação antiga.
+  await sb.from("goals").update({ auto_source: null, auto_ref: null }).eq("auto_source", "savings_box").eq("auto_ref", bid);
+  if (goalId === "nova") {
+    const { data: b } = await sb.from("savings_boxes").select("name,target,saved").eq("id", bid).single();
+    const { error } = await sb.from("goals").insert({ title: String(b?.name ?? "Caixinha"), area: "financeira", unit: "R$", target: Number(b?.target ?? 0), current: Number(b?.saved ?? 0), start_value: 0, featured: false, auto_source: "savings_box", auto_ref: bid });
+    if (error) throw new Error(error.message);
+  } else if (goalId) {
+    const { error } = await sb.from("goals").update({ auto_source: "savings_box", auto_ref: bid, unit: "R$" }).eq("id", z.string().uuid().parse(goalId));
+    if (error) throw new Error(error.message);
+  }
+  revalidatePath("/financas"); revalidatePath("/metas"); revalidatePath("/");
+}

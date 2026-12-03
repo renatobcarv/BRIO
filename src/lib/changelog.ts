@@ -1,6 +1,11 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-03-caixinhas", date: "2026-12-03", title: "Caixinhas redesenhadas e ligadas às metas", items: [
+    "Edição da caixinha refeita: campos com R$, valores inteiros, prévia do pote e quanto falta / em quantos meses.",
+    "🎯 Ligue a caixinha a uma meta financeira (ou crie a meta direto dela): a meta acompanha sozinha o valor guardado.",
+    "8 cores diferentes (antes duas eram iguais).",
+  ] },
   { id: "2026-12-03-parcelar", date: "2026-12-03", title: "Parcelar na edição", items: [
     "💳 Agora dá para parcelar um lançamento que já existe: abra, marque “Parcelado” e escolha as vezes.",
   ] },
