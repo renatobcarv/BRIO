@@ -66,6 +66,15 @@ export async function saveInstallments(input: z.infer<typeof Tx> & { n: number; 
   if (error) throw new Error(/inst_/.test(error.message) ? "Rode a migração 20261119000000_parcelas.sql no Supabase." : error.message);
   done();
 }
+/** Transforma um lançamento que já existe numa compra parcelada (cria as parcelas e apaga o original). */
+export async function convertToInstallments(id: string, input: z.infer<typeof Tx> & { n: number; mode: "total" | "parcela" }) {
+  const tid = z.string().uuid().parse(id);
+  await saveInstallments(input);
+  const sb = await createClient();
+  const { error } = await sb.from("finance_items").delete().eq("id", tid);
+  if (error) throw new Error(error.message);
+  done();
+}
 /** Apaga as parcelas desta compra a partir de uma (inclusive) — ex.: quitou antes. */
 export async function deleteInstallmentsFrom(group: string, fromNo: number) {
   const sb = await createClient();

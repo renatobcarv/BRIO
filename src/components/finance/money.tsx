@@ -1,7 +1,7 @@
 "use client";
 import { OpenFinance } from "./open-finance";
 import { useMemo, useState, useTransition } from "react";
-import { deleteInstallmentsFrom, deleteRow, generateRecurring, saveInstallments, saveRule, saveTx, setPaid } from "@/app/(app)/financas/actions";
+import { convertToInstallments, deleteInstallmentsFrom, deleteRow, generateRecurring, saveInstallments, saveRule, saveTx, setPaid } from "@/app/(app)/financas/actions";
 import { ruleKey } from "@/lib/fin-rules";
 import { RulesManager } from "./rules";
 import { plan as planInst } from "@/lib/installments";
@@ -43,7 +43,9 @@ export function TxForm({ tx, month, cats, onDone }: { tx?: Tx; month: string; ca
   const kind = type === "receita" ? "receita" : cat?.kind === "fixo" ? "fixo" : "variavel";
   const save = () => start(async () => {
     const base = { kind: kind as "receita" | "fixo" | "variavel", name: f.name, amount: n(f.amount), category: f.category || (type === "receita" ? "extra" : "outros"), date: f.date, paid: f.paid, recurring: inst.on ? false : f.recurring, note: f.note };
-    try { if (inst.on && !tx) await saveInstallments({ ...base, n: Math.round(+inst.n), mode: inst.mode }); else await saveTx(base, tx?.id);
+    try { if (inst.on && !tx) await saveInstallments({ ...base, n: Math.round(+inst.n), mode: inst.mode });
+      else if (inst.on && tx && !tx.inst_group) await convertToInstallments(tx.id, { ...base, n: Math.round(+inst.n), mode: inst.mode });
+      else await saveTx(base, tx?.id);
       if (changedCat && learn.on && learn.match.trim().length >= 2) await saveRule({ match: learn.match, category: base.category, kind: base.kind });
       onDone(); }
     catch (e) { setErr((e as Error).message); }
@@ -79,7 +81,7 @@ export function TxForm({ tx, month, cats, onDone }: { tx?: Tx; month: string; ca
           <button className="text-xs text-[#ff6961] underline mt-2" disabled={pending} onClick={() => { if (confirm(`Apagar a parcela ${tx.inst_no} e as seguintes? (ex.: quitou antes)`)) start(async () => { await deleteInstallmentsFrom(tx.inst_group!, tx.inst_no!); onDone(); }); }}>Apagar esta e as próximas parcelas</button>
         </div>
       )}
-      {!tx && type === "despesa" && (
+      {(!tx || !tx.inst_group) && type === "despesa" && (
         <div className="rounded-[8px] border p-3 grid gap-3" style={{ borderColor: inst.on ? A + "66" : "rgba(255,255,255,.08)", background: inst.on ? A + "0d" : "transparent" }}>
           <label className="flex items-center gap-3 min-h-10"><input type="checkbox" className="h-5 w-5 accent-[#ffb21e]" checked={inst.on} onChange={(e) => setInst({ ...inst, on: e.target.checked })} />
             <span>💳 Parcelado</span></label>
@@ -93,6 +95,7 @@ export function TxForm({ tx, month, cats, onDone }: { tx?: Tx; month: string; ca
               <b className="num">{preview.length}× de {brl(preview.at(-1)!.amount)}</b>{preview[0].amount !== preview.at(-1)!.amount ? <span className="text-muted"> (1ª {brl(preview[0].amount)})</span> : null}
               <span className="text-muted"> · total <b className="num text-ink">{brl(preview.reduce((a, x) => a + x.amount, 0))}</b> · última em {monthLabel(preview.at(-1)!.date.slice(0, 7) + "-01")}</span></p>}
             <p className="text-[11px] text-faint">Uma linha por mês. A 1ª segue o “Pago/A pagar”; as outras ficam “A pagar”.</p>
+            {tx && <p className="text-[11px]" style={{ color: A }}>Este lançamento vira a 1ª parcela, a partir da data dele.</p>}
           </>}
         </div>
       )}
@@ -112,7 +115,7 @@ export function TxForm({ tx, month, cats, onDone }: { tx?: Tx; month: string; ca
       <Field label="Observação"><input className="field" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="Opcional" /></Field>
       <div className="flex gap-2">
         {tx && <button className="btn text-muted" disabled={pending} onClick={() => { if (confirm(`Excluir “${tx.name}”?`)) start(async () => { await deleteRow("finance_items", tx.id); onDone(); }); }}>Excluir</button>}
-        <button className="btn btn-accent flex-1" disabled={pending || !n(f.amount) || !f.name.trim()} onClick={save}>{pending ? "Salvando…" : tx ? "Salvar" : inst.on && preview ? `Lançar ${preview.length} parcelas` : "Adicionar"}</button>
+        <button className="btn btn-accent flex-1" disabled={pending || !n(f.amount) || !f.name.trim()} onClick={save}>{pending ? "Salvando…" : inst.on && preview ? `${tx ? "Parcelar em" : "Lançar"} ${preview.length} parcelas` : tx ? "Salvar" : "Adicionar"}</button>
       </div>
     </div>
   );

@@ -1,6 +1,9 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-03-parcelar", date: "2026-12-03", title: "Parcelar na edição", items: [
+    "💳 Agora dá para parcelar um lançamento que já existe: abra, marque “Parcelado” e escolha as vezes.",
+  ] },
   { id: "2026-12-03-meta-medalha", date: "2026-12-03", title: "Sua próxima medalha", items: [
     "🎯 No Início e no Status: a medalha mais perto de sair, com barra de progresso e quanto falta.",
     "📌 Fixe a medalha que você quer perseguir como sua meta, ou escolha outra na lista.",
