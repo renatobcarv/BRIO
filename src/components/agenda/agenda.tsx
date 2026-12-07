@@ -46,6 +46,7 @@ export function Agenda({ today, month, events, ready, feed, google, gEvents = []
   const [form, setForm] = useState<null | Partial<CalEvent>>(null);
   const [conn, setConn] = useState(!!google?.flash);
   const [view, setView] = useState<"dia" | "semana" | "mes">("semana");
+  const [weekMode, setWeekMode] = useState<"grade" | "blocos">("grade");
   const now = useNow();
   const y = +month.slice(0, 4), mo = +month.slice(5, 7);
   const prev = `${mo === 1 ? y - 1 : y}-${String(mo === 1 ? 12 : mo - 1).padStart(2, "0")}`, next = `${mo === 12 ? y + 1 : y}-${String(mo === 12 ? 1 : mo + 1).padStart(2, "0")}`;
@@ -117,12 +118,16 @@ export function Agenda({ today, month, events, ready, feed, google, gEvents = []
         onEvent={(e) => setForm(e)} onEmpty={(m) => openAt(sel, m)} onAdd={() => openAt(sel)} />}
 
       {view === "semana" && <div className="span-all">
-        <p className="mb-2 text-sm text-muted">Semana de <b className="text-ink">{br(weekStart)}</b> a <b className="text-ink">{br(add(weekStart, 6))}</b></p>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-muted">Semana de <b className="text-ink">{br(weekStart)}</b> a <b className="text-ink">{br(add(weekStart, 6))}</b></p>
+          <div className="inline-flex gap-1 rounded-[8px] border border-white/[.06] bg-white/[.04] p-1">
+            {(["grade", "blocos"] as const).map((m) => <button key={m} onClick={() => setWeekMode(m)} className={`min-h-8 rounded-lg px-3 text-[13px] ${weekMode === m ? "bg-white/[.1] text-ink" : "text-muted"}`}>{m === "grade" ? "🗓️ Grade de horários" : "🧱 Blocos do dia"}</button>)}
+          </div>
+        </div>
         <WeekPlanner start={weekStart} today={today} events={events} gEvents={gEvents} cat={CAT} habits={habits} checks={checks} xp={xp}
-          onEvent={(e) => setForm(e)} onAdd={(d) => openAt(d)} />
-        <details className="mt-4"><summary className="cursor-pointer text-sm text-muted">Ver a semana em linha do tempo (horários)</summary>
-          <div className="mt-3"><WeekGrid start={weekStart} today={today} nowMin={nowMin} blocksOf={blocksOf} allDayOf={allDay}
-            onDay={(d) => { setSel(d); setView("dia"); }} onEvent={(e) => setForm(e)} /></div></details>
+          onEvent={(e) => setForm(e)} onAdd={(d) => openAt(d)}
+          board={weekMode === "grade" ? <WeekGrid start={weekStart} today={today} nowMin={nowMin} blocksOf={blocksOf} allDayOf={allDay}
+            onDay={(d) => { setSel(d); setView("dia"); }} onEvent={(e) => setForm(e)} onEmpty={(d, m) => openAt(d, m)} /> : undefined} />
       </div>}
 
       {view === "mes" && (
@@ -223,33 +228,52 @@ function DayTimeline({ date, today, nowMin, blocks, allDay, gAllDay, onEvent, on
   );
 }
 
-function WeekGrid({ start, today, nowMin, blocksOf, allDayOf, onDay, onEvent }: { start: string; today: string; nowMin: number | null; blocksOf: (d: string) => Block[]; allDayOf: (d: string) => CalEvent[]; onDay: (d: string) => void; onEvent: (e: CalEvent) => void }) {
-  const days = Array.from({ length: 7 }, (_, i) => add(start, i)), F = 6, T = 23, P = 26;
+/** Cores vivas para a grade da semana (estilo Google Agenda), uma por área. */
+const VIVID: Record<string, string> = { pessoal: "#5e5ce6", espiritual: "#ff9f0a", campo: "#30b0c7", treino: "#34c759", financas: "#00a86b", trabalho: "#0a84ff", familia: "#ff375f" };
+function WeekGrid({ start, today, nowMin, blocksOf, allDayOf, onDay, onEvent, onEmpty }: { start: string; today: string; nowMin: number | null; blocksOf: (d: string) => Block[]; allDayOf: (d: string) => CalEvent[]; onDay: (d: string) => void; onEvent: (e: CalEvent) => void; onEmpty?: (d: string, min: number) => void }) {
+  const days = Array.from({ length: 7 }, (_, i) => add(start, i)), F = 6, T = 24, P = 52;
+  const colorOf = (b: Block) => (b.routine ? "#3a3a3f" : b.g ? "#bf5af2" : VIVID[b.e?.category ?? ""] ?? b.color);
   return (
-    <section className="glass rise p-3 overflow-hidden">
-      <div className="grid grid-cols-[1.75rem_repeat(7,minmax(0,1fr))] gap-x-1">
-        <span />
-        {days.map((d) => (
-          <button key={d} onClick={() => onDay(d)} className="text-center pb-1">
-            <span className="block text-[10px] text-muted">{WD[new Date(d + "T12:00:00Z").getUTCDay()].slice(0, 3)}</span>
-            <span className={`block num text-sm ${d === today ? "text-[#f5f5f7] font-bold" : ""}`}>{+d.slice(8)}</span>
-            <span className="block h-1.5">{allDayOf(d).length > 0 && <i className="inline-block h-1.5 w-1.5 rounded-full bg-[#ffffff]" />}</span>
-          </button>
-        ))}
-        <div className="relative" style={{ height: (T - F) * P }}>{Array.from({ length: T - F }, (_, i) => <span key={i} className="absolute right-0 text-[9px] num text-faint -translate-y-1/2" style={{ top: i * P }}>{F + i}</span>)}</div>
-        {days.map((d) => (
-          <div key={d} className="relative rounded-lg" style={{ height: (T - F) * P, background: d === today ? "rgba(245,245,247,.06)" : "rgba(255,255,255,.02)" }}>
-            {Array.from({ length: T - F }, (_, i) => <span key={i} className="absolute inset-x-0 border-t border-white/[.05]" style={{ top: i * P }} />)}
-            {lanes(blocksOf(d).filter((b) => !b.routine)).map((b) => {
-              const top = Math.max(0, (b.start / 60 - F) * P), h = Math.max(10, ((b.end - b.start) / 60) * P - 1);
-              return <button key={b.key} onClick={() => (b.e ? onEvent(b.e) : onDay(d))} className="absolute rounded-md overflow-hidden text-[8px] leading-tight text-left px-0.5"
-                style={{ top, height: h, left: `${(b.lane / b.lanes) * 100}%`, width: `${100 / b.lanes}%`, background: b.color + "55", borderLeft: `2px solid ${b.color}` }}>{h > 18 ? b.title : ""}</button>;
-            })}
-            {d === today && nowMin != null && <span className="absolute inset-x-0 h-[2px] bg-[#ff453a] z-10" style={{ top: (nowMin / 60 - F) * P }} />}
+    <section className="glass rise overflow-hidden p-0">
+      <div className="max-h-[78vh] overflow-auto">
+        <div className="min-w-[760px]">
+          {/* Cabeçalho fixo: dias e eventos de dia inteiro */}
+          <div className="sticky top-0 z-20 grid grid-cols-[3rem_repeat(7,minmax(0,1fr))] border-b border-white/10 bg-[#0c0c0f]">
+            <span className="self-end pb-1 text-center text-[9px] text-faint">GMT-3</span>
+            {days.map((d) => { const isT = d === today, ad = allDayOf(d); return (
+              <div key={d} className="border-l border-white/5 px-1 pb-1.5 pt-2 text-center">
+                <button onClick={() => onDay(d)} className="mx-auto block">
+                  <span className={`block text-[10px] font-semibold uppercase tracking-wider ${isT ? "text-[#0a84ff]" : "text-muted"}`}>{WD[new Date(d + "T12:00:00Z").getUTCDay()].slice(0, 3)}.</span>
+                  <span className={`mx-auto mt-0.5 grid h-9 w-9 place-items-center rounded-full num text-xl ${isT ? "bg-[#0a84ff] font-bold text-white" : ""}`}>{+d.slice(8)}</span>
+                </button>
+                <div className="mt-1 space-y-0.5">{ad.slice(0, 3).map((e) => <button key={e.id} onClick={() => onEvent(e)} className="block w-full truncate rounded px-1 py-0.5 text-left text-[10.5px] font-semibold text-white" style={{ background: VIVID[e.category] ?? "#5e5ce6" }}>{e.title}</button>)}
+                  {ad.length > 3 && <span className="text-[10px] text-muted">+{ad.length - 3}</span>}</div>
+              </div>); })}
           </div>
-        ))}
+          {/* Grade de horas */}
+          <div className="relative grid grid-cols-[3rem_repeat(7,minmax(0,1fr))]">
+            <div className="relative" style={{ height: (T - F) * P }}>{Array.from({ length: T - F }, (_, i) => <span key={i} className="absolute right-1.5 -translate-y-1/2 num text-[10px] text-faint" style={{ top: i * P }}>{i ? `${String(F + i).padStart(2, "0")}:00` : ""}</span>)}</div>
+            {days.map((d) => (
+              <div key={d} className="relative border-l border-white/5" style={{ height: (T - F) * P, background: d === today ? "rgba(10,132,255,.05)" : undefined }}
+                onClick={(ev) => { if (ev.target !== ev.currentTarget || !onEmpty) return; const r = ev.currentTarget.getBoundingClientRect(); onEmpty(d, Math.floor(((ev.clientY - r.top) / P) * 2) * 30 + F * 60); }}>
+                {Array.from({ length: T - F }, (_, i) => <span key={i} className="pointer-events-none absolute inset-x-0 border-t border-white/[.07]" style={{ top: i * P }} />)}
+                {lanes(blocksOf(d)).map((b) => {
+                  const top = Math.max(0, (b.start / 60 - F) * P), h = Math.max(18, ((b.end - b.start) / 60) * P - 2), c = colorOf(b);
+                  return (
+                    <button key={b.key} onClick={() => (b.e ? onEvent(b.e) : onDay(d))} title={`${b.title} · ${fmtMin(b.start)}–${fmtMin(b.end)}`}
+                      className="absolute overflow-hidden rounded-md px-1.5 py-0.5 text-left shadow-[0_1px_0_rgba(0,0,0,.4)] transition hover:z-10 hover:brightness-110"
+                      style={{ top: top + 1, height: h, left: `calc(${(b.lane / b.lanes) * 100}% + 2px)`, width: `calc(${100 / b.lanes}% - 4px)`, background: b.routine ? "rgba(255,255,255,.06)" : c, border: b.routine ? "1px dashed rgba(48,209,88,.5)" : undefined, color: b.routine ? "rgba(255,255,255,.7)" : "#fff", opacity: b.e?.done ? 0.55 : 1 }}>
+                      <span className={`block truncate text-[11px] font-semibold leading-tight ${b.e?.done ? "line-through" : ""}`}>{b.title}</span>
+                      {h > 30 && <span className="block truncate text-[10px] leading-tight opacity-85">{fmtMin(b.start)} – {fmtMin(b.end)}</span>}
+                    </button>);
+                })}
+                {d === today && nowMin != null && nowMin >= F * 60 && <span className="pointer-events-none absolute inset-x-0 z-10 h-[2px] bg-[#ff453a]" style={{ top: (nowMin / 60 - F) * P }}><i className="absolute -left-1 -top-[5px] h-3 w-3 rounded-full bg-[#ff453a]" /></span>}
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
-      <p className="text-[11px] text-faint mt-2">Toque num dia para abrir a linha do tempo.</p>
+      <p className="px-3 py-2 text-[11px] text-faint">Toque num espaço vazio para criar um bloco naquele horário · toque no dia para abrir a linha do tempo.</p>
     </section>
   );
 }

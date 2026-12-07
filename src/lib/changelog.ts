@@ -5,6 +5,7 @@ export const UPDATES: Update[] = [
     "A agenda abre na semana: 7 blocos, um por dia, com o que estava planejado e o que foi feito (com XP).",
     "Marque compromissos como feitos direto no bloco do dia e adicione blocos em qualquer dia.",
     "Hábitos da semana em grade: marque e desmarque cada dia ali mesmo, com o total da semana e o % de cada dia.",
+    "🗓️ Grade de horários no estilo Google Agenda: blocos coloridos com título e horário, eixo de horas, linha do agora e toque no vazio para criar.",
     "Placar e revisão da semana: XP, % de hábitos, compromissos feitos, dias perfeitos, dia mais forte, onde foi sua energia e o que você mais fez.",
   ] },
   { id: "2026-12-03-investir", date: "2026-12-03", title: "Lançamento do tipo Investir", items: [

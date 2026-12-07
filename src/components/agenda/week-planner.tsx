@@ -17,9 +17,9 @@ const A = "#ffb21e", G = "#30d158";
  * Planejador da semana (time blocking + revisão semanal): cada dia é um bloco com o que estava planejado e o que foi feito;
  * embaixo, a grade de hábitos da semana (marcar/desmarcar ali) e a revisão com números da semana.
  */
-export function WeekPlanner({ start, today, events, gEvents, cat, habits, checks, xp, onEvent, onAdd }: {
+export function WeekPlanner({ start, today, events, gEvents, cat, habits, checks, xp, onEvent, onAdd, board }: {
   start: string; today: string; events: CalEvent[]; gEvents: GEv[]; cat: Record<string, { label: string; color: string; e: string }>;
-  habits: Habit[]; checks: string[]; xp: Xp[]; onEvent: (e: CalEvent) => void; onAdd: (d: string) => void;
+  habits: Habit[]; checks: string[]; xp: Xp[]; onEvent: (e: CalEvent) => void; onAdd: (d: string) => void; board?: React.ReactNode;
 }) {
   const days = Array.from({ length: 7 }, (_, i) => add(start, i));
   const [, start2] = useTransition();
@@ -52,8 +52,9 @@ export function WeekPlanner({ start, today, events, gEvents, cat, habits, checks
           <div key={l} className="rounded-xl bg-white/[.04] p-2.5"><p className="text-[10px] font-bold uppercase tracking-wider text-muted">{l}</p><p className="font-display text-xl" style={{ color: c }}>{v}</p></div>))}
       </section>
 
+      {board}
       {/* Blocos dia a dia */}
-      <section className="-mx-4 overflow-x-auto px-4 pb-2 lg:mx-0 lg:px-0">
+      {!board && <section className="-mx-4 overflow-x-auto px-4 pb-2 lg:mx-0 lg:px-0">
         <div className="grid min-w-[1120px] grid-cols-7 gap-2 lg:min-w-0">
           {days.map((d, i) => {
             const isToday = d === today, past = d < today, evs = [...(evBy.get(d) ?? [])].sort((a, b) => (a.start_time ?? "").localeCompare(b.start_time ?? "")), gs = gBy.get(d) ?? [];
@@ -92,7 +93,7 @@ export function WeekPlanner({ start, today, events, gEvents, cat, habits, checks
               </div>);
           })}
         </div>
-      </section>
+      </section>}
 
       {/* Hábitos da semana */}
       {habits.length > 0 && (
