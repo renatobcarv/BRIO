@@ -30,7 +30,7 @@ export default async function Status({ searchParams }: { searchParams: Promise<{
   const handle = (user?.email?.split("@")[0] ?? "brio").toLowerCase();
   const full = true; // projeto aberto: perfil completo para todas as contas
   const pet = !full ? null : g.pet as { name: string; species: string; stage: { key: string; name: string } } | null;
-  const avatar = pet ? `/mascotes/${pet.species}/${pet.stage.key}.webp` : meta.avatar_url || "/pantera/sentada.webp";
+  const avatar = pet ? `/mascotes/${(await import("@/lib/pet")).artKey(pet.species)}/${pet.stage.key}.webp` : meta.avatar_url || "/pantera/sentada.webp";
   const done = g.achievements.filter((a) => a.done), streak = (() => { let n = 0; for (let i = g.week.length - 1; i >= 0 && g.week[i].xp > 0; i--) n++; return n; })();
   const nextRank = RANKS.find((r) => r.min > g.level);
   const it = g.items, rare = [...done].sort((a, b) => ["lendaria", "epica", "rara", "comum"].indexOf(a.rarity) - ["lendaria", "epica", "rara", "comum"].indexOf(b.rarity)).slice(0, 6);

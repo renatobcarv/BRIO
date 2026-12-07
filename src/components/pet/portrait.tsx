@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { speciesOf, type PetStage } from "@/lib/pet";
+import { artKey, speciesOf, type PetStage } from "@/lib/pet";
 
 export function PetPortrait({ species, stage, size, alt = "", className = "", adventure = false }: {
   species: string;
@@ -9,8 +9,8 @@ export function PetPortrait({ species, stage, size, alt = "", className = "", ad
   className?: string;
   adventure?: boolean;
 }) {
-  const key = speciesOf(species).key;
+  const sp = speciesOf(species), key = artKey(sp.key);
   const src = adventure ? `/mascotes/aventura/${key}.webp` : `/mascotes/${key}/${stage.key}.webp`;
   return <Image src={src} alt={alt}
-    width={size} height={size} unoptimized className={`shrink-0 object-contain ${className}`} />;
+    width={size} height={size} unoptimized className={`shrink-0 object-contain ${className}`} style={sp.tint ? { filter: sp.tint } : undefined} />;
 }

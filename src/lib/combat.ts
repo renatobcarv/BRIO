@@ -464,7 +464,7 @@ export function boonOffers(s: State): string[] {
 export const chestCost = (s: State, d: Dungeon) => Math.round((6 + d.gold * 0.1) * Math.pow(1.45, s.run.chests) * ((s.mods?.meta ?? []).includes("bau-") ? 0.85 : 1));
 export const xpToNext = (s: State) => xpNeed(s.run.lv);
 function gainXp(s: State, d: Dungeon, boss: boolean, ev: Ev[]) {
-  const depth = isAbyssId(d.id) ? d.id - 100 + Math.floor(s.room / 3) : d.id > 200 ? (d.id - 200) * 1.5 : d.id, greed = 1 + 0.05 * s.run.greed;
+  const depth = isAbyssId(d.id) ? d.id - 100 + Math.floor(s.room / 3) : d.id > 200 ? ((d.id - 200) % 20) * 1.5 : d.id, greed = 1 + 0.05 * s.run.greed;
   const xp = Math.round((boss ? 34 : 16) * (1 + depth * 0.2) * greed * ((s.mods?.meta ?? []).includes("xp+") ? 1.25 : 1));
   const g = Math.round(d.gold * (boss ? 0.3 : 0.15) * greed * Math.pow(1.4, count(s, "ouro")));
   s.gold += g; s.run.xp += xp; ev.push({ k: "xp", v: xp }, { k: "gold", v: g });

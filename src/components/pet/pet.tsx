@@ -93,7 +93,7 @@ export function PetPage({ p, ready, draws, month, today, hud }: { p: PetView | n
     setSpin({ species: rr.species, duplicate: rr.duplicate }); // a roleta revela quando parar
   });
   const m = p ? MOOD[p.mood] ?? MOOD.satisfeito : null, hungry = p ? p.mood === "faminto" || p.mood === "com fome" : false;
-  const chance = (k: string) => { const s = speciesOf(k); const tot = Object.values(RARITY).reduce((a, r) => a + r.weight, 0); return (RARITY[s.rarity].weight / SPECIES.filter((x) => x.rarity === s.rarity).length / tot) * 100; };
+  const chance = (k: string) => { const s = speciesOf(k); const tot = Object.values(RARITY).reduce((a, r) => a + r.weight, 0); return s.exclusive ? 0 : (RARITY[s.rarity].weight / SPECIES.filter((x) => x.rarity === s.rarity && !x.exclusive).length / tot) * 100; };
 
   return (
     <div className="grid gap-4">
@@ -149,7 +149,7 @@ export function PetPage({ p, ready, draws, month, today, hud }: { p: PetView | n
               className={`relative text-center border rounded-[8px] p-3 transition-colors ${active ? "border-[#ffb21e] bg-[#ffb21e10]" : has ? "border-white/10 hover:border-white/30" : "border-white/[.05]"}`}>
               <PetPortrait species={s.key} stage={active && p ? p.stage : STAGES[0]} size={64} className={`mx-auto ${has ? "" : "brightness-[.17] grayscale"}`} />
               <span className="block text-[13px] font-semibold mt-2">{has ? s.name : "???"}</span>
-              <span className="block text-[10px] font-mono mt-0.5" style={{ color: r.color }}>{r.label} · {chance(s.key).toFixed(1).replace(".", ",")}%</span>
+              <span className="block text-[10px] font-mono mt-0.5" style={{ color: r.color }}>{r.label} · {s.exclusive ? "Só em eventos" : `${chance(s.key).toFixed(1).replace(".", ",")}%`}</span>
               {active && <span className="absolute top-1.5 right-1.5 text-[9px] uppercase tracking-wider text-[#ffb21e]">ativo</span>}
             </button>); })}
         </div>

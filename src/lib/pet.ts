@@ -74,7 +74,7 @@ export const RARITY: Record<Rarity, { label: string; color: string; weight: numb
   comum: { label: "Comum", color: "#a1a1a6", weight: 52 }, incomum: { label: "Incomum", color: "#5ac8fa", weight: 28 }, raro: { label: "Raro", color: "#ffb21e", weight: 13 },
   epico: { label: "Épico", color: "#ff2d55", weight: 5.5 }, lendario: { label: "Lendário", color: "#ff2800", weight: 1.5 },
 };
-export const SPECIES: { key: string; name: string; glyph: string; rarity: Rarity; trait: string }[] = [
+export const SPECIES: { key: string; name: string; glyph: string; rarity: Rarity; trait: string; exclusive?: boolean; base?: string; tint?: string }[] = [
   { key: "lobo", name: "Lobo", glyph: "🐺", rarity: "comum", trait: "Leal à matilha: constância diária." },
   { key: "coruja", name: "Coruja", glyph: "🦉", rarity: "comum", trait: "Sabedoria noturna: ama estudo." },
   { key: "urso", name: "Urso", glyph: "🐻", rarity: "comum", trait: "Força bruta e paciência." },
@@ -89,11 +89,21 @@ export const SPECIES: { key: string; name: string; glyph: string; rarity: Rarity
   { key: "grifo", name: "Grifo", glyph: "🪽", rarity: "epico", trait: "Guarda seu ninho acima das nuvens." },
   { key: "genbu", name: "Genbu", glyph: "🐢", rarity: "epico", trait: "Tartaruga celestial de cauda serpentina que guarda as águas profundas." },
   { key: "dragao", name: "Dragão", glyph: "🐉", rarity: "lendario", trait: "O mais raro. Poder acumulado." },
+  // Exclusivos de eventos: não saem no sorteio comum (usam a arte da espécie base com outra cor até ganharem arte própria).
+  { key: "lobo-dourado", name: "Lobo Dourado", glyph: "🐺", rarity: "lendario", trait: "Só nasce de um ovo de evento. A matilha segue o brilho dele.", exclusive: true, base: "lobo", tint: "sepia(1) saturate(3.2) hue-rotate(-8deg) brightness(1.15)" },
+  { key: "leao-branco", name: "Leão Branco", glyph: "🦁", rarity: "lendario", trait: "Só nasce de um ovo de evento. Coragem que não precisa rugir.", exclusive: true, base: "leao", tint: "grayscale(1) brightness(1.45) contrast(1.05)" },
+  { key: "pantera-rubi", name: "Pantera Rubi", glyph: "🐆", rarity: "lendario", trait: "Só nasce de um ovo de evento. Caça em silêncio, brilha no escuro.", exclusive: true, base: "pantera", tint: "sepia(.6) hue-rotate(-50deg) saturate(3) brightness(1.1)" },
+  { key: "dragao-celeste", name: "Dragão Celeste", glyph: "🐉", rarity: "lendario", trait: "Só nasce de um ovo de evento. Voa onde o fogo vira céu.", exclusive: true, base: "dragao", tint: "hue-rotate(170deg) saturate(1.5) brightness(1.1)" },
 ];
+/** Só as espécies do sorteio comum (sem as exclusivas de evento). */
+export const SPECIES_POOL = SPECIES.filter((s) => !s.exclusive);
+/** Pasta da arte da espécie (exclusivas usam a da espécie base). */
+export const artKey = (k: string) => { const s = SPECIES.find((x) => x.key === k); return s?.base ?? s?.key ?? "pantera"; };
 export const speciesOf = (k: string) => SPECIES.find((s) => s.key === k) ?? SPECIES.find((s) => s.key === "pantera")!;
 export const DRAWS_PER_MONTH = 5;
 /** Sorteio ponderado pela raridade (r em [0,1)). */
 export function roll(r: number) {
+  const SPECIES = SPECIES_POOL;
   const total = SPECIES.reduce((a, s) => a + RARITY[s.rarity].weight / SPECIES.filter((x) => x.rarity === s.rarity).length, 0);
   let acc = 0;
   for (const s of SPECIES) { acc += RARITY[s.rarity].weight / SPECIES.filter((x) => x.rarity === s.rarity).length / total; if (r < acc) return s; }

@@ -1,6 +1,12 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-07-eventos", date: "2026-12-07", title: "Eventos semanais e mapas sem níveis", items: [
+    "🥚 Evento da semana: vencer um chefe pode chocar um ovo de mascote EXCLUSIVO (Lobo Dourado, Leão Branco, Pantera Rubi, Dragão Celeste), que não sai no sorteio.",
+    "💎 Relíquias lendárias que não existem na loja nem no saque comum, só durante o evento certo.",
+    "Heroico e Abismo fundo dobram as chances. O evento troca toda segunda.",
+    "🗺️ Sem escolha manual e sem níveis: o botão sorteia um mapa entre todos os cenários e só a dificuldade acompanha o seu poder.",
+  ] },
   { id: "2026-12-07-botao-unico", date: "2026-12-07", title: "Um botão só para as masmorras", items: [
     "⚔️ “Entrar na masmorra”: o BRIO escolhe a próxima entrada para você.",
     "Andares e mapas do Atlas se alternam; o mapa usa um do seu Atlas quando combina, ou gera um de graça.",

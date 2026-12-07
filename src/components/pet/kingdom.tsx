@@ -69,7 +69,7 @@ export function PetKingdom({ pet, today, hud }: {
   const [bond, setBond] = useState(EMPTY_BOND);
   const home = speciesOf(pet?.species ?? "pantera");
   const species = speciesOf(visit ?? home.key);
-  const habitat = HABITATS[species.key];
+  const habitat = HABITATS[species.base ?? species.key];
   const own = pet && species.key === home.key ? pet : null;
   const stage = own?.stage ?? STAGES[0];
   const exploring = Boolean(own && away);

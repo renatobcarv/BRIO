@@ -4,7 +4,7 @@ import { ANGELS, beastOfWeek, type BeastId } from "./bestiary.ts";
 
 export type Tier = "comum" | "raro" | "epico" | "lendario";
 /** source: "conquista" (from = id da conquista) ou "saque" (cai das feras e pode ser comprado na loja). */
-export type Gear = { id: string; name: string; slot: Attr; tier: Tier; pct: number; from: string; how: string; lore: string; source: "conquista" | "saque" };
+export type Gear = { id: string; name: string; slot: Attr; tier: Tier; pct: number; from: string; how: string; lore: string; source: "conquista" | "saque" | "evento" };
 export const TIER: Record<Tier, { label: string; color: string; pct: number }> = {
   comum: { label: "Comum", color: "#9ea3aa", pct: 4 }, raro: { label: "Raro", color: "#f5f5f7", pct: 6 },
   epico: { label: "Épico", color: "#ff9f0a", pct: 8 }, lendario: { label: "Lendário", color: "#ffb21e", pct: 10 },
@@ -127,6 +127,15 @@ export const GEAR: Gear[] = [
   d("escama-draco", "Escama do Draco", "disciplina", "lendario", "Forjada no coração do vulcão."),
   d("olho-magma", "Olho de Magma", "sabedoria", "lendario", "Vê o que o calor esconde."),
   d("brasa-coracao", "Brasa do Coração", "ordem", "lendario", "Aquece quem chega e afasta quem ameaça."),
+  // Relíquias de evento: só caem durante eventos semanais. Não saem na loja nem no saque comum.
+  ...([
+    ["reliquia-aurora", "Relíquia da Aurora", "disciplina", "Quem acorda cedo encontra o que os outros perderam."],
+    ["reliquia-eclipse", "Relíquia do Eclipse", "forca", "Brilha justamente quando tudo escurece."],
+    ["reliquia-pacto", "Relíquia do Pacto", "ordem", "Palavra dada, palavra cumprida."],
+    ["reliquia-mare", "Relíquia da Maré", "sabedoria", "Sabe a hora de avançar e a de esperar."],
+    ["reliquia-coroa", "Coroa do Caçador", "servico", "Honra de quem provê para os seus."],
+    ["reliquia-ancora", "Âncora Imóvel", "vigor", "Nenhuma tempestade arranca."],
+  ] as const).map(([id, name, slot, lore]): Gear => ({ id, name, slot, tier: "lendario", pct: TIER.lendario.pct, from: "", how: "Só em eventos", lore, source: "evento" })),
 ];
 
 /** Itens que cada andar pode largar no fim (chefe vencido), do mais comum ao mais raro. */
@@ -209,7 +218,7 @@ export function economy(ks: Kill[], achievementsDone: Iterable<string>, w: Walle
     const dup = owned.has(it.id); drops.push({ date: k.date, beast: k.beast, item: it.id, dup });
     if (dup) earned += Math.round(PRICE[it.tier] / 3); else owned.set(it.id, "saque");
   }
-  for (const id of w.bought ?? []) { const it = gearById(id); if (it && buyable(it) && !owned.has(id)) owned.set(id, "loja"); }
+  for (const id of w.bought ?? []) { const it = gearById(id); if (it && (buyable(it) || it.source === "evento") && !owned.has(id)) owned.set(id, "loja"); }
   const levels: Record<string, number> = {};
   for (const [id, lv] of Object.entries(w.levels ?? {})) if (owned.has(id)) levels[id] = Math.max(1, Math.min(MAX_LEVEL, Math.floor(Number(lv) || 1)));
   return { owned, levels, earned, gold: Math.max(0, earned - Math.max(0, Number(w.spent) || 0)), drops: drops.reverse() };

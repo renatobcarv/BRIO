@@ -25,7 +25,7 @@ import { ambientStart, ambientStop, bossMusicRage, bossMusicStart, bossMusicStop
 import { DungeonMap } from "./dungeon-map";
 import { Dash } from "./dash";
 import type { DashApi, DashConfig } from "@/game/dungeon-dash";
-import { speciesOf } from "@/lib/pet";
+import { artKey, speciesOf } from "@/lib/pet";
 import { PetWithGear, type WornGear } from "./gear-on-pet";
 
 const SKILL_NAME: Record<string, string> = { investida: "investida", nova: "explosão", projeteis: "projéteis", laminas: "lâminas", raio: "raio" };
@@ -84,7 +84,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
   const lineTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const speak = (t: string) => { setLine({ t, id: ++popId.current }); if (lineTimer.current) clearTimeout(lineTimer.current); lineTimer.current = setTimeout(() => setLine(null), 2600); };
   const zoom = useAnimationControls();
-  const [result, setResult] = useState<null | { win: boolean; gold: number; essence: number; drop: { id: string; name: string; tier: string } | null; error?: string; missions?: { icon: string; text: string; gold: number }[]; silver?: number; runLv?: number; atlasLoot?: { maps: number; orbs: Record<string, number>; tierUp: boolean } | null }>(null);
+  const [result, setResult] = useState<null | { win: boolean; gold: number; essence: number; drop: { id: string; name: string; tier: string } | null; error?: string; missions?: { icon: string; text: string; gold: number }[]; silver?: number; runLv?: number; rare?: { egg?: { species: string; name: string; duplicate: boolean }; relic?: { id: string; name: string } } | null; atlasLoot?: { maps: number; orbs: Record<string, number>; tierUp: boolean } | null }>(null);
   const shake = useAnimationControls(), reduce = useReducedMotion();
   const popId = useRef(0);
   const [mounted, setMounted] = useState(false);
@@ -100,7 +100,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
   const depthIdx = isAbyss ? Math.floor(s.room / 3) : 0;
   const dashCfg = useMemo<DashConfig>(() => ({
     density: (run.map?.mods.includes("horda") ? 2 : 1) * (isAbyss ? 1 + Math.min(1.5, depthIdx * 0.1) : 1), spaceSkill: run.dashSkill ?? "investida",
-    seed: (run.seed + depthIdx * 7919) >>> 0, floor: d.id, mapKind: mapKindFor(d.id, (run.seed + depthIdx * 7919) >>> 0), petUrl: `/mascotes/${speciesOf(pet.species).key}/${STAGES[run.stage].key}.webp`,
+    seed: (run.seed + depthIdx * 7919) >>> 0, floor: d.id, mapKind: mapKindFor(d.id, (run.seed + depthIdx * 7919) >>> 0), petUrl: `/mascotes/${artKey(speciesOf(pet.species).key)}/${STAGES[run.stage].key}.webp`,
     events: depthIdx === 0 ? evList.map((k) => ({ icon: EVENTS[k].icon })) : [], groundItem: depthIdx === 0 && groundItem(run.seed), roomText: ROOM_TEXT[d.id] ?? [],
     foeUrls: (isAbyss ? d.rooms.slice(depthIdx * 3, depthIdx * 3 + 3) : d.rooms).map((r) => `/bestiario/${r.beast}.webp`), bossIdx: isAbyss ? 2 : d.rooms.length - 1, minionUrl: `/bestiario/${d.rooms[0].beast}.webp`, minionUrls: [...new Set(DUNGEONS.filter((x) => x.id <= d.id).flatMap((x) => x.rooms.filter((r) => !r.boss).map((r) => r.beast)))].map((b) => `/bestiario/${b}.webp`),
     bridge: { onEncounter: () => { sfx("charge"); setEngaged(true); }, onPick: (k) => actRef.current(k as ChoiceKey), onSay: (t) => setSay(t), onMinion: () => sfx("hit"), onHurt: () => fieldRef.current("m"), onLoot: (k) => fieldRef.current(k), onObjective: (a, b) => { setObj({ done: a, total: b }); if (a > 0) sfx(a >= b ? "victory" : "heal"); }, onEvent: (i) => { sfx("step"); setEvOpen(i); } },
@@ -195,7 +195,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
     let r: Awaited<ReturnType<typeof finishDungeon>>;
     try { r = await finishDungeon(acts.current); }
     catch { setBusy(false); setSay("A conexão falhou ao guardar a masmorra. Toque em “Receber recompensa” para tentar de novo."); return; }
-    setResult(r.error ? { win: false, gold: 0, essence: 0, drop: null, error: r.error } : { win: !!r.win, gold: r.gold ?? 0, essence: r.essence ?? 0, drop: r.drop ?? null, missions: r.missions ?? [], silver: r.silver ?? 0, runLv: r.runLv ?? 1, atlasLoot: r.atlasLoot ?? null });
+    setResult(r.error ? { win: false, gold: 0, essence: 0, drop: null, error: r.error } : { win: !!r.win, gold: r.gold ?? 0, essence: r.essence ?? 0, drop: r.drop ?? null, missions: r.missions ?? [], silver: r.silver ?? 0, runLv: r.runLv ?? 1, atlasLoot: r.atlasLoot ?? null, rare: r.rare ?? null });
     if (r.win) victoryJingle(); else sfx("loss"); if (r.drop) setTimeout(() => sfx("loot"), 600);
     setBusy(false);
   };
@@ -220,12 +220,14 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
 
   if (!mounted) return null;
   const st = STAGES[run.stage];
+  // Mapas sorteados usam a arte do tema (andar) que caiu.
+  const artFloor = d.id > 200 ? (Math.floor((d.id - 200) / 20) || 1 + ((d.id - 200) % 12)) : d.id;
   return createPortal(
     <motion.div role="dialog" aria-modal aria-label={`Masmorra: ${d.name}`} className="fixed inset-0 isolate z-[90] flex flex-col overflow-hidden bg-[#09090c] text-white" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       {isAbyss
         ? <PixelBg key={heatName(abyssDepth(d.id - 100, s.room))} src={`/masmorra/abismo/${heatName(abyssDepth(d.id - 100, s.room)).toLowerCase()}.webp`} className="absolute inset-0 -z-20 h-full w-full object-cover opacity-60"
             fallback={<PixelBg src="/cards/masmorras/8.webp" className="absolute inset-0 -z-20 h-full w-full object-cover opacity-60" />} />
-        : <PixelBg src={`/cards/masmorras/${d.id}.webp`} className="absolute inset-0 -z-20 h-full w-full object-cover opacity-60" fallback={<Image src={`/cards/masmorras/${d.id}.webp`} fill alt="" unoptimized className="-z-20 object-cover opacity-60" />} />}
+        : <PixelBg src={`/cards/masmorras/${artFloor}.webp`} className="absolute inset-0 -z-20 h-full w-full object-cover opacity-60" fallback={<Image src={`/cards/masmorras/${artFloor}.webp`} fill alt="" unoptimized className="-z-20 object-cover opacity-60" />} />}
       <span aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(70%_60%_at_50%_45%,transparent,#000_85%),linear-gradient(180deg,#000a,#0000_30%,#000e)]" />
       <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 film-grain opacity-10" />
 
@@ -407,6 +409,8 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
                 <p className="mt-1 text-[16px] font-semibold">{result.drop.name}</p>
               </motion.div>)}
             {!result.error && <p className="mt-2 text-[13px]"><span className="text-[#64d2ff]">Run: nível {result.runLv}</span> · <span className="text-[#d6dce4]">🥈 +{result.silver} de Prata</span></p>}
+            {result.rare?.egg && <motion.div initial={{ scale: .6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", bounce: .5 }} className="mt-3 rounded-xl border border-[#ffd60a] bg-[#ffd60a22] px-3 py-3 text-center text-[14px] shadow-[0_0_30px_#ffd60a55]">🥚✨ <b>OVO RARO!</b> Nasceu um <b>{result.rare.egg.name}</b>, mascote exclusivo de evento.{result.rare.egg.duplicate ? " (Repetido: virou +300 de essência.)" : " Ative na sua coleção."}</motion.div>}
+            {result.rare?.relic && <motion.div initial={{ scale: .6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", bounce: .5, delay: .2 }} className="mt-3 rounded-xl border border-[#bf5af2] bg-[#bf5af222] px-3 py-3 text-center text-[14px] shadow-[0_0_30px_#bf5af255]">💎 <b>RELÍQUIA!</b> {result.rare.relic.name}: item lendário que não sai na loja nem no saque comum. Já está no seu arsenal.</motion.div>}
             {result.atlasLoot && <div className="mt-3 rounded-lg bg-[#bf5af218] px-3 py-2 text-[13px]">🗺️ O guardião derrubou <b>{result.atlasLoot.maps}</b> mapa(s){result.atlasLoot.tierUp ? " (um de tier acima!)" : ""}{Object.entries(result.atlasLoot.orbs).map(([k, n]) => ` · ${ORBS[k as keyof typeof ORBS].icon} ${n}`).join("")}</div>}
             {!!result.missions?.length && <div className="mt-4 space-y-1.5 text-left">{result.missions.map((m, i) => (
               <motion.p key={i} initial={{ x: -20, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: 0.8 + i * 0.2 }} className="flex items-center gap-2 rounded-lg bg-[#30d15818] px-3 py-2 text-[13px]">

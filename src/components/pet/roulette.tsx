@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { PetPortrait } from "./portrait";
-import { RARITY, SPECIES, STAGES } from "@/lib/pet";
+import { RARITY, SPECIES_POOL as SPECIES, STAGES } from "@/lib/pet";
 
 const W = 128, GAP = 8, WIN = 34; // largura do item, espaço, posição do vencedor na faixa
 /** Faixa com sorteio ponderado pela raridade (as raras aparecem menos, como na chance real). */

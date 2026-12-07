@@ -152,10 +152,9 @@ export async function startDungeon(id: number, mode: "normal" | "heroico" = "nor
   // Atlas: o mapa precisa estar no seu baú de mapas; ele é consumido ao entrar.
   let mapItem: import("@/lib/atlas").MapItem | undefined, atlasLeft: unknown;
   if (isMap) {
-    if (g.dungeon.best < 3) return { error: "O Atlas abre depois do andar 3." };
     const { EMPTY_ATLAS } = await import("@/lib/atlas"); const at = { ...EMPTY_ATLAS, ...((prefs0.atlas ?? {}) as object) } as typeof EMPTY_ATLAS;
     // "auto": mapa sorteado pelo botão único (não gasta mapa do Atlas).
-    if (mapId === "auto") mapItem = { id: `auto${Date.now().toString(36)}`, tier: id - 200, rarity: "normal", mods: [] };
+    if (mapId === "auto") mapItem = { id: `auto${Date.now().toString(36)}`, tier: (id - 200) % 20, rarity: "normal", mods: [] };
     else { mapItem = at.maps.find((m) => m.id === mapId && 200 + m.tier === id); if (!mapItem) return { error: "Esse mapa não está no seu Atlas." };
       atlasLeft = { ...at, maps: at.maps.filter((m) => m.id !== mapId) }; }
   }
@@ -192,7 +191,7 @@ export async function startDungeon(id: number, mode: "normal" | "heroico" = "nor
 }
 
 /** Sai da masmorra: refaz a luta com as ações enviadas, aplica vida, ouro, essência e o saque do chefe. */
-export async function finishDungeon(acts: string[]): Promise<{ error?: string; win?: boolean; gold?: number; essence?: number; drop?: { id: string; name: string; tier: string } | null; missions?: { icon: string; text: string; gold: number }[]; silver?: number; runLv?: number; atlasLoot?: { maps: number; orbs: Record<string, number>; tierUp: boolean } | null }> {
+export async function finishDungeon(acts: string[]): Promise<{ error?: string; win?: boolean; gold?: number; essence?: number; drop?: { id: string; name: string; tier: string } | null; missions?: { icon: string; text: string; gold: number }[]; silver?: number; runLv?: number; rare?: { egg?: { species: string; name: string; duplicate: boolean }; relic?: { id: string; name: string } } | null; atlasLoot?: { maps: number; orbs: Record<string, number>; tierUp: boolean } | null }> {
   const { replay, rewards, discoveries } = await import("@/lib/combat");
   const { modsFor } = await import("@/lib/modes");
   const { dungeonDrop } = await import("@/lib/items");
@@ -227,6 +226,25 @@ export async function finishDungeon(acts: string[]): Promise<{ error?: string; w
     dungeon_best: Math.max(Number(cur?.dungeon_best ?? 0), s.win && !isAbyss && !run.map ? d.id : 0),
     ...((dropId && !owned.has(dropId)) || (groundId && !owned.has(groundId)) ? { bought: [...new Set([...owned, ...(dropId ? [dropId] : []), ...(groundId ? [groundId] : [])])] } : {}) }).not("user_id", "is", null);
   if (error) return { error: error.message };
+  // Eventos: ovo de mascote exclusivo e relíquia (só em vitórias).
+  let rare: { egg?: { species: string; name: string; duplicate: boolean }; relic?: { id: string; name: string } } | null = null;
+  if (s.win) {
+    const { rareChances } = await import("@/lib/world-events"), { SPECIES } = await import("@/lib/pet");
+    const ch = rareChances(today, run.mode === "heroico" || (isAbyss && reachedEarly(run.id, s.cleared) >= 10));
+    if (randomInt(0, 10000) < ch.egg * 100) {
+      const sp = SPECIES.find((x) => x.key === ch.ev.pet)!, { data: had } = await sb.from("pet_draws").select("id").eq("species", sp.key).limit(1);
+      const duplicate = !!had?.length, month = today.slice(0, 7);
+      const ins = await sb.from("pet_draws").insert({ month, species: sp.key, duplicate, free: true });
+      if (!ins.error) { rare = { egg: { species: sp.key, name: sp.name, duplicate } }; if (duplicate) await sb.from("pets").update({ bonus_essence: Number(cur?.bonus_essence ?? 0) + r.essence + 300 }).not("user_id", "is", null); }
+    }
+    const miss = ch.ev.relics.filter((x) => !owned.has(x));
+    if (miss.length && randomInt(0, 10000) < ch.relic * 100) {
+      const rid = miss[randomInt(0, miss.length)], it = gearById(rid)!;
+      const { data: now } = await sb.from("pets").select("bought").maybeSingle();
+      await sb.from("pets").update({ bought: [...new Set([...((now?.bought ?? []) as string[]), rid])] }).not("user_id", "is", null);
+      rare = { ...(rare ?? {}), relic: { id: rid, name: it.name } };
+    }
+  }
   const { dungeonRun: _drop, ...rest } = prefs; void _drop;
   // Diário de descobertas: guarda o que foi lido e vivido, e o destino do explorador.
   const found = discoveries(s, d, list), j = (prefs.descobertas as Journal | undefined) ?? emptyJournal();
@@ -263,7 +281,7 @@ export async function finishDungeon(acts: string[]): Promise<{ error?: string; w
   revalidatePath("/mascote");
   const it = dropId ? gearById(dropId) : groundId ? gearById(groundId) : null;
   const { silverOf } = await import("@/lib/legacy");
-  return { atlasLoot, silver: silverOf(s), runLv: s.run?.lv ?? 1, win: s.win, gold, essence: r.essence, drop: it ? { id: it.id, name: it.name, tier: it.tier } : null, missions: newly.map((m) => ({ icon: m.icon, text: m.text, gold: m.gold })) };
+  return { rare, atlasLoot, silver: silverOf(s), runLv: s.run?.lv ?? 1, win: s.win, gold, essence: r.essence, drop: it ? { id: it.id, name: it.name, tier: it.tier } : null, missions: newly.map((m) => ({ icon: m.icon, text: m.text, gold: m.gold })) };
 }
 
 const reachedEarly = (id: number, cleared: number) => id - 100 - 1 + Math.floor(cleared / 3);
@@ -360,24 +378,18 @@ export async function getDashSkill(): Promise<string> { const sb = await createC
  * (nível, atributos, itens, treino e classe). Prefere avançar quando o próximo andar está ao seu alcance.
  */
 async function pickAuto() {
-  const { DUNGEONS, power, recommended, mapDungeon } = await import("@/lib/dungeon");
+  const { DUNGEONS, power, recommended, mapDungeon, mapId } = await import("@/lib/dungeon");
   const sb = await createClient(), g = await loadGame(sb, await getSettings(sb), todayISO()), prefs = await readPrefs(sb);
   if (!g.dungeon) return null;
   const { applyClass } = await import("@/lib/classes");
-  const p = power(applyClass(g.dungeon.stats, ((prefs.classes as { active?: string } | undefined)?.active ?? null) as never)), best = g.dungeon.best, n = Number(prefs.autoCount ?? 0);
-  const open = DUNGEONS.filter((d) => d.id <= Math.min(DUNGEONS.length, best + 1));
-  const next = open.find((d) => d.id === best + 1);
-  // Andar: o próximo se estiver ao alcance (até 25% acima do seu poder); senão, o mais forte que combina com você.
-  const fit = [...open].reverse().find((d) => recommended(d) <= p * 1.05) ?? open[0];
-  const floor = next && recommended(next) <= p * 1.25 ? next : fit;
-  // Mapa: tier cujo guardião combina com o seu poder (só depois do andar 3), um sim, um não.
-  if (best >= 3 && n % 2 === 1) {
-    let tier = 1; for (let t = 1; t <= 16; t++) if (recommended(mapDungeon(t)) <= p * 1.05) tier = t;
-    const at = (prefs.atlas ?? null) as { maps?: { id: string; tier: number }[] } | null;
-    const own = (at?.maps ?? []).filter((m) => Math.abs(m.tier - tier) <= 1).sort((a, b) => b.tier - a.tier)[0];
-    return { kind: "mapa" as const, id: 200 + (own?.tier ?? tier), mapId: own?.id ?? "auto", label: `Mapa · Tier ${own?.tier ?? tier}${own ? " (do seu Atlas)" : ""}`, power: p, rec: recommended(mapDungeon(own?.tier ?? tier)) };
-  }
-  return { kind: "andar" as const, id: floor.id, mapId: undefined, label: `Andar ${floor.id} · ${floor.name}${floor.id === best + 1 ? " (novo!)" : ""}`, power: p, rec: recommended(floor) };
+  const p = power(applyClass(g.dungeon.stats, ((prefs.classes as { active?: string } | undefined)?.active ?? null) as never)), n = Number(prefs.autoCount ?? 0);
+  // Sem níveis: o tier é o mais forte que combina com o seu poder; o cenário é sorteado entre todos.
+  let tier = 1; for (let t = 1; t <= 16; t++) if (recommended(mapDungeon(t)) <= p * 1.05) tier = t;
+  const at = (prefs.atlas ?? null) as { maps?: { id: string; tier: number }[] } | null;
+  const own = n % 3 === 2 ? (at?.maps ?? []).filter((m) => Math.abs(m.tier - tier) <= 1).sort((a, b) => b.tier - a.tier)[0] : undefined;
+  if (own) return { kind: "mapa" as const, id: mapId(own.tier), mapId: own.id, label: `Mapa do seu Atlas · Tier ${own.tier}`, power: p, rec: recommended(mapDungeon(own.tier)) };
+  const theme = 1 + ((n * 7 + new Date().getDate() * 3) % DUNGEONS.length), d = mapDungeon(tier, theme);
+  return { kind: "mapa" as const, id: d.id, mapId: "auto", label: d.name, power: p, rec: recommended(d) };
 }
 export async function previewAuto() { return pickAuto(); }
 export async function startAuto(): Promise<{ error?: string; run?: Run; name?: string }> {
