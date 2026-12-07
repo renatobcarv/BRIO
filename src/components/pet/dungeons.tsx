@@ -2,7 +2,8 @@
 import Image from "next/image";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { finishDungeon, pendingDungeon, startDungeon } from "@/app/(app)/mascote-actions";
+import { finishDungeon, pendingDungeon, startAuto, startDungeon } from "@/app/(app)/mascote-actions";
+import { AutoEnter } from "./auto-enter";
 import { Battle } from "./battle";
 import { DiscoveryJournal } from "./journal";
 import { DungeonExtras } from "./extras";
@@ -65,6 +66,7 @@ export function Dungeons({ d, pet, gear = [] }: { d: D; pet: { name: string; spe
         </div>
       </div>
 
+      <AutoEnter busy={busy} left={left} hpOk={d.hp >= d.stats.maxHp * 0.2} refresh={run ? 1 : 0} onGo={() => start(async () => { setErr(""); const r = await startAuto(); if (r.error) return setErr(r.error); if (r.run) setRun(r.run); })} />
       <section className="relative mt-5" aria-labelledby="dungeon-skills">
         <h3 id="dungeon-skills" className="mb-2 text-sm font-semibold">Habilidades na masmorra</h3>
         <div className="grid grid-cols-2 gap-2 xl:grid-cols-3">
@@ -80,9 +82,10 @@ export function Dungeons({ d, pet, gear = [] }: { d: D; pet: { name: string; spe
       </section>
 
       <SpaceSkillPicker />
-      <AtlasPanel best={d.best} busy={busy} left={left} onRun={(id, mapId) => start(async () => { setErr(""); const r = await startDungeon(id, "normal", mapId); if (r.error) return setErr(r.error); if (r.run) setRun(r.run); })} />
-      <LegacyPanel />
+      <details className="relative mt-4 rounded-2xl border border-white/10 bg-white/[.02] p-3">
+        <summary className="cursor-pointer text-[13px] font-semibold text-white/75">🧭 Escolher manualmente: andar, modo Heroico, Atlas de mapas, Abismo e classes</summary>
       <DungeonExtras best={d.best} busy={busy} left={left} onEnter={(id) => start(async () => { setErr(""); const r = await startDungeon(id, "normal"); if (r.error) return setErr(r.error); if (r.run) setRun(r.run); })} />
+      <AtlasPanel best={d.best} busy={busy} left={left} onRun={(id, mapId) => start(async () => { setErr(""); const r = await startDungeon(id, "normal", mapId); if (r.error) return setErr(r.error); if (r.run) setRun(r.run); })} />
       {/* Clima do dia e modo */}
       <div className="relative mt-5 grid gap-2 sm:grid-cols-[1.3fr_1fr]">
         <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[.04] p-3">
@@ -119,6 +122,8 @@ export function Dungeons({ d, pet, gear = [] }: { d: D; pet: { name: string; spe
             );
           })}
         </div>)}
+      </details>
+      <LegacyPanel />
       {err && <p role="alert" className="relative mt-3 rounded-lg border border-[#ff998c55] bg-[#391a20] p-3 text-sm text-[#ffb7af]">{err}</p>}
     </section>
   );

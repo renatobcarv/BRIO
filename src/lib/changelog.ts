@@ -1,6 +1,12 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-07-botao-unico", date: "2026-12-07", title: "Um botão só para as masmorras", items: [
+    "⚔️ “Entrar na masmorra”: o BRIO escolhe a próxima entrada para você.",
+    "Andares e mapas do Atlas se alternam; o mapa usa um do seu Atlas quando combina, ou gera um de graça.",
+    "A dificuldade acompanha o seu poder (nível, atributos, itens, treino e classe): avança para o próximo andar quando ele está ao seu alcance.",
+    "A escolha manual (andar, Heroico, Atlas, Abismo, classes) continua em “Escolher manualmente”.",
+  ] },
   { id: "2026-12-07-horda", date: "2026-12-07", title: "Hordas, habilidade do espaço e mapas maiores", items: [
     "🔴 Orbe da Horda: adiciona HORDA a qualquer mapa (o dobro de criaturas e +35% de saque).",
     "Estilo bullet heaven: as criaturas perseguem você e novas ondas surgem fora da luz.",

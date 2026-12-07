@@ -154,8 +154,10 @@ export async function startDungeon(id: number, mode: "normal" | "heroico" = "nor
   if (isMap) {
     if (g.dungeon.best < 3) return { error: "O Atlas abre depois do andar 3." };
     const { EMPTY_ATLAS } = await import("@/lib/atlas"); const at = { ...EMPTY_ATLAS, ...((prefs0.atlas ?? {}) as object) } as typeof EMPTY_ATLAS;
-    mapItem = at.maps.find((m) => m.id === mapId && 200 + m.tier === id); if (!mapItem) return { error: "Esse mapa não está no seu Atlas." };
-    atlasLeft = { ...at, maps: at.maps.filter((m) => m.id !== mapId) };
+    // "auto": mapa sorteado pelo botão único (não gasta mapa do Atlas).
+    if (mapId === "auto") mapItem = { id: `auto${Date.now().toString(36)}`, tier: id - 200, rarity: "normal", mods: [] };
+    else { mapItem = at.maps.find((m) => m.id === mapId && 200 + m.tier === id); if (!mapItem) return { error: "Esse mapa não está no seu Atlas." };
+      atlasLeft = { ...at, maps: at.maps.filter((m) => m.id !== mapId) }; }
   }
   if (isMap) { /* sem andar exigido além do Atlas */ }
   else if (isAbyss) { if (g.dungeon.best < 3) return { error: "O Abismo abre depois do andar 3." }; const st = id - ABYSS_BASE; if (!(st === 1 || (st % 5 === 0 && st <= abyssBest))) return { error: "Comece na profundidade 1 ou num checkpoint que você já alcançou (5, 10, 15…)." }; if (mode !== "normal") return { error: "O Abismo não tem modo Heroico." }; }
@@ -352,6 +354,38 @@ export async function setDashSkill(key: string): Promise<string | null> {
   await sb.from("settings").update({ prefs: { ...prefs, dashSkill: key } }).not("id", "is", null); return null;
 }
 export async function getDashSkill(): Promise<string> { const sb = await createClient(); return String((await readPrefs(sb)).dashSkill ?? "investida"); }
+
+/**
+ * Botão único: escolhe a próxima entrada. Intercala andar e mapa do Atlas e casa a dificuldade com o seu poder
+ * (nível, atributos, itens, treino e classe). Prefere avançar quando o próximo andar está ao seu alcance.
+ */
+async function pickAuto() {
+  const { DUNGEONS, power, recommended, mapDungeon } = await import("@/lib/dungeon");
+  const sb = await createClient(), g = await loadGame(sb, await getSettings(sb), todayISO()), prefs = await readPrefs(sb);
+  if (!g.dungeon) return null;
+  const { applyClass } = await import("@/lib/classes");
+  const p = power(applyClass(g.dungeon.stats, ((prefs.classes as { active?: string } | undefined)?.active ?? null) as never)), best = g.dungeon.best, n = Number(prefs.autoCount ?? 0);
+  const open = DUNGEONS.filter((d) => d.id <= Math.min(DUNGEONS.length, best + 1));
+  const next = open.find((d) => d.id === best + 1);
+  // Andar: o próximo se estiver ao alcance (até 25% acima do seu poder); senão, o mais forte que combina com você.
+  const fit = [...open].reverse().find((d) => recommended(d) <= p * 1.05) ?? open[0];
+  const floor = next && recommended(next) <= p * 1.25 ? next : fit;
+  // Mapa: tier cujo guardião combina com o seu poder (só depois do andar 3), um sim, um não.
+  if (best >= 3 && n % 2 === 1) {
+    let tier = 1; for (let t = 1; t <= 16; t++) if (recommended(mapDungeon(t)) <= p * 1.05) tier = t;
+    const at = (prefs.atlas ?? null) as { maps?: { id: string; tier: number }[] } | null;
+    const own = (at?.maps ?? []).filter((m) => Math.abs(m.tier - tier) <= 1).sort((a, b) => b.tier - a.tier)[0];
+    return { kind: "mapa" as const, id: 200 + (own?.tier ?? tier), mapId: own?.id ?? "auto", label: `Mapa · Tier ${own?.tier ?? tier}${own ? " (do seu Atlas)" : ""}`, power: p, rec: recommended(mapDungeon(own?.tier ?? tier)) };
+  }
+  return { kind: "andar" as const, id: floor.id, mapId: undefined, label: `Andar ${floor.id} · ${floor.name}${floor.id === best + 1 ? " (novo!)" : ""}`, power: p, rec: recommended(floor) };
+}
+export async function previewAuto() { return pickAuto(); }
+export async function startAuto(): Promise<{ error?: string; run?: Run; name?: string }> {
+  const pick = await pickAuto(); if (!pick) return { error: "Adote um mascote primeiro." };
+  const r = await startDungeon(pick.id, "normal", pick.mapId);
+  if (!r.error) { const sb = await createClient(), prefs = await readPrefs(sb); await sb.from("settings").update({ prefs: { ...prefs, autoCount: Number(prefs.autoCount ?? 0) + 1 } }).not("id", "is", null); }
+  return r;
+}
 
 /** Classes do mascote. */
 export async function getClasses() {
