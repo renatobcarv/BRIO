@@ -159,7 +159,7 @@ export async function startDungeon(id: number, mode: "normal" | "heroico" = "nor
       atlasLeft = { ...at, maps: at.maps.filter((m) => m.id !== mapId) }; }
   }
   if (isMap) { /* sem andar exigido além do Atlas */ }
-  else if (isAbyss) { if (g.dungeon.best < 3) return { error: "O Abismo abre depois do andar 3." }; const st = id - ABYSS_BASE; if (!(st === 1 || (st % 5 === 0 && st <= abyssBest))) return { error: "Comece na profundidade 1 ou num checkpoint que você já alcançou (5, 10, 15…)." }; if (mode !== "normal") return { error: "O Abismo não tem modo Heroico." }; }
+  else if (isAbyss) { const st = id - ABYSS_BASE; if (!(st === 1 || (st % 5 === 0 && st <= abyssBest))) return { error: "Comece na profundidade 1 ou num checkpoint que você já alcançou (5, 10, 15…)." }; if (mode !== "normal") return { error: "O Abismo não tem modo Heroico." }; }
   else if (d.id > g.dungeon.best + 1) return { error: "Vença o andar anterior primeiro." };
   if (!isAbyss && mode === "heroico" && d.id > g.dungeon.best) return { error: "O modo Heroico abre depois que você vence o andar no Normal." };
   if (g.dungeon.hp < g.dungeon.stats.maxHp * 0.2) return { error: "Vida baixa demais. Deixe o mascote descansar (regenera 25% por hora)." };
@@ -387,6 +387,13 @@ async function pickAuto() {
   let tier = 1; for (let t = 1; t <= 16; t++) if (recommended(mapDungeon(t)) <= p * 1.05) tier = t;
   const at = (prefs.atlas ?? null) as { maps?: { id: string; tier: number }[] } | null;
   const own = n % 3 === 2 ? (at?.maps ?? []).filter((m) => Math.abs(m.tier - tier) <= 1).sort((a, b) => b.tier - a.tier)[0] : undefined;
+  // Sorteio raro (~1 em 8): o Abismo Infinito, começando no seu último checkpoint.
+  const roll = (n * 2654435761 + new Date().getDate() * 97) >>> 0;
+  if (n > 1 && roll % 8 === 0) {
+    const { abyss } = await import("@/lib/dungeon"), best = Number((prefs.abismo as { best?: number } | undefined)?.best ?? 0);
+    const start = Math.max(1, Math.floor(best / 5) * 5), d = abyss(start);
+    return { kind: "abismo" as const, id: d.id, mapId: undefined, label: `🔥 Abismo Infinito · profundidade ${start}`, power: p, rec: recommended(d) };
+  }
   if (own) return { kind: "mapa" as const, id: mapId(own.tier), mapId: own.id, label: `Mapa do seu Atlas · Tier ${own.tier}`, power: p, rec: recommended(mapDungeon(own.tier)) };
   const theme = 1 + ((n * 7 + new Date().getDate() * 3) % DUNGEONS.length), d = mapDungeon(tier, theme);
   return { kind: "mapa" as const, id: d.id, mapId: "auto", label: d.name, power: p, rec: recommended(d) };
