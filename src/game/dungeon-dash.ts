@@ -18,7 +18,8 @@ export type DashConfig = {
   events: { icon: string }[]; roomText: string[]; groundItem?: boolean;
   bridge: Bridge;
 };
-export type DashApi = { setStatus: (s: { phase: string; room: number; cleared: number; choices: { k: string; icon: string }[]; used: number[] }) => void; attack: () => void; joystick: (x: number, y: number) => void; pause: (p: boolean) => void; destroy: () => void };
+export type DashHud = { cd: number; combo: number; kills: number; best: number; skill: string };
+export type DashApi = { hud: () => DashHud; setStatus: (s: { phase: string; room: number; cleared: number; choices: { k: string; icon: string }[]; used: number[] }) => void; attack: () => void; joystick: (x: number, y: number) => void; pause: (p: boolean) => void; destroy: () => void };
 
 const T = 16, SPEED = 125, ATTACK_SPEED = 500, ATTACK_MS = 165, STAGGER_MS = 200, STAGGER_SPEED = 100, COOLDOWN = ATTACK_MS * 2;
 const ART = 64;
@@ -108,6 +109,7 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
   class DungeonScene extends Phaser.Scene {
     player!: PhaserNS.Physics.Arcade.Sprite; body!: PhaserNS.Physics.Arcade.Body;
     keys!: Record<string, PhaserNS.Input.Keyboard.Key>;
+    hp = new Map<PhaserNS.GameObjects.GameObject, number>(); elite = new Set<PhaserNS.GameObjects.GameObject>(); nextSwing = 0; freezeUntil = 0; combo = 0; comboUntil = 0; kills = 0; bestCombo = 0; skillCd = 1;
     attackUntil = 0; hurtUntil = 0; lockedUntil = 0; staggerUntil = 0; staggered = false; attacking = false;
     trail!: PhaserNS.GameObjects.Particles.ParticleEmitter;
     fog!: PhaserNS.Tilemaps.TilemapLayer; seen: boolean[][] = []; want: number[][] = []; mrpas!: Mrpas; last = { x: -1, y: -1 };
@@ -250,6 +252,10 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
     spawnMinion(x: number, y: number) {
       const m = this.minions.create(x * T + T / 2, y * T + T / 2, `px-${CRITTERS[Math.floor(Math.random() * CRITTERS.length)]}`) as PhaserNS.Physics.Arcade.Sprite;
       m.setDisplaySize(16, 16).setDepth(5); (m.body as PhaserNS.Physics.Arcade.Body).setImmovable(true);
+      // Vida dos bichos: 2 golpes; elites (1 em 9) são maiores, vermelhas, aguentam 6 e avisam antes de investir.
+      const dens = Math.max(1, cfg.density ?? 1), el = Math.random() < 0.11;
+      this.hp.set(m, el ? 6 : dens > 1.5 ? 3 : 2);
+      if (el) { this.elite.add(m); m.setDisplaySize(24, 24).setTint(0xff6a5a); m.setData("charge", this.time.now + 2500 + Math.random() * 2000); }
       m.setAlpha(0); this.tweens.add({ targets: m, scale: { from: 0, to: m.scale }, duration: 250 });
       return m;
     }
@@ -263,12 +269,69 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
       if (!m.active) return;
       const fx = this.add.particles(m.x, m.y, m.texture.key, { speed: { min: 30, max: 90 }, scale: { start: 0.5, end: 0 }, lifespan: 350, quantity: 10, emitting: false }); fx.explode(10);
       this.time.delayedCall(400, () => fx.destroy());
-      const mx = m.x, my = m.y; m.destroy(); this.cameras.main.shake(60, 0.0015); cfg.bridge.onMinion?.();
+      const mx = m.x, my = m.y, wasElite = this.elite.has(m); this.elite.delete(m); this.hp.delete(m); m.destroy(); this.cameras.main.shake(wasElite ? 160 : 70, wasElite ? 0.006 : 0.002); cfg.bridge.onMinion?.();
+      this.kills++; this.combo = this.time.now < this.comboUntil ? this.combo + 1 : 1; this.comboUntil = this.time.now + 2200; this.bestCombo = Math.max(this.bestCombo, this.combo);
+      if (this.combo > 0 && this.combo % 10 === 0) this.floatText(this.player.x, this.player.y - 14, `${this.combo} COMBO!`, "#ffd60a", 11);
+      const ring = this.add.circle(mx, my, 3, 0xffffff, 0.8).setDepth(7).setBlendMode("ADD"); this.tweens.add({ targets: ring, radius: wasElite ? 22 : 12, alpha: 0, duration: 220, onComplete: () => ring.destroy() });
+      if (wasElite) { for (let i = 0; i < 3; i++) { const o = this.add.text(mx, my, "🪙", { fontSize: "12px" }).setOrigin(0.5).setDepth(6); this.tweens.add({ targets: o, x: mx + (Math.random() - 0.5) * 30, y: my + (Math.random() - 0.5) * 30, duration: 200 }); this.drops.push({ o, kind: "k", at: this.time.now + 300 }); } }
       // O bicho derrubado deixa algo no chão: moeda (ouro) ou coração (vida).
       if (Math.random() < 0.7) {
         const heart = Math.random() < 0.3, o = this.add.text(mx, my, heart ? "❤" : "🪙", { fontSize: "12px", color: "#ff453a" }).setOrigin(0.5).setDepth(6);
         this.tweens.add({ targets: o, scale: 1.25, yoyo: true, repeat: -1, duration: 450 });
         this.drops.push({ o, kind: heart ? "h" : "k", at: this.time.now + 250 });
+      }
+    }
+    floatText(x: number, y: number, t: string, color: string, size = 9) {
+      const o = this.add.text(x, y, t, { fontSize: `${size}px`, fontStyle: "bold", color, stroke: "#000", strokeThickness: 3, resolution: 3 }).setOrigin(0.5).setDepth(20);
+      this.tweens.add({ targets: o, y: y - 16, scale: { from: 1.6, to: 1 }, duration: 160, ease: "Back.out" });
+      this.tweens.add({ targets: o, alpha: 0, y: y - 26, delay: 380, duration: 260, onComplete: () => o.destroy() });
+    }
+    /** Golpe com peso: número, flash branco, empurrão, pausa curta (hit-stop) e crítico. */
+    damage(m: PhaserNS.Physics.Arcade.Sprite, n: number, ang: number) {
+      if (!m.active) return;
+      const crit = Math.random() < 0.18, dmg = crit ? n * 2 : n, left = (this.hp.get(m) ?? 1) - dmg;
+      this.floatText(m.x + (Math.random() - 0.5) * 6, m.y - 8, crit ? `${dmg * 37}!` : `${dmg * 37}`, crit ? "#ffd60a" : "#ffffff", crit ? 12 : 9);
+      if (left <= 0) { if (crit || this.elite.has(m)) this.hitStop(crit ? 70 : 50); this.kill(m); return; }
+      this.hp.set(m, left);
+      m.setTintFill(0xffffff); this.time.delayedCall(70, () => { if (!m.active) return; m.clearTint(); if (this.elite.has(m)) m.setTint(0xff6a5a); });
+      const b = m.body as PhaserNS.Physics.Arcade.Body, kb = this.elite.has(m) ? 90 : 170; b.setVelocity(Math.cos(ang) * kb, Math.sin(ang) * kb); this.nextAction.set(m, this.time.now + 220);
+      this.tweens.add({ targets: m, scaleX: m.scaleX * 1.25, scaleY: m.scaleY * 0.8, yoyo: true, duration: 60 });
+      if (crit) { this.cameras.main.shake(90, 0.004); this.hitStop(45); }
+    }
+    hitStop(ms: number) { this.freezeUntil = this.time.now + ms; this.physics.world.pause(); this.time.delayedCall(ms, () => this.physics.world.resume()); }
+    /** Ataque automático (bullet heaven): um corte em arco no bicho mais perto, a cada ~0,6 s. */
+    autoSwing(time: number) {
+      if (time < this.nextSwing) return;
+      const px = this.player.x, py = this.player.y, all = (this.minions.getChildren() as PhaserNS.Physics.Arcade.Sprite[]).filter((m) => m.active);
+      let tgt: PhaserNS.Physics.Arcade.Sprite | null = null, best = T * 2.4;
+      for (const m of all) { const dd = Math.hypot(m.x - px, m.y - py); if (dd < best) { best = dd; tgt = m; } }
+      if (!tgt) return;
+      this.nextSwing = time + 600;
+      const ang = Math.atan2(tgt.y - py, tgt.x - px), R = T * 2.2;
+      const g = this.add.graphics().setDepth(9).setBlendMode("ADD");
+      g.lineStyle(3, 0xffffff, 0.95); g.beginPath(); g.arc(px, py, R * 0.8, ang - 0.9, ang + 0.9); g.strokePath();
+      g.lineStyle(6, 0xffb21e, 0.35); g.beginPath(); g.arc(px, py, R * 0.7, ang - 0.8, ang + 0.8); g.strokePath();
+      this.tweens.add({ targets: g, alpha: 0, duration: 160, onComplete: () => g.destroy() });
+      this.player.setFlipX(Math.cos(ang) < 0); this.tweens.add({ targets: this.player, angle: { from: Math.cos(ang) < 0 ? 25 : -25, to: 0 }, duration: 140 });
+      for (const m of all) { const a2 = Math.atan2(m.y - py, m.x - px), da = Math.abs(Phaser.Math.Angle.Wrap(a2 - ang)), dd = Math.hypot(m.x - px, m.y - py); if (dd < R && da < 1.0) this.damage(m, 1, a2); }
+    }
+    /** Elites: o chão fica vermelho (aviso) e depois elas disparam em linha reta. */
+    elites(time: number) {
+      for (const m of this.elite) {
+        const s = m as PhaserNS.Physics.Arcade.Sprite; if (!s.active) continue;
+        const at = s.getData("charge") as number, dd = Math.hypot(this.player.x - s.x, this.player.y - s.y);
+        if (dd > T * 7 || time < at) continue;
+        if (!s.getData("warn")) {
+          const ang = Math.atan2(this.player.y - s.y, this.player.x - s.x), len = T * 5;
+          const g = this.add.graphics().setDepth(3); g.fillStyle(0xff2d2d, 0.28); g.fillRect(0, -6, len, 12); g.lineStyle(1, 0xff453a, 0.9); g.strokeRect(0, -6, len, 12);
+          g.setPosition(s.x, s.y).setRotation(ang); this.tweens.add({ targets: g, alpha: { from: 0.3, to: 1 }, yoyo: true, repeat: 2, duration: 110 });
+          s.setData("warn", { ang, g, go: time + 700 }); (s.body as PhaserNS.Physics.Arcade.Body).setVelocity(0); this.nextAction.set(s, time + 1400);
+          continue;
+        }
+        const w = s.getData("warn") as { ang: number; g: PhaserNS.GameObjects.Graphics; go: number };
+        if (time >= w.go && time < w.go + 450) { (s.body as PhaserNS.Physics.Arcade.Body).setVelocity(Math.cos(w.ang) * 260, Math.sin(w.ang) * 260); this.nextAction.set(s, time + 100); }
+        else if (time >= w.go + 450) { w.g.destroy(); s.setData("warn", null); s.setData("charge", time + 2800 + Math.random() * 1500); }
+        else (s.body as PhaserNS.Physics.Arcade.Body).setVelocity(0);
       }
     }
     /** Habilidade do espaço que não é a investida. */
@@ -279,7 +342,7 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
         const ring = this.add.circle(px, py, 6, 0xffb21e, 0.25).setStrokeStyle(3, 0xffd60a).setDepth(8).setBlendMode("ADD");
         this.tweens.add({ targets: ring, radius: R, alpha: 0, duration: 320, onComplete: () => ring.destroy() });
         this.cameras.main.flash(70, 255, 200, 80);
-        for (const m of all) if (Math.hypot(m.x - px, m.y - py) < R) this.kill(m);
+        for (const m of all) if (Math.hypot(m.x - px, m.y - py) < R) this.damage(m, 3, Math.atan2(m.y - py, m.x - px));
       } else if (sk === "projeteis") {
         this.skillReady = time + 800;
         for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2, o = this.add.text(px, py, "✦", { fontSize: "11px", color: "#64d2ff" }).setOrigin(0.5).setDepth(8);
@@ -291,13 +354,13 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
         this.skillReady = time + 1500;
         const near = all.filter((m) => Math.hypot(m.x - px, m.y - py) < T * 7).sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py)).slice(0, 6);
         const g = this.add.graphics().setDepth(9).setBlendMode("ADD"); g.lineStyle(2, 0xbf9dff, 1); let lx = px, ly = py;
-        for (const m of near) { g.beginPath(); g.moveTo(lx, ly); g.lineTo((lx + m.x) / 2 + (Math.random() - 0.5) * 10, (ly + m.y) / 2 + (Math.random() - 0.5) * 10); g.lineTo(m.x, m.y); g.strokePath(); lx = m.x; ly = m.y; this.kill(m); }
+        for (const m of near) { g.beginPath(); g.moveTo(lx, ly); g.lineTo((lx + m.x) / 2 + (Math.random() - 0.5) * 10, (ly + m.y) / 2 + (Math.random() - 0.5) * 10); g.lineTo(m.x, m.y); g.strokePath(); lx = m.x; ly = m.y; this.damage(m, 3, Math.atan2(m.y - py, m.x - px)); }
         this.tweens.add({ targets: g, alpha: 0, duration: 260, onComplete: () => g.destroy() });
       }
     }
     hitMinion(m: PhaserNS.Physics.Arcade.Sprite) {
-      if (this.attacking) this.kill(m);
-      else if (this.time.now > this.staggerUntil && this.time.now > this.hurtUntil) { this.hurtUntil = this.time.now + 900; this.staggered = true; this.cameras.main.shake(150, 0.003); this.cameras.main.flash(80, 140, 0, 0); this.tweens.add({ targets: this.player, alpha: 0.3, yoyo: true, repeat: 3, duration: 90 }); cfg.bridge.onHurt?.(); }
+      if (this.attacking) { if (this.time.now > (m.getData("iframe") ?? 0)) { m.setData("iframe", this.time.now + 180); this.damage(m, 2, Math.atan2(m.y - this.player.y, m.x - this.player.x)); } }
+      else if (this.time.now > this.staggerUntil && this.time.now > this.hurtUntil) { this.hurtUntil = this.time.now + 900; this.staggered = true; this.cameras.main.shake(150, 0.003); this.cameras.main.flash(80, 140, 0, 0); this.tweens.add({ targets: this.player, alpha: 0.3, yoyo: true, repeat: 3, duration: 90 }); this.floatText(this.player.x, this.player.y - 10, "-6%", "#ff453a", 10); this.combo = 0; this.hitStop(60); cfg.bridge.onHurt?.(); }
     }
     refreshFov() {
       const px = Math.floor(this.player.x / T), py = Math.floor(this.player.y / T);
@@ -342,6 +405,7 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
       const dens = Math.max(1, cfg.density ?? 1), chase = 26 + dens * 10;
       for (const m of this.minions.getChildren() as PhaserNS.Physics.Arcade.Sprite[]) {
         const dx = this.player.x - m.x, dy = this.player.y - m.y, dd = Math.hypot(dx, dy);
+        if (time < (this.nextAction.get(m) ?? 0) && (this.elite.has(m) || dd < T * 7)) continue;
         if (dd < T * 7 && dd > 1) { (m.body as PhaserNS.Physics.Arcade.Body).setVelocity((dx / dd) * chase, (dy / dd) * chase); continue; }
         if (time < (this.nextAction.get(m) ?? 0)) continue;
         const b = m.body as PhaserNS.Physics.Arcade.Body; b.setVelocity(0);
@@ -356,13 +420,16 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
             if (L.grid[y]?.[x] === 0) { this.spawnMinion(x, y); break; } }
         }
       }
+      this.autoSwing(time); this.elites(time);
+      if (time > this.comboUntil) this.combo = 0;
+      { const total = ({ nova: 1300, projeteis: 800, laminas: 5200, raio: 1500 } as Record<string, number>)[cfg.spaceSkill ?? ""] ?? COOLDOWN + ATTACK_MS; this.skillCd = (cfg.spaceSkill ?? "investida") === "investida" ? Math.min(1, 1 - (this.lockedUntil - time) / total) : Math.min(1, 1 - (this.skillReady - time) / total); }
       // Projéteis e lâminas giratórias.
       const mins = this.minions.getChildren() as PhaserNS.Physics.Arcade.Sprite[];
-      for (const sh of this.shots) { sh.o.x += sh.vx * delta / 1000; sh.o.y += sh.vy * delta / 1000; for (const m of mins) if (m.active && Math.hypot(m.x - sh.o.x, m.y - sh.o.y) < 10) { this.kill(m); sh.until = 0; break; } if (time > sh.until || L.grid[Math.floor(sh.o.y / T)]?.[Math.floor(sh.o.x / T)] !== 0) sh.o.destroy(); }
+      for (const sh of this.shots) { sh.o.x += sh.vx * delta / 1000; sh.o.y += sh.vy * delta / 1000; for (const m of mins) if (m.active && Math.hypot(m.x - sh.o.x, m.y - sh.o.y) < 10) { this.damage(m, 2, Math.atan2(sh.vy, sh.vx)); sh.until = 0; break; } if (time > sh.until || L.grid[Math.floor(sh.o.y / T)]?.[Math.floor(sh.o.x / T)] !== 0) sh.o.destroy(); }
       this.shots = this.shots.filter((sh) => sh.o.active);
       if (this.blades.length) {
         if (time > this.bladesUntil) { for (const b2 of this.blades) b2.o.destroy(); this.blades = []; }
-        else for (const bl of this.blades) { bl.a += delta / 1000 * 6; bl.o.setPosition(this.player.x + Math.cos(bl.a) * 24, this.player.y + Math.sin(bl.a) * 24).setRotation(bl.a + Math.PI / 2); for (const m of mins) if (m.active && Math.hypot(m.x - bl.o.x, m.y - bl.o.y) < 11) this.kill(m); }
+        else for (const bl of this.blades) { bl.a += delta / 1000 * 6; bl.o.setPosition(this.player.x + Math.cos(bl.a) * 24, this.player.y + Math.sin(bl.a) * 24).setRotation(bl.a + Math.PI / 2); for (const m of mins) if (m.active && Math.hypot(m.x - bl.o.x, m.y - bl.o.y) < 11 && time > (m.getData("iframe") ?? 0)) { m.setData("iframe", time + 250); this.damage(m, 1, Math.atan2(m.y - this.player.y, m.x - this.player.x)); } }
       }
       // Estilo Vampire Survivors: as habilidades disparam sozinhas quando a recarga termina e há criaturas por perto; Espaço força.
       const near = (this.minions.getChildren() as PhaserNS.Physics.Arcade.Sprite[]).some((m) => Math.hypot(m.x - this.player.x, m.y - this.player.y) < T * 6);
@@ -421,6 +488,7 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
   const api: DashApi = {
     setStatus: (s) => { status = s; const sc = scene(); if (sc?.sys.isActive()) sc.applyStatus(); },
     attack: () => { wantAttack = true; },
+    hud: () => { const sc = scene(); return sc ? { cd: Math.max(0, sc.skillCd), combo: sc.combo, kills: sc.kills, best: sc.bestCombo, skill: cfg.spaceSkill ?? "investida" } : { cd: 1, combo: 0, kills: 0, best: 0, skill: "investida" }; },
     joystick: (x, y) => { joy.x = x; joy.y = y; },
     pause: (p) => { const sc = scene(); if (!sc) return; if (p) sc.scene.pause(); else sc.scene.resume(); },
     destroy: () => game.destroy(true),

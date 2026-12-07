@@ -25,6 +25,7 @@ import { ambientStart, ambientStop, bossMusicRage, bossMusicStart, bossMusicStop
 import { DungeonMap } from "./dungeon-map";
 import { Dash } from "./dash";
 import type { DashApi, DashConfig } from "@/game/dungeon-dash";
+import { BigHp, SkillAndCombo } from "./dash-hud";
 import { artKey, speciesOf } from "@/lib/pet";
 import { PetWithGear, type WornGear } from "./gear-on-pet";
 
@@ -92,6 +93,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
   const [mapOpen, setMapOpen] = useState(false);
   // Exploração: começa andando; a luta abre ao encostar no inimigo.
   const dash = useRef<DashApi | null>(null);
+  const t0 = useRef(Date.now()), runStats = useRef({ kills: 0, best: 0, secs: 0 });
   const actRef = useRef<(a: ActKey | ChoiceKey) => void>(() => {});
   const evList = useMemo(() => eventsFor(run.seed, d.id, !!run.ally), [run.seed, d.id, run.ally]);
   const [evOpen, setEvOpen] = useState<number | null>(null);
@@ -191,6 +193,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
     dash.current?.setStatus({ phase: s.phase, room: s.room - depthIdx * 3, cleared: Math.max(0, s.cleared - depthIdx * 3), choices: s.phase === "escolha" ? offers(run.seed, s.room).map((k) => ({ k, icon: CHOICES.find((c) => c.key === k)!.icon })) : [], used: depthIdx === 0 ? s.used : [] });
   }, [s.phase, s.room, s.cleared, s.used, run.seed, dashReady, depthIdx]);
   const finish = async () => {
+    { const h = dash.current?.hud(); runStats.current = { kills: h?.kills ?? 0, best: h?.best ?? 0, secs: Math.round((Date.now() - t0.current) / 1000) }; }
     setBusy(true);
     let r: Awaited<ReturnType<typeof finishDungeon>>;
     try { r = await finishDungeon(acts.current); }
@@ -318,10 +321,10 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
 
       {/* O mapa fica sempre montado (só some na luta): assim o jogo não reinicia do zero ao voltar da batalha. */}
         <div className={exploring ? "relative flex-1 min-h-0 px-2 pt-2" : "pointer-events-none invisible absolute inset-0 -z-10"} aria-hidden={!exploring}>
-          {exploring && <div className="pointer-events-none absolute left-4 top-4 z-10 w-44 rounded-xl bg-black/60 p-2 backdrop-blur">
-            <div className="flex justify-between text-[11px]"><span>❤ {pet.name}</span><span className="font-mono">{s.pet.hp}/{s.pet.max}</span></div>
-            <div className="mt-1 h-2 overflow-hidden rounded-full bg-white/10"><motion.i className="block h-full rounded-full" animate={{ width: `${(s.pet.hp / s.pet.max) * 100}%` }} style={{ background: s.pet.hp < s.pet.max * 0.3 ? RED : GREEN }} /></div>
-            <p className="mt-1 text-[10px] text-white/50">Encostar nos bichos tira vida · ⚡ {SKILL_NAME[run.dashSkill ?? "investida"]} derruba</p>
+          {exploring && <SkillAndCombo dash={dash} onCast={() => dash.current?.attack()} />}
+          {exploring && <div className="pointer-events-none absolute left-4 top-4 z-10 w-[min(20rem,70vw)] rounded-xl bg-black/60 p-2.5 backdrop-blur">
+            <BigHp hp={s.pet.hp} max={s.pet.max} name={pet.name} />
+            <p className="mt-1 text-[10px] text-white/50">Ataque automático no bicho mais perto · ⚡ {SKILL_NAME[run.dashSkill ?? "investida"]} no botão · elites vermelhas avisam antes de investir</p>
             <div className="mt-2 border-t border-white/10 pt-2">
               <p className="text-[10px] font-bold tracking-[.2em] text-white/45">🗺️ {MAP_NAMES[mapKindFor(d.id, (run.seed + depthIdx * 7919) >>> 0)].toUpperCase()}</p>
               {run.map?.mods.map((k) => <p key={k} className="text-[10.5px] text-[#d8b4fe]">• {MAP_MODS.find((x) => x.key === k)?.text}</p>)}
@@ -331,8 +334,6 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
           </div>}
           {exploring && <div className="pointer-events-none absolute left-1/2 top-16 z-10 -translate-x-1/2">{pops$("pet")}</div>}
           <Dash key={depthIdx} cfg={dashCfg} apiRef={dash} paused={!exploring} onReady={() => setDashReady((n) => n + 1)} />
-          <motion.button whileTap={{ scale: 0.9 }} aria-label="Investida (atacar)" onPointerDown={(e) => { e.stopPropagation(); dash.current?.attack(); }}
-            className="absolute bottom-4 right-4 z-10 grid h-16 w-16 place-items-center rounded-full border-2 border-[#ffb21e] bg-black/60 text-2xl backdrop-blur md:hidden">⚡</motion.button>
           <p className="pointer-events-none absolute bottom-3 left-3 z-10 hidden rounded-full bg-black/60 px-3 py-1 text-[11px] text-white/75 md:block">Setas/WASD para andar · Espaço: {SKILL_NAME[run.dashSkill ?? "investida"]} · encoste no inimigo para lutar</p>
           <p className="pointer-events-none absolute bottom-4 left-3 z-10 rounded-full bg-black/60 px-3 py-1 text-[11px] text-white/75 md:hidden">Arraste para andar · ⚡ {SKILL_NAME[run.dashSkill ?? "investida"]}</p>
         </div>
@@ -408,6 +409,11 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
                 <p className="text-[10px] font-bold tracking-[.3em]" style={{ color: TIER[result.drop.tier as keyof typeof TIER].color }}>SAQUE {TIER[result.drop.tier as keyof typeof TIER].label.toUpperCase()}</p>
                 <p className="mt-1 text-[16px] font-semibold">{result.drop.name}</p>
               </motion.div>)}
+            {!result.error && <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-6">
+              {[["⏱", `${Math.floor(runStats.current.secs / 60)}:${String(runStats.current.secs % 60).padStart(2, "0")}`, "tempo"], ["☠", runStats.current.kills, "abates"], ["🔥", runStats.current.best, "maior combo"], ["⚔️", s.tally.hits, "golpes no duelo"], ["👑", s.tally.bosses, "chefes"], ["⭐", result.runLv, "nível da run"]].map(([i, v, l], k) => (
+                <motion.div key={String(l)} initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.5 + k * 0.08 }} className="rounded-xl bg-white/[.06] px-2 py-2">
+                  <p className="text-[18px] font-bold leading-none">{i} {v}</p><p className="mt-1 text-[10px] uppercase tracking-wider text-white/50">{l}</p></motion.div>))}
+            </div>}
             {!result.error && <p className="mt-2 text-[13px]"><span className="text-[#64d2ff]">Run: nível {result.runLv}</span> · <span className="text-[#d6dce4]">🥈 +{result.silver} de Prata</span></p>}
             {result.rare?.egg && <motion.div initial={{ scale: .6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", bounce: .5 }} className="mt-3 rounded-xl border border-[#ffd60a] bg-[#ffd60a22] px-3 py-3 text-center text-[14px] shadow-[0_0_30px_#ffd60a55]">🥚✨ <b>OVO RARO!</b> Nasceu um <b>{result.rare.egg.name}</b>, mascote exclusivo de evento.{result.rare.egg.duplicate ? " (Repetido: virou +300 de essência.)" : " Ative na sua coleção."}</motion.div>}
             {result.rare?.relic && <motion.div initial={{ scale: .6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", bounce: .5, delay: .2 }} className="mt-3 rounded-xl border border-[#bf5af2] bg-[#bf5af222] px-3 py-3 text-center text-[14px] shadow-[0_0_30px_#bf5af255]">💎 <b>RELÍQUIA!</b> {result.rare.relic.name}: item lendário que não sai na loja nem no saque comum. Já está no seu arsenal.</motion.div>}

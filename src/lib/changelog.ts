@@ -1,6 +1,14 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-07-game-feel", date: "2026-12-07", title: "Combate com peso e HUD novo", items: [
+    "⚔️ Ataque automático: o mascote corta em arco o bicho mais perto. Você foca em andar e desviar.",
+    "Bichos têm vida: números de dano, crítico amarelo, flash branco, empurrão e uma pausa curta no impacto.",
+    "🔴 Elites vermelhas: maiores e mais fortes, marcam o chão de vermelho antes de investir. Desvie! Derrubam 3 moedas.",
+    "🔥 Combo: abates seguidos sobem o contador; levar dano zera.",
+    "❤ Barra de vida grande com rastro do dano e número; botão da habilidade com recarga em círculo.",
+    "📊 Resumo da run no final: tempo, abates, maior combo, golpes, chefes e nível.",
+  ] },
   { id: "2026-12-07-eventos", date: "2026-12-07", title: "Eventos semanais e mapas sem níveis", items: [
     "🥚 Evento da semana: vencer um chefe pode chocar um ovo de mascote EXCLUSIVO (Lobo Dourado, Leão Branco, Pantera Rubi, Dragão Celeste), que não sai no sorteio.",
     "💎 Relíquias lendárias que não existem na loja nem no saque comum, só durante o evento certo.",
