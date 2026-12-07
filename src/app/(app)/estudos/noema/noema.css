@@ -1,0 +1,9 @@
+/* Tokens Violet Cortex (obrigatórios no documento NOEMA). */
+.noema-root {
+  --nv-void: #100C18; --nv-amethyst: #211830; --nv-violet: #8B5CF6; --nv-lav: #B794F6; --nv-moon: #E9D5FF; --nv-ivory: #F5F0FF;
+  font-family: var(--font-geist-sans, Inter, system-ui, sans-serif);
+  color-scheme: dark;
+}
+.noema-root ::selection { background: #8B5CF6; color: #fff; }
+.noema-root:fullscreen { overflow-y: auto; }
+@media (prefers-reduced-motion: reduce) { .noema-root * { scroll-behavior: auto !important; } }

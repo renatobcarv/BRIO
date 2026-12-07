@@ -1,6 +1,11 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-08-noema", date: "2026-12-08", title: "NOEMA em Estudos: aprenda explicando", items: [
+    "🟣 Nova aba NOEMA: escolha um tema e o BRIO monta uma revista interativa com fontes reais (OpenAlex e Wikipédia), sem inventar referências.",
+    "🎙 Depois, explique em voz alta sem consultar: o microfone vira texto, você revisa e a IA avalia com rubrica (precisão, cobertura, compreensão, aplicação).",
+    "❓ Perguntas sobre as suas lacunas, correções com fonte, nota de SS a D e revisão de cada conceito em 1, 3, 7, 14 e 30 dias.",
+  ] },
   { id: "2026-12-07-game-feel", date: "2026-12-07", title: "Combate com peso e HUD novo", items: [
     "⚔️ Ataque automático: o mascote corta em arco o bicho mais perto. Você foca em andar e desviar.",
     "Bichos têm vida: números de dano, crítico amarelo, flash branco, empurrão e uma pausa curta no impacto.",
