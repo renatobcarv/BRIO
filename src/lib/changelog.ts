@@ -1,6 +1,12 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-07-horda", date: "2026-12-07", title: "Hordas, habilidade do espaço e mapas maiores", items: [
+    "🔴 Orbe da Horda: adiciona HORDA a qualquer mapa (o dobro de criaturas e +35% de saque).",
+    "Estilo bullet heaven: as criaturas perseguem você e novas ondas surgem fora da luz.",
+    "Habilidade do espaço à sua escolha: Investida, Explosão, Projéteis, Lâminas giratórias ou Raio. As quatro últimas disparam sozinhas (estilo Vampire Survivors).",
+    "Mapas maiores e mais detalhados: tochas com luz tremulando, ossos, pilares, caixotes, musgo e rachaduras.",
+  ] },
   { id: "2026-12-07-diario", date: "2026-12-07", title: "Diário mais fácil de ler e editar", items: [
     "Toque numa entrada para ler inteira e editar (texto, tipo e data).",
     "Escreva com a data que quiser (para registrar ontem, por exemplo).",

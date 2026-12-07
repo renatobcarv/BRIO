@@ -7,7 +7,7 @@ export type Pt = { x: number; y: number };
 export type Room = { x0: number; y0: number; x1: number; y1: number };
 export type MapKind = "labirinto" | "ruinas" | "caverna" | "fortaleza";
 export type Layout = { w: number; h: number; grid: Cell[][]; start: Pt; foes: Pt[]; events: Pt[]; rooms: Room[]; decor: { p: Pt; kind: "tocha" | "ossos" | "pilar" }[]; kind: MapKind; altars: Pt[]; bossRoom: Room | null };
-export const W = 44, H = 28;
+export const W = 60, H = 38;
 export const MAP_NAMES: Record<MapKind, string> = { labirinto: "Labirinto", ruinas: "Ruínas", caverna: "Caverna", fortaleza: "Fortaleza" };
 /** Tipo de mapa de cada andar (o Abismo sorteia). */
 export function mapKindFor(floor: number, seed: number): MapKind {

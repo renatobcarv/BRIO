@@ -13,7 +13,8 @@ export type Bridge = {
   onEncounter: (i: number) => void; onPick: (k: string) => void; onSay: (t: string) => void; onMinion?: () => void; onHurt?: () => void; onLoot?: (k: "k" | "h" | "i") => void; onObjective?: (done: number, total: number) => void; onEvent?: (i: number) => void;
 };
 export type DashConfig = {
-  seed: number; floor: number; mapKind?: import("@/lib/explore").MapKind; petUrl: string; foeUrls: string[]; bossIdx: number; minionUrl: string; minionUrls?: string[];
+  seed: number; floor: number; mapKind?: import("@/lib/explore").MapKind; petUrl: string;
+  /** Densidade de criaturas (2 = Horda) e habilidade do espaço. */ density?: number; spaceSkill?: string; foeUrls: string[]; bossIdx: number; minionUrl: string; minionUrls?: string[];
   events: { icon: string }[]; roomText: string[]; groundItem?: boolean;
   bridge: Bridge;
 };
@@ -22,6 +23,24 @@ export type DashApi = { setStatus: (s: { phase: string; room: number; cleared: n
 const T = 16, SPEED = 125, ATTACK_SPEED = 500, ATTACK_MS = 165, STAGGER_MS = 200, STAGGER_SPEED = 100, COOLDOWN = ATTACK_MS * 2;
 const ART = 64;
 const RADIUS = 8, FOG = 0.62, DROPOFF = [0.57, 0.39, 0.20, 0.08], ALPHA_PER_MS = 0.004;
+
+/** Decoração em pixel art (código): tocha, ossos, pilar, caixote, rachadura, musgo, pedrinhas e o brilho da tocha. */
+function makeDecor(scene: PhaserNS.Scene) {
+  if (scene.textures.exists("dc-torch")) return;
+  const draw = (key: string, w: number, h: number, px: string[], pal: Record<string, string>) => {
+    const c = scene.textures.createCanvas(key, w, h)!, g = c.getContext();
+    px.forEach((row, y) => [...row].forEach((ch, x) => { const col = pal[ch]; if (col) { g.fillStyle = col; g.fillRect(x, y, 1, 1); } })); c.refresh();
+  };
+  draw("dc-torch", 8, 14, ["...yy...", "..yoy...", "..oro...", "...o....", "..bbb...", "...b....", "...b....", "...b....", "...b....", "..bbb...", "........", "........", "........", "........"], { y: "#ffe08a", o: "#ff9f0a", r: "#ff453a", b: "#5a3a22" });
+  draw("dc-bones", 12, 8, ["............", ".w......w...", "..ww..ww....", "....ww......", "...w..w.....", "..w....w.ww.", ".........ww.", "............"], { w: "#d8d2c4" });
+  draw("dc-pillar", 12, 16, ["..gggggggg..", ".gGGGGGGGGg.", "..gggggggg..", "...gGGGGg...", "...gGGGGg...", "...gGGGGg...", "...gGGGGg...", "...gGGGGg...", "...gGGGGg...", "...gGGGGg...", "...gGGGGg...", "...gGGGGg...", "..gggggggg..", ".gGGGGGGGGg.", ".gggggggggg.", "............"], { g: "#3a3530", G: "#6a6258" });
+  draw("dc-crate", 12, 12, [".bbbbbbbbbb.", ".bBBBBBBBBb.", ".bBbBBBBbBb.", ".bBBbBBbBBb.", ".bBBBbbBBBb.", ".bBBBbbBBBb.", ".bBBbBBbBBb.", ".bBbBBBBbBb.", ".bBBBBBBBBb.", ".bbbbbbbbbb.", "............", "............"], { b: "#4a2f1a", B: "#8a5a32" });
+  draw("dc-crack", 12, 12, ["............", "....d.......", ".....d......", ".....dd.....", "......d.....", ".....d.d....", "....d...d...", "...d.....d..", "............", "............", "............", "............"], { d: "#14100d" });
+  draw("dc-moss", 12, 12, ["............", "..gg........", ".gGgg.......", "..gg...g....", "......gGg...", ".......g....", "............", "...g........", "..gGg.......", "...g........", "............", "............"], { g: "#2f5a2a", G: "#4f8a3a" });
+  draw("dc-pebbles", 12, 12, ["............", "..p.........", "......p.....", "............", "...p...pp...", "............", ".pp.........", ".......p....", "............", "....p.......", "............", "............"], { p: "#5a524a" });
+  const c = scene.textures.createCanvas("dc-glow", 64, 64)!, g = c.getContext(), grd = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+  grd.addColorStop(0, "rgba(255,170,60,.75)"); grd.addColorStop(1, "rgba(255,120,20,0)"); g.fillStyle = grd; g.fillRect(0, 0, 64, 64); c.refresh();
+}
 
 /** Criaturas em pixel art desenhadas em código (no espírito das gosmas do Dungeon Dash, MIT; arte própria do BRIO). */
 const CRITTERS = ["gosma", "morcego", "rato", "besouro"] as const;
@@ -94,7 +113,7 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
     fog!: PhaserNS.Tilemaps.TilemapLayer; seen: boolean[][] = []; want: number[][] = []; mrpas!: Mrpas; last = { x: -1, y: -1 };
     foes: PhaserNS.Physics.Arcade.Sprite[] = []; minions!: PhaserNS.Physics.Arcade.Group; choiceObjs: PhaserNS.GameObjects.Text[] = [];
     nextAction = new Map<PhaserNS.GameObjects.GameObject, number>(); lastSay = 0;
-    eventObjs: PhaserNS.GameObjects.Text[] = []; roomNow = -1; roomsSeen = new Set<number>(); lastEvent = -1; drops: { o: PhaserNS.GameObjects.Text; kind: "h" | "k"; at: number }[] = []; altarObjs: PhaserNS.GameObjects.Text[] = []; lit = new Set<number>(); arrow!: PhaserNS.GameObjects.Text;
+    eventObjs: PhaserNS.GameObjects.Text[] = []; roomNow = -1; roomsSeen = new Set<number>(); lastEvent = -1; drops: { o: PhaserNS.GameObjects.Text; kind: "h" | "k"; at: number }[] = []; cap = 22; nextWave = 0; skillReady = 0; shots: { o: PhaserNS.GameObjects.Text; vx: number; vy: number; until: number }[] = []; blades: { o: PhaserNS.GameObjects.Text; a: number }[] = []; bladesUntil = 0; torches: PhaserNS.GameObjects.Image[] = []; altarObjs: PhaserNS.GameObjects.Text[] = []; lit = new Set<number>(); arrow!: PhaserNS.GameObjects.Text;
     constructor() { super("dd"); }
     preload() {
       this.load.image("pet", cfg.petUrl);
@@ -166,12 +185,19 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
 
       // Criaturas menores que vagam (as "gosmas"): investida derruba; encostar sem atacar faz cambalear.
       this.minions = this.physics.add.group();
-      let k = 0;
-      for (let y = 1; y < L.h - 1 && k < 14; y++) for (let x = 1; x < L.w - 1 && k < 14; x++) {
-        if (L.grid[y][x] !== 0 || (x * 13 + y * 7 + cfg.seed) % 37 !== 0 || Math.abs(x - s.x) + Math.abs(y - s.y) < 6) continue;
-        const m = this.minions.create(x * T + T / 2, y * T + T / 2, `px-${CRITTERS[Math.floor(Math.random() * CRITTERS.length)]}`) as PhaserNS.Physics.Arcade.Sprite;
-        m.setDisplaySize(16, 16).setDepth(5); (m.body as PhaserNS.Physics.Arcade.Body).setImmovable(true); k++;
+      const dens = Math.max(1, cfg.density ?? 1); this.cap = Math.round(22 * dens);
+      let k = 0; const mod = Math.max(7, Math.round(29 / dens));
+      for (let y = 1; y < L.h - 1 && k < this.cap; y++) for (let x = 1; x < L.w - 1 && k < this.cap; x++) {
+        if (L.grid[y][x] !== 0 || (x * 13 + y * 7 + cfg.seed) % mod !== 0 || Math.abs(x - s.x) + Math.abs(y - s.y) < 6) continue;
+        this.spawnMinion(x, y); k++;
       }
+      // Decoração: tochas com luz, ossos, pilares, caixotes e detalhes no chão.
+      makeDecor(this);
+      for (const dcor of L.decor) this.placeDecor(dcor.p.x, dcor.p.y, dcor.kind);
+      L.grid.forEach((row, y) => row.forEach((t, x) => { if (t !== 0) return; const h = (x * 73856093) ^ (y * 19349663) ^ cfg.seed, r = (h >>> 0) % 100;
+        if (r < 3) this.add.image(x * T + T / 2, y * T + T / 2, r === 0 ? "dc-crack" : r === 1 ? "dc-moss" : "dc-pebbles").setDepth(1.5).setAlpha(0.8);
+        else if (r === 50 && L.grid[y - 1]?.[x] === 1) this.placeDecor(x, y, "tocha");
+        else if (r === 60) this.placeDecor(x, y, "caixote"); }));
       this.physics.add.collider(this.minions, ground);
       this.physics.add.collider(this.player, this.minions, (_p, m) => this.hitMinion(m as PhaserNS.Physics.Arcade.Sprite));
 
@@ -221,17 +247,57 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
       if (i === status.room && status.phase === "luta") { cfg.bridge.onEncounter(i); return; }
       this.say(status.phase === "escolha" ? "Escolha um caminho antes de seguir." : i === cfg.bossIdx ? "A porta do chefe está selada. Vença os outros primeiro." : "Uma presença dorme aqui. Enfrente o inimigo anterior antes.");
     }
-    hitMinion(m: PhaserNS.Physics.Arcade.Sprite) {
-      if (this.attacking) {
-        const fx = this.add.particles(m.x, m.y, m.texture.key, { speed: { min: 30, max: 90 }, scale: { start: 0.5, end: 0 }, lifespan: 350, quantity: 10, emitting: false }); fx.explode(10);
-        this.time.delayedCall(400, () => fx.destroy());
-        const mx = m.x, my = m.y; m.destroy(); this.cameras.main.shake(80, 0.002); cfg.bridge.onMinion?.();
-        // O bicho derrubado deixa algo no chão: moeda (ouro) ou coração (vida).
-        const heart = Math.random() < 0.35, o = this.add.text(mx, my, heart ? "❤" : "🪙", { fontSize: "12px", color: "#ff453a" }).setOrigin(0.5).setDepth(6);
+    spawnMinion(x: number, y: number) {
+      const m = this.minions.create(x * T + T / 2, y * T + T / 2, `px-${CRITTERS[Math.floor(Math.random() * CRITTERS.length)]}`) as PhaserNS.Physics.Arcade.Sprite;
+      m.setDisplaySize(16, 16).setDepth(5); (m.body as PhaserNS.Physics.Arcade.Body).setImmovable(true);
+      m.setAlpha(0); this.tweens.add({ targets: m, scale: { from: 0, to: m.scale }, duration: 250 });
+      return m;
+    }
+    placeDecor(x: number, y: number, kind: string) {
+      const key = kind === "tocha" ? "dc-torch" : kind === "ossos" ? "dc-bones" : kind === "pilar" ? "dc-pillar" : "dc-crate";
+      this.add.image(x * T + T / 2, y * T + T / 2, key).setDepth(kind === "pilar" ? 4 : 2);
+      if (kind === "tocha") { const g = this.add.image(x * T + T / 2, y * T + T / 2, "dc-glow").setDepth(3).setBlendMode("ADD").setAlpha(0.55); this.torches.push(g);
+        this.tweens.add({ targets: g, alpha: { from: 0.35, to: 0.7 }, scale: { from: 0.95, to: 1.08 }, yoyo: true, repeat: -1, duration: 160 + Math.random() * 220 }); }
+    }
+    kill(m: PhaserNS.Physics.Arcade.Sprite) {
+      if (!m.active) return;
+      const fx = this.add.particles(m.x, m.y, m.texture.key, { speed: { min: 30, max: 90 }, scale: { start: 0.5, end: 0 }, lifespan: 350, quantity: 10, emitting: false }); fx.explode(10);
+      this.time.delayedCall(400, () => fx.destroy());
+      const mx = m.x, my = m.y; m.destroy(); this.cameras.main.shake(60, 0.0015); cfg.bridge.onMinion?.();
+      // O bicho derrubado deixa algo no chão: moeda (ouro) ou coração (vida).
+      if (Math.random() < 0.7) {
+        const heart = Math.random() < 0.3, o = this.add.text(mx, my, heart ? "❤" : "🪙", { fontSize: "12px", color: "#ff453a" }).setOrigin(0.5).setDepth(6);
         this.tweens.add({ targets: o, scale: 1.25, yoyo: true, repeat: -1, duration: 450 });
-        // Coleta por proximidade (com ímã): não precisa acertar o pixel exato.
         this.drops.push({ o, kind: heart ? "h" : "k", at: this.time.now + 250 });
-      } else if (this.time.now > this.staggerUntil && this.time.now > this.hurtUntil) { this.hurtUntil = this.time.now + 900; this.staggered = true; this.cameras.main.shake(150, 0.003); this.cameras.main.flash(80, 140, 0, 0); this.tweens.add({ targets: this.player, alpha: 0.3, yoyo: true, repeat: 3, duration: 90 }); cfg.bridge.onHurt?.(); }
+      }
+    }
+    /** Habilidade do espaço que não é a investida. */
+    castSkill(time: number) {
+      const sk = cfg.spaceSkill ?? "investida", px = this.player.x, py = this.player.y, all = this.minions.getChildren() as PhaserNS.Physics.Arcade.Sprite[];
+      if (sk === "nova") {
+        this.skillReady = time + 1300; const R = T * 3.6;
+        const ring = this.add.circle(px, py, 6, 0xffb21e, 0.25).setStrokeStyle(3, 0xffd60a).setDepth(8).setBlendMode("ADD");
+        this.tweens.add({ targets: ring, radius: R, alpha: 0, duration: 320, onComplete: () => ring.destroy() });
+        this.cameras.main.flash(70, 255, 200, 80);
+        for (const m of all) if (Math.hypot(m.x - px, m.y - py) < R) this.kill(m);
+      } else if (sk === "projeteis") {
+        this.skillReady = time + 800;
+        for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2, o = this.add.text(px, py, "✦", { fontSize: "11px", color: "#64d2ff" }).setOrigin(0.5).setDepth(8);
+          this.shots.push({ o, vx: Math.cos(a) * 260, vy: Math.sin(a) * 260, until: time + 520 }); }
+      } else if (sk === "laminas") {
+        this.skillReady = time + 5200; this.bladesUntil = time + 3200;
+        for (const b of this.blades) b.o.destroy(); this.blades = [0, 1, 2].map((i) => ({ o: this.add.text(px, py, "🗡️", { fontSize: "12px" }).setOrigin(0.5).setDepth(8), a: (i / 3) * Math.PI * 2 }));
+      } else if (sk === "raio") {
+        this.skillReady = time + 1500;
+        const near = all.filter((m) => Math.hypot(m.x - px, m.y - py) < T * 7).sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py)).slice(0, 6);
+        const g = this.add.graphics().setDepth(9).setBlendMode("ADD"); g.lineStyle(2, 0xbf9dff, 1); let lx = px, ly = py;
+        for (const m of near) { g.beginPath(); g.moveTo(lx, ly); g.lineTo((lx + m.x) / 2 + (Math.random() - 0.5) * 10, (ly + m.y) / 2 + (Math.random() - 0.5) * 10); g.lineTo(m.x, m.y); g.strokePath(); lx = m.x; ly = m.y; this.kill(m); }
+        this.tweens.add({ targets: g, alpha: 0, duration: 260, onComplete: () => g.destroy() });
+      }
+    }
+    hitMinion(m: PhaserNS.Physics.Arcade.Sprite) {
+      if (this.attacking) this.kill(m);
+      else if (this.time.now > this.staggerUntil && this.time.now > this.hurtUntil) { this.hurtUntil = this.time.now + 900; this.staggered = true; this.cameras.main.shake(150, 0.003); this.cameras.main.flash(80, 140, 0, 0); this.tweens.add({ targets: this.player, alpha: 0.3, yoyo: true, repeat: 3, duration: 90 }); cfg.bridge.onHurt?.(); }
     }
     refreshFov() {
       const px = Math.floor(this.player.x / T), py = Math.floor(this.player.y / T);
@@ -272,12 +338,35 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
     }
     update(time: number, delta: number) {
       // Criaturas vagam: a cada 1–3 s param ou andam numa direção (lógica das gosmas do Dungeon Dash).
+      // Bullet heaven: perto do mascote as criaturas perseguem; ondas novas surgem fora da luz.
+      const dens = Math.max(1, cfg.density ?? 1), chase = 26 + dens * 10;
       for (const m of this.minions.getChildren() as PhaserNS.Physics.Arcade.Sprite[]) {
+        const dx = this.player.x - m.x, dy = this.player.y - m.y, dd = Math.hypot(dx, dy);
+        if (dd < T * 7 && dd > 1) { (m.body as PhaserNS.Physics.Arcade.Body).setVelocity((dx / dd) * chase, (dy / dd) * chase); continue; }
         if (time < (this.nextAction.get(m) ?? 0)) continue;
         const b = m.body as PhaserNS.Physics.Arcade.Body; b.setVelocity(0);
         if (Phaser.Math.Between(0, 1)) { const d = Phaser.Math.Between(0, 3); if (d === 0) b.setVelocityX(-20); else if (d === 1) b.setVelocityX(20); else if (d === 2) b.setVelocityY(-20); else b.setVelocityY(20); }
         this.nextAction.set(m, time + Phaser.Math.Between(1000, 3000));
       }
+      if (time > this.nextWave) {
+        this.nextWave = time + Math.max(1500, 5000 / dens);
+        const alive = this.minions.countActive(true);
+        if (alive < this.cap) for (let i = 0; i < Math.min(this.cap - alive, Math.round(2 * dens)); i++) {
+          for (let tries = 0; tries < 20; tries++) { const a = Math.random() * Math.PI * 2, r = 8 + Math.random() * 4, x = Math.round(this.player.x / T + Math.cos(a) * r), y = Math.round(this.player.y / T + Math.sin(a) * r);
+            if (L.grid[y]?.[x] === 0) { this.spawnMinion(x, y); break; } }
+        }
+      }
+      // Projéteis e lâminas giratórias.
+      const mins = this.minions.getChildren() as PhaserNS.Physics.Arcade.Sprite[];
+      for (const sh of this.shots) { sh.o.x += sh.vx * delta / 1000; sh.o.y += sh.vy * delta / 1000; for (const m of mins) if (m.active && Math.hypot(m.x - sh.o.x, m.y - sh.o.y) < 10) { this.kill(m); sh.until = 0; break; } if (time > sh.until || L.grid[Math.floor(sh.o.y / T)]?.[Math.floor(sh.o.x / T)] !== 0) sh.o.destroy(); }
+      this.shots = this.shots.filter((sh) => sh.o.active);
+      if (this.blades.length) {
+        if (time > this.bladesUntil) { for (const b2 of this.blades) b2.o.destroy(); this.blades = []; }
+        else for (const bl of this.blades) { bl.a += delta / 1000 * 6; bl.o.setPosition(this.player.x + Math.cos(bl.a) * 24, this.player.y + Math.sin(bl.a) * 24).setRotation(bl.a + Math.PI / 2); for (const m of mins) if (m.active && Math.hypot(m.x - bl.o.x, m.y - bl.o.y) < 11) this.kill(m); }
+      }
+      // Estilo Vampire Survivors: as habilidades disparam sozinhas quando a recarga termina e há criaturas por perto; Espaço força.
+      const near = (this.minions.getChildren() as PhaserNS.Physics.Arcade.Sprite[]).some((m) => Math.hypot(m.x - this.player.x, m.y - this.player.y) < T * 6);
+      if ((cfg.spaceSkill ?? "investida") !== "investida" && (this.keys.space.isDown || wantAttack || near) && time > this.skillReady) { this.castSkill(time); wantAttack = false; }
       const b = this.body, k = this.keys;
       if (this.staggered && !b.touching.none) {
         this.staggerUntil = time + STAGGER_MS; this.staggered = false; b.setVelocity(0);
@@ -288,7 +377,7 @@ export async function startDash(parent: HTMLElement, cfg: DashConfig): Promise<D
         const left = k.left.isDown || k.a.isDown || joy.x < -0.3, right = k.right.isDown || k.d.isDown || joy.x > 0.3, up = k.up.isDown || k.w.isDown || joy.y < -0.3, down = k.down.isDown || k.s.isDown || joy.y > 0.3;
         if (left) { b.setVelocityX(-SPEED); this.player.setFlipX(true); } else if (right) { b.setVelocityX(SPEED); this.player.setFlipX(false); }
         if (up) b.setVelocityY(-SPEED); else if (down) b.setVelocityY(SPEED);
-        if ((k.space.isDown || wantAttack) && time > this.lockedUntil && b.velocity.length() > 0) {
+        if ((cfg.spaceSkill ?? "investida") === "investida" && (k.space.isDown || wantAttack) && time > this.lockedUntil && b.velocity.length() > 0) {
           this.attackUntil = time + ATTACK_MS; this.lockedUntil = time + ATTACK_MS + COOLDOWN;
           b.velocity.normalize().scale(ATTACK_SPEED); this.trail.start(); this.player.setBlendMode("ADD"); this.attacking = true;
         } else {

@@ -28,8 +28,9 @@ import type { DashApi, DashConfig } from "@/game/dungeon-dash";
 import { speciesOf } from "@/lib/pet";
 import { PetWithGear, type WornGear } from "./gear-on-pet";
 
+const SKILL_NAME: Record<string, string> = { investida: "investida", nova: "explosão", projeteis: "projéteis", laminas: "lâminas", raio: "raio" };
 const A = "#ffb21e", RED = "#ff453a", GREEN = "#30d158", BLUE = "#78aaff";
-type Run = { id: number; seed: number; hp: number; stage: number; stats: Stats; ally?: boolean; skills?: string[]; mode?: "normal" | "heroico"; date?: string; helper?: string; bag?: Record<string, number>; meta?: string[]; map?: MapItem };
+type Run = { id: number; seed: number; hp: number; stage: number; stats: Stats; ally?: boolean; skills?: string[]; mode?: "normal" | "heroico"; date?: string; helper?: string; bag?: Record<string, number>; meta?: string[]; map?: MapItem; dashSkill?: string };
 type Pop = { id: number; side: "pet" | "foe"; text: string; color: string; big?: boolean };
 const INTENT_ICON: Record<string, string> = { ataque: "⚔️", pesado: "🪓", rapido: "⚡", defesa: "🛡️", veneno: "☠️", carga: "⏳" };
 
@@ -98,11 +99,12 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
   // Abismo: cada profundidade tem o seu mapa (3 inimigos, o último é o chefe).
   const depthIdx = isAbyss ? Math.floor(s.room / 3) : 0;
   const dashCfg = useMemo<DashConfig>(() => ({
+    density: (run.map?.mods.includes("horda") ? 2 : 1) * (isAbyss ? 1 + Math.min(1.5, depthIdx * 0.1) : 1), spaceSkill: run.dashSkill ?? "investida",
     seed: (run.seed + depthIdx * 7919) >>> 0, floor: d.id, mapKind: mapKindFor(d.id, (run.seed + depthIdx * 7919) >>> 0), petUrl: `/mascotes/${speciesOf(pet.species).key}/${STAGES[run.stage].key}.webp`,
     events: depthIdx === 0 ? evList.map((k) => ({ icon: EVENTS[k].icon })) : [], groundItem: depthIdx === 0 && groundItem(run.seed), roomText: ROOM_TEXT[d.id] ?? [],
     foeUrls: (isAbyss ? d.rooms.slice(depthIdx * 3, depthIdx * 3 + 3) : d.rooms).map((r) => `/bestiario/${r.beast}.webp`), bossIdx: isAbyss ? 2 : d.rooms.length - 1, minionUrl: `/bestiario/${d.rooms[0].beast}.webp`, minionUrls: [...new Set(DUNGEONS.filter((x) => x.id <= d.id).flatMap((x) => x.rooms.filter((r) => !r.boss).map((r) => r.beast)))].map((b) => `/bestiario/${b}.webp`),
     bridge: { onEncounter: () => { sfx("charge"); setEngaged(true); }, onPick: (k) => actRef.current(k as ChoiceKey), onSay: (t) => setSay(t), onMinion: () => sfx("hit"), onHurt: () => fieldRef.current("m"), onLoot: (k) => fieldRef.current(k), onObjective: (a, b) => { setObj({ done: a, total: b }); if (a > 0) sfx(a >= b ? "victory" : "heal"); }, onEvent: (i) => { sfx("step"); setEvOpen(i); } },
-  }), [run.seed, run.stage, pet.species, d.rooms, d.id, evList, depthIdx, isAbyss]);
+  }), [run.seed, run.stage, pet.species, d.rooms, d.id, evList, depthIdx, isAbyss, run.dashSkill, run.map?.mods]);
   const [engaged, setEngaged] = useState(false);
   const [rollId, setRollId] = useState(0);
   const [lvFlash, setLvFlash] = useState(0);
@@ -317,7 +319,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
           {exploring && <div className="pointer-events-none absolute left-4 top-4 z-10 w-44 rounded-xl bg-black/60 p-2 backdrop-blur">
             <div className="flex justify-between text-[11px]"><span>❤ {pet.name}</span><span className="font-mono">{s.pet.hp}/{s.pet.max}</span></div>
             <div className="mt-1 h-2 overflow-hidden rounded-full bg-white/10"><motion.i className="block h-full rounded-full" animate={{ width: `${(s.pet.hp / s.pet.max) * 100}%` }} style={{ background: s.pet.hp < s.pet.max * 0.3 ? RED : GREEN }} /></div>
-            <p className="mt-1 text-[10px] text-white/50">Encostar nos bichos tira vida · ⚡ investida derruba</p>
+            <p className="mt-1 text-[10px] text-white/50">Encostar nos bichos tira vida · ⚡ {SKILL_NAME[run.dashSkill ?? "investida"]} derruba</p>
             <div className="mt-2 border-t border-white/10 pt-2">
               <p className="text-[10px] font-bold tracking-[.2em] text-white/45">🗺️ {MAP_NAMES[mapKindFor(d.id, (run.seed + depthIdx * 7919) >>> 0)].toUpperCase()}</p>
               {run.map?.mods.map((k) => <p key={k} className="text-[10.5px] text-[#d8b4fe]">• {MAP_MODS.find((x) => x.key === k)?.text}</p>)}
@@ -329,8 +331,8 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
           <Dash key={depthIdx} cfg={dashCfg} apiRef={dash} paused={!exploring} onReady={() => setDashReady((n) => n + 1)} />
           <motion.button whileTap={{ scale: 0.9 }} aria-label="Investida (atacar)" onPointerDown={(e) => { e.stopPropagation(); dash.current?.attack(); }}
             className="absolute bottom-4 right-4 z-10 grid h-16 w-16 place-items-center rounded-full border-2 border-[#ffb21e] bg-black/60 text-2xl backdrop-blur md:hidden">⚡</motion.button>
-          <p className="pointer-events-none absolute bottom-3 left-3 z-10 hidden rounded-full bg-black/60 px-3 py-1 text-[11px] text-white/75 md:block">Setas/WASD para andar · Espaço para investida · encoste no inimigo para lutar</p>
-          <p className="pointer-events-none absolute bottom-4 left-3 z-10 rounded-full bg-black/60 px-3 py-1 text-[11px] text-white/75 md:hidden">Arraste para andar · ⚡ investida</p>
+          <p className="pointer-events-none absolute bottom-3 left-3 z-10 hidden rounded-full bg-black/60 px-3 py-1 text-[11px] text-white/75 md:block">Setas/WASD para andar · Espaço: {SKILL_NAME[run.dashSkill ?? "investida"]} · encoste no inimigo para lutar</p>
+          <p className="pointer-events-none absolute bottom-4 left-3 z-10 rounded-full bg-black/60 px-3 py-1 text-[11px] text-white/75 md:hidden">Arraste para andar · ⚡ {SKILL_NAME[run.dashSkill ?? "investida"]}</p>
         </div>
       {!exploring && (<>
       {/* Arena */}

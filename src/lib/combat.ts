@@ -385,15 +385,15 @@ export function discoveries(s: State, d: Dungeon, acts: string[]) {
 }
 
 /** Exploração: cada encostada sem atacar custa 6% da vida (pode matar); cada bicho derrubado rende um pouco de ouro. */
-const FIELD_MAX = 40;
+const FIELD_MAX = 300;
 function field(s: State, act: FieldAct, d: Dungeon): { s: State; ev: Ev[] } {
   const ev: Ev[] = [];
   if (s.phase === "fim" || s.field.m + s.field.k + s.field.h >= FIELD_MAX) return { s, ev };
   if (act === "m") {
     s.field.m++; const v = Math.max(1, Math.round(s.pet.max * 0.06)); s.pet.hp = Math.max(0, s.pet.hp - v); ev.push({ k: "dmg", to: "pet", v });
     if (s.pet.hp <= 0) { s.phase = "fim"; s.win = false; ev.push({ k: "defeat", who: "pet" }); }
-  } else if (act === "k") { if (s.field.k < 14) { s.field.k++; const v = Math.max(1, Math.round(d.gold * 0.03)); s.gold += v; ev.push({ k: "gold", v }); } }
-  else if (act === "h") { if (s.field.h < 6) { s.field.h++; const v = Math.max(1, Math.round(s.pet.max * 0.05)); s.pet.hp = Math.min(s.pet.max, s.pet.hp + v); ev.push({ k: "heal", v }); } }
+  } else if (act === "k") { if (s.field.k < 80) { s.field.k++; const v = Math.max(1, Math.round(d.gold * 0.03)); s.gold += v; ev.push({ k: "gold", v }); } }
+  else if (act === "h") { if (s.field.h < 15) { s.field.h++; const v = Math.max(1, Math.round(s.pet.max * 0.05)); s.pet.hp = Math.min(s.pet.max, s.pet.hp + v); ev.push({ k: "heal", v }); } }
   else if (act === "i" && !s.field.i && groundItem(s.seed0)) { s.field.i = 1; ev.push({ k: "say", t: "Algo brilha entre as pedras: um item! Ele vai com você no fim da masmorra." }); }
   return { s, ev };
 }

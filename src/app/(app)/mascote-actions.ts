@@ -125,7 +125,7 @@ export async function attemptTame(key: string, ok: boolean): Promise<string | nu
 }
 
 // ── Masmorra interativa: o jogador escolhe cada ação; o servidor guarda a semente e confere tudo no fim ──
-type Run = { id: number; seed: number; hp: number; stage: number; stats: import("@/lib/dungeon").Stats; at: string; goldBuff?: number; ally?: boolean; skills?: string[]; mode?: "normal" | "heroico"; date?: string; helper?: string; bag?: Record<string, number>; meta?: string[]; map?: import("@/lib/atlas").MapItem };
+type Run = { id: number; seed: number; hp: number; stage: number; stats: import("@/lib/dungeon").Stats; at: string; goldBuff?: number; ally?: boolean; skills?: string[]; mode?: "normal" | "heroico"; date?: string; helper?: string; bag?: Record<string, number>; meta?: string[]; map?: import("@/lib/atlas").MapItem; dashSkill?: string };
 export type Journal = { lore: string[]; kinds: Record<string, number>; explorador: { ajudou: number | null; voltou: boolean } };
 const emptyJournal = (): Journal => ({ lore: [], kinds: {}, explorador: { ajudou: null, voltou: false } });
 async function readPrefs(sb: Awaited<ReturnType<typeof createClient>>) {
@@ -179,7 +179,7 @@ export async function startDungeon(id: number, mode: "normal" | "heroico" = "nor
   const { packFor } = await import("@/lib/bag");
   const inv = (prefs0.mochila ?? {}) as Record<string, number>, pack = packFor(inv) as Record<string, number>;
   const meta = ((prefs0.legado as { owned?: string[] } | undefined)?.owned ?? []);
-  const run: Run = { map: mapItem, meta, bag: pack, helper, mode, date: todayISO(), ally, skills: (prefs.habilidades as string[] | undefined) ?? [], id, seed: randomInt(1, 2 ** 31 - 1), hp: g.dungeon.hp, stage: g.dungeon.stage, stats: { ...g.dungeon.stats, atk: Math.round(g.dungeon.stats.atk * atkMult) }, at: new Date().toISOString(), goldBuff: care.buff?.gold ?? 0 };
+  const run: Run = { dashSkill: String(prefs0.dashSkill ?? "investida"), map: mapItem, meta, bag: pack, helper, mode, date: todayISO(), ally, skills: (prefs.habilidades as string[] | undefined) ?? [], id, seed: randomInt(1, 2 ** 31 - 1), hp: g.dungeon.hp, stage: g.dungeon.stage, stats: { ...g.dungeon.stats, atk: Math.round(g.dungeon.stats.atk * atkMult) }, at: new Date().toISOString(), goldBuff: care.buff?.gold ?? 0 };
   const { data: cur } = await sb.from("pets").select("dungeon_runs").maybeSingle();
   const runs = { ...((cur?.dungeon_runs ?? {}) as Record<string, number>), [todayISO()]: g.dungeon.runsToday + 1 };
   await sb.from("pets").update({ dungeon_runs: runs }).not("user_id", "is", null);
@@ -312,8 +312,9 @@ export async function buyBagItem(key: string): Promise<string | null> {
 export async function getAtlas() {
   const { EMPTY_ATLAS, starterMaps } = await import("@/lib/atlas");
   const sb = await createClient(), prefs = await readPrefs(sb);
-  if (!prefs.atlas) { const at = { ...EMPTY_ATLAS, maps: starterMaps(), orbs: { transmutacao: 2, alquimia: 1, caos: 0 } }; await sb.from("settings").update({ prefs: { ...prefs, atlas: at } }).not("id", "is", null); return at; }
-  return { ...EMPTY_ATLAS, ...(prefs.atlas as object) } as typeof EMPTY_ATLAS;
+  if (!prefs.atlas) { const at = { ...EMPTY_ATLAS, maps: starterMaps(), orbs: { transmutacao: 2, alquimia: 1, caos: 0, horda: 1 } }; await sb.from("settings").update({ prefs: { ...prefs, atlas: at } }).not("id", "is", null); return at; }
+  const at0 = { ...EMPTY_ATLAS, ...(prefs.atlas as object) } as typeof EMPTY_ATLAS;
+  return { ...at0, orbs: { ...EMPTY_ATLAS.orbs, ...at0.orbs } };
 }
 export async function craftMap(mapId: string, orb: string): Promise<string | null> {
   const { EMPTY_ATLAS, ORBS, craft } = await import("@/lib/atlas");
@@ -343,6 +344,14 @@ export async function buyPerk(key: string): Promise<string | null> {
   await sb.from("settings").update({ prefs: { ...prefs, legado: { ...l, silver: l.silver - p.price, owned: [...l.owned, key] } } }).not("id", "is", null);
   revalidatePath("/mascote"); return null;
 }
+
+/** Habilidade do espaço (exploração): investida, explosão, projéteis, lâminas ou raio. */
+export async function setDashSkill(key: string): Promise<string | null> {
+  const ok = ["investida", "nova", "projeteis", "laminas", "raio"]; if (!ok.includes(key)) return "Habilidade inválida.";
+  const sb = await createClient(), prefs = await readPrefs(sb);
+  await sb.from("settings").update({ prefs: { ...prefs, dashSkill: key } }).not("id", "is", null); return null;
+}
+export async function getDashSkill(): Promise<string> { const sb = await createClient(); return String((await readPrefs(sb)).dashSkill ?? "investida"); }
 
 /** Classes do mascote. */
 export async function getClasses() {
