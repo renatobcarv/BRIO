@@ -126,6 +126,8 @@ export async function loadGame(sb: SupabaseClient, s: Settings, today: string) {
   const base = applyTraining(petStats(stageIdx, essence), train), stats = applyTraining(petStats(stageIdx, essence, 0, gearC), train);
   const dungeon = pet ? { ready: !dq.error, stage: stageIdx, stats, hp: regen((dd?.hp as number | null) ?? null, (dd?.hp_at as string | null) ?? null, stats.maxHp),
     base, gear: gearC, best: Number(dd?.dungeon_best ?? 0), training: train ?? {}, skills: ((s.prefs as { habilidades?: string[] } | undefined)?.habilidades ?? []), runsToday: Number(((dd?.dungeon_runs ?? {}) as Record<string, number>)[today] ?? 0) } : null;
-  return { ...summarize(input), events, pet, petReady: !petQ.error, dungeon, items: { owned: Object.fromEntries(eco.owned), levels: eco.levels, gold: Math.max(0, eco.earned + Number(dd?.dungeon_gold ?? 0) - Math.max(0, Number(eqQ.data?.spent ?? 0))), debt: Math.max(0, Math.max(0, Number(eqQ.data?.spent ?? 0)) - eco.earned - Number(dd?.dungeon_gold ?? 0)), drops: eco.drops.slice(0, 12), kills: ks.length, equipped, trophies, ready: !eqQ.error, army: army2, active: active?.id ?? null, pending } };
+  // Registro de XP recente (para a agenda mostrar o que foi feito em cada dia).
+  const xpLog = xpEvents(input).filter((e) => e.date >= new Date(Date.parse(today + "T12:00:00Z") - 70 * 864e5).toISOString().slice(0, 10));
+  return { ...summarize(input), xpLog, events, pet, petReady: !petQ.error, dungeon, items: { owned: Object.fromEntries(eco.owned), levels: eco.levels, gold: Math.max(0, eco.earned + Number(dd?.dungeon_gold ?? 0) - Math.max(0, Number(eqQ.data?.spent ?? 0))), debt: Math.max(0, Math.max(0, Number(eqQ.data?.spent ?? 0)) - eco.earned - Number(dd?.dungeon_gold ?? 0)), drops: eco.drops.slice(0, 12), kills: ks.length, equipped, trophies, ready: !eqQ.error, army: army2, active: active?.id ?? null, pending } };
 }
 export type Game = Awaited<ReturnType<typeof loadGame>>;

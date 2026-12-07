@@ -4,10 +4,11 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { aiAgenda, applyProposals, deleteEvent, disableCalendarToken, disconnectGoogle, rotateCalendarToken, saveEvent, syncAllToGoogle, type AgendaProposal } from "@/app/(app)/agenda/actions";
 import { Field, Sheet } from "@/components/kit";
 import { haptic } from "@/components/game/xp";
+import { WeekPlanner } from "./week-planner";
 
 export type GoogleState = { ready: boolean; connected: boolean; email: string | null; migrated: boolean; error: boolean; flash: string | null };
 export type GEv = { id: string; title: string; date: string; start_time: string | null; end_time: string | null; location: string | null; link: string | null };
-export type CalEvent = { id: string; title: string; date: string; start_time: string | null; end_time: string | null; category: string; location: string | null; notes: string | null; remind_min: number | null };
+export type CalEvent = { id: string; title: string; date: string; start_time: string | null; end_time: string | null; category: string; location: string | null; notes: string | null; remind_min: number | null; done?: boolean };
 const CAT: Record<string, { label: string; color: string; e: string }> = {
   pessoal: { label: "Pessoal", color: "#9a978f", e: "📌" }, espiritual: { label: "Espiritual", color: "#ffb21e", e: "📖" },
   campo: { label: "Campo", color: "#f5f5f7", e: "💬" }, treino: { label: "Treino", color: "#ffb21e", e: "🏋️" },
@@ -40,11 +41,11 @@ function lanes(bs: Block[]) {
   return out;
 }
 
-export function Agenda({ today, month, events, ready, feed, google, gEvents = [], routine = [] }: { today: string; month: string; events: CalEvent[]; ready: boolean; feed: string | null; google?: GoogleState; gEvents?: GEv[]; routine?: Routine[] }) {
+export function Agenda({ today, month, events, ready, feed, google, gEvents = [], routine = [], habits = [], checks = [], xp = [] }: { today: string; month: string; events: CalEvent[]; ready: boolean; feed: string | null; google?: GoogleState; gEvents?: GEv[]; routine?: Routine[]; habits?: { key: string; label: string; primary?: boolean }[]; checks?: string[]; xp?: { date: string; attr: import("@/lib/game").Attr; xp: number; label: string }[] }) {
   const [sel, setSel] = useState(today.slice(0, 7) === month.slice(0, 7) ? today : month);
   const [form, setForm] = useState<null | Partial<CalEvent>>(null);
   const [conn, setConn] = useState(!!google?.flash);
-  const [view, setView] = useState<"dia" | "semana" | "mes">("dia");
+  const [view, setView] = useState<"dia" | "semana" | "mes">("semana");
   const now = useNow();
   const y = +month.slice(0, 4), mo = +month.slice(5, 7);
   const prev = `${mo === 1 ? y - 1 : y}-${String(mo === 1 ? 12 : mo - 1).padStart(2, "0")}`, next = `${mo === 12 ? y + 1 : y}-${String(mo === 12 ? 1 : mo + 1).padStart(2, "0")}`;
@@ -102,9 +103,9 @@ export function Agenda({ today, month, events, ready, feed, google, gEvents = []
       <AiBar today={today} />
 
       {/* Visões */}
-      <div className="flex items-center gap-2 mt-4 mb-3">
+      <div className="span-all flex items-center gap-2 mt-4 mb-3">
         <div className="inline-flex p-1 rounded-[8px] bg-white/[.04] border border-white/[.06] gap-1">
-          {(["dia", "semana", "mes"] as const).map((v) => <button key={v} onClick={() => setView(v)} className={`min-h-9 px-3.5 rounded-xl text-sm capitalize ${view === v ? "bg-white/[.1] text-ink" : "text-muted"}`}>{v === "mes" ? "Mês" : v}</button>)}
+          {(["semana", "dia", "mes"] as const).map((v) => <button key={v} onClick={() => setView(v)} className={`min-h-9 px-3.5 rounded-xl text-sm capitalize ${view === v ? "bg-white/[.1] text-ink" : "text-muted"}`}>{v === "mes" ? "Mês" : v}</button>)}
         </div>
         <span className="flex-1" />
         <button className="btn !min-h-9 !px-3" aria-label="Anterior" onClick={() => setSel(add(sel, view === "semana" ? -7 : -1))}>‹</button>
@@ -115,8 +116,14 @@ export function Agenda({ today, month, events, ready, feed, google, gEvents = []
       {view === "dia" && <DayTimeline date={sel} today={today} nowMin={nowMin} blocks={blocksOf(sel)} allDay={allDay(sel)} gAllDay={(gBy.get(sel) ?? []).filter((e) => !e.start_time)}
         onEvent={(e) => setForm(e)} onEmpty={(m) => openAt(sel, m)} onAdd={() => openAt(sel)} />}
 
-      {view === "semana" && <WeekGrid start={weekStart} today={today} nowMin={nowMin} blocksOf={blocksOf} allDayOf={allDay}
-        onDay={(d) => { setSel(d); setView("dia"); }} onEvent={(e) => setForm(e)} />}
+      {view === "semana" && <div className="span-all">
+        <p className="mb-2 text-sm text-muted">Semana de <b className="text-ink">{br(weekStart)}</b> a <b className="text-ink">{br(add(weekStart, 6))}</b></p>
+        <WeekPlanner start={weekStart} today={today} events={events} gEvents={gEvents} cat={CAT} habits={habits} checks={checks} xp={xp}
+          onEvent={(e) => setForm(e)} onAdd={(d) => openAt(d)} />
+        <details className="mt-4"><summary className="cursor-pointer text-sm text-muted">Ver a semana em linha do tempo (horários)</summary>
+          <div className="mt-3"><WeekGrid start={weekStart} today={today} nowMin={nowMin} blocksOf={blocksOf} allDayOf={allDay}
+            onDay={(d) => { setSel(d); setView("dia"); }} onEvent={(e) => setForm(e)} /></div></details>
+      </div>}
 
       {view === "mes" && (
         <section className="glass rise p-4">

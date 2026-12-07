@@ -16,7 +16,7 @@ export async function toggleCheck(date: string, key: string, done: boolean) {
   } else {
     await sb.from("daily_checks").delete().eq("date", p.date).eq("item_key", p.key);
   }
-  revalidatePath("/");
+  revalidatePath("/"); revalidatePath("/agenda");
 }
 
 async function streakRow() {

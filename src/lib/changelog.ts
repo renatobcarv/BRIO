@@ -1,6 +1,12 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-07-agenda", date: "2026-12-07", title: "Agenda refeita: a semana em blocos", items: [
+    "A agenda abre na semana: 7 blocos, um por dia, com o que estava planejado e o que foi feito (com XP).",
+    "Marque compromissos como feitos direto no bloco do dia e adicione blocos em qualquer dia.",
+    "Hábitos da semana em grade: marque e desmarque cada dia ali mesmo, com o total da semana e o % de cada dia.",
+    "Placar e revisão da semana: XP, % de hábitos, compromissos feitos, dias perfeitos, dia mais forte, onde foi sua energia e o que você mais fez.",
+  ] },
   { id: "2026-12-03-investir", date: "2026-12-03", title: "Lançamento do tipo Investir", items: [
     "Além de Despesa e Receita, agora tem Investir: escolha a caixinha ou o investimento de destino.",
     "Quando o lançamento fica Pago, o valor entra sozinho na caixinha (com histórico) ou vira aporte no investimento.",
