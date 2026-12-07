@@ -1,6 +1,12 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-07-diario", date: "2026-12-07", title: "Diário mais fácil de ler e editar", items: [
+    "Toque numa entrada para ler inteira e editar (texto, tipo e data).",
+    "Escreva com a data que quiser (para registrar ontem, por exemplo).",
+    "Calendário do mês marca os dias escritos; toque num dia para ver só ele.",
+    "Busca no texto, filtro por tipo, entradas agrupadas por dia e sequência de dias escritos.",
+  ] },
   { id: "2026-12-07-agenda", date: "2026-12-07", title: "Agenda refeita: a semana em blocos", items: [
     "A agenda abre na semana: 7 blocos, um por dia, com o que estava planejado e o que foi feito (com XP).",
     "Marque compromissos como feitos direto no bloco do dia e adicione blocos em qualquer dia.",

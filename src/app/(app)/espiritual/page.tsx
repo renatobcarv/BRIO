@@ -20,7 +20,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
   const [studies, bible, journal] = await Promise.all([
     sb.from("study_entries").select("id,date,type,material,minutes,takeaway").gte("date", addDays(today, -400)).order("date", { ascending: false }),
     sb.from("bible_reading").select("book,chapter,date_read"),
-    tab === "diario" ? sb.from("journal_entries").select("id,date,kind,text").order("date", { ascending: false }).order("created_at", { ascending: false }).limit(100) : Promise.resolve({ data: [] }),
+    tab === "diario" ? sb.from("journal_entries").select("id,date,kind,text").order("date", { ascending: false }).order("created_at", { ascending: false }).limit(1000) : Promise.resolve({ data: [] }),
   ]);
   const st = studies.data ?? [];
   const pq = await sb.from("spirit_pages").select("id,title,kind,cover_path,bible_book,bible_chapter,updated_at,content").order("pinned", { ascending: false }).order("updated_at", { ascending: false }).limit(300);

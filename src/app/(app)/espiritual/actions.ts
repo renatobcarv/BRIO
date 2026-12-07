@@ -29,9 +29,15 @@ export async function toggleChapter(book: number, chapter: number, read: boolean
   done();
 }
 
-export async function addJournal(kind: string, text: string) {
+const JDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export async function addJournal(kind: string, text: string, date?: string) {
   const p = z.object({ kind: z.enum(["oracao", "gratidao", "reflexao"]), text: z.string().trim().min(1).max(50000) }).parse({ kind, text });
-  const sb = await createClient(); await sb.from("journal_entries").insert({ ...p, date: todayISO() }); done();
+  const sb = await createClient(); await sb.from("journal_entries").insert({ ...p, date: date ? JDate.parse(date) : todayISO() }); done();
+}
+/** Edita uma entrada do diário (texto, tipo e data). */
+export async function updateJournal(id: string, kind: string, text: string, date: string) {
+  const p = z.object({ kind: z.enum(["oracao", "gratidao", "reflexao"]), text: z.string().trim().min(1).max(50000), date: JDate }).parse({ kind, text, date });
+  const sb = await createClient(); await sb.from("journal_entries").update(p).eq("id", z.string().uuid().parse(id)); done();
 }
 export async function deleteJournal(id: string) {
   const sb = await createClient(); await sb.from("journal_entries").delete().eq("id", z.string().uuid().parse(id)); done();
