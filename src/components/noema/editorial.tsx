@@ -4,7 +4,7 @@ import { Collage } from "./collage";
 import type { Block, CollageImg, Source } from "@/lib/noema";
 import { Kinetic, Reveal } from "./stage";
 
-const KIND: Record<Source["kind"], string> = { artigo: "Estudo", revisao: "Revisão", preprint: "Preprint", enciclopedia: "Enciclopédia" };
+const KIND: Record<Source["kind"], string> = { artigo: "Estudo", revisao: "Revisão", preprint: "Preprint", enciclopedia: "Enciclopédia", material: "Seu material" };
 
 export function Cite({ ids, sources }: { ids: string[]; sources: Source[] }) {
   if (!ids.length) return null;
@@ -13,14 +13,64 @@ export function Cite({ ids, sources }: { ids: string[]; sources: Source[] }) {
 
 export function SourceCard({ s }: { s: Source }) {
   return (
-    <a href={s.url} target="_blank" rel="noopener noreferrer" className="group block w-[min(19rem,78vw)] shrink-0 snap-start nv-glass rounded-[24px] p-4 hover:-translate-y-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--nv-lav)]">
-      <p className="flex justify-between font-[family-name:var(--nf-mono)] text-[10px] uppercase tracking-[.18em] text-[var(--nv-lav)]"><span>{KIND[s.kind]} · {s.id}</span><span>{s.open ? "Acesso aberto" : "Acesso restrito"}</span></p>
-      <p className="mt-2 line-clamp-3 font-[family-name:var(--nf-serif)] text-[17px] leading-snug text-[var(--nv-ivory)]">{s.title}</p>
+    <article className="group relative flex w-[min(19rem,78vw)] shrink-0 snap-start flex-col nv-glass rounded-[24px] p-4 transition hover:-translate-y-1.5">
+      <p className="flex justify-between font-[family-name:var(--nf-mono)] text-[10px] uppercase tracking-[.18em] text-[var(--nv-lav)]"><span>{KIND[s.kind]} · {s.id}</span><span>{s.kind === "material" ? "Privado" : s.open ? "Acesso aberto" : "Acesso restrito"}</span></p>
+      <a href={s.url} target="_blank" rel="noopener noreferrer" className="mt-2 line-clamp-3 font-[family-name:var(--nf-serif)] text-[17px] leading-snug text-[var(--nv-ivory)] after:absolute after:inset-0 after:rounded-[24px] focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-[var(--nv-lav)]">{s.title}</a>
       <p className="mt-2 line-clamp-1 text-[12px] text-[var(--nv-ivory)]/60">{s.authors}{s.year ? ` · ${s.year}` : ""}</p>
       {s.venue && <p className="line-clamp-1 text-[11px] italic text-[var(--nv-ivory)]/45">{s.venue}</p>}
       {s.doi && <p className="mt-2 truncate font-[family-name:var(--nf-mono)] text-[10px] text-[var(--nv-ivory)]/40">doi:{s.doi}</p>}
       {s.excerpt && <p className="mt-2 line-clamp-4 text-[12px] leading-relaxed text-[var(--nv-ivory)]/65">{s.excerpt}</p>}
-    </a>
+      {s.pdf && <a href={s.pdf} target="_blank" rel="noopener noreferrer" className="relative z-10 mt-3 w-fit rounded-full border border-[var(--nv-lav)]/50 px-3 py-1 text-[12px] text-[var(--nv-moon)] hover:bg-[var(--nv-violet)]/25">PDF aberto ↓</a>}
+    </article>
+  );
+}
+
+/** Estante de downloads (RB05): só PDFs de acesso aberto; o resto fica no link oficial. */
+function DownloadShelf({ sources }: { sources: Source[] }) {
+  const open = sources.filter((s) => s.pdf);
+  if (!open.length) return null;
+  return (
+    <section aria-label="Estante de downloads" className="rounded-[28px] border border-[var(--nv-moon)]/12 p-5">
+      <p className="font-[family-name:var(--nf-mono)] text-[11px] uppercase tracking-[.25em] text-[var(--nv-lav)]">Estante · {open.length} PDF{open.length > 1 ? "s" : ""} de acesso aberto</p>
+      <ul className="mt-3 grid gap-2 sm:grid-cols-2">{open.map((s) => (
+        <li key={s.id}><a href={s.pdf!} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center gap-3 rounded-[16px] bg-[var(--nv-amethyst)]/60 px-4 py-2.5 hover:bg-[var(--nv-violet)]/25">
+          <span aria-hidden className="grid h-9 w-8 shrink-0 place-items-center rounded-[6px] bg-[var(--nv-moon)] font-[family-name:var(--nf-mono)] text-[9px] font-bold text-[var(--nv-void)]">PDF</span>
+          <span className="min-w-0"><span className="line-clamp-1 text-[14px]">{s.title}</span><span className="block truncate text-[11px] text-[var(--nv-ivory)]/50">{s.authors}{s.year ? ` · ${s.year}` : ""}</span></span>
+        </a></li>))}</ul>
+      <p className="mt-3 text-[11px] text-[var(--nv-ivory)]/40">Só aparecem textos que os próprios autores ou editoras liberaram. Os demais ficam no link oficial de cada fonte.</p>
+    </section>
+  );
+}
+
+/** Gráfico de barras com alternativa textual (tabela para leitor de tela). */
+function DataChart({ b, sources }: { b: Extract<Block, { type: "data" }>; sources: Source[] }) {
+  const max = Math.max(...b.items.map((x) => Math.abs(x.value)), 1), fmtN = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+  return (
+    <figure className="nv-glass rounded-[28px] p-5">
+      <figcaption className="font-[family-name:var(--nf-mono)] text-[11px] uppercase tracking-[.25em] text-[var(--nv-lav)]">Dados · {b.title}<Cite ids={b.sourceIds} sources={sources} /></figcaption>
+      <ul aria-hidden className="mt-4 space-y-2.5">{b.items.map((x, k) => (
+        <li key={k} className="grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-3 text-[13px]">
+          <span className="truncate text-[var(--nv-ivory)]/75">{x.label}</span>
+          <span className="h-3 overflow-hidden rounded-full bg-white/[.06]"><span className="block h-full rounded-full bg-gradient-to-r from-[var(--nv-violet)] to-[var(--nv-lav)] transition-[width] duration-700" style={{ width: `${(Math.abs(x.value) / max) * 100}%` }} /></span>
+          <span className="font-[family-name:var(--nf-mono)] tabular-nums">{fmtN(x.value)}{b.unit ? ` ${b.unit}` : ""}</span>
+        </li>))}</ul>
+      <table className="sr-only"><caption>{b.title}</caption><tbody>{b.items.map((x, k) => <tr key={k}><th>{x.label}</th><td>{fmtN(x.value)} {b.unit}</td></tr>)}</tbody></table>
+      {b.note && <p className="mt-3 text-[12px] text-[var(--nv-ivory)]/55">{b.note}</p>}
+    </figure>
+  );
+}
+
+/** Explicação de código: bloco monoespaçado com botão de copiar. */
+function CodeBlock({ b }: { b: Extract<Block, { type: "code" }> }) {
+  return (
+    <figure className="overflow-hidden rounded-[24px] border border-[var(--nv-moon)]/12 bg-[#0b0812]">
+      <figcaption className="flex items-center justify-between border-b border-white/10 px-4 py-2.5 font-[family-name:var(--nf-mono)] text-[11px] uppercase tracking-[.2em] text-[var(--nv-lav)]">
+        <span>{b.title} · {b.language}</span>
+        <button type="button" onClick={() => navigator.clipboard?.writeText(b.code)} className="rounded-full px-2 py-1 normal-case tracking-normal text-[var(--nv-ivory)]/60 hover:bg-white/10 hover:text-white">Copiar</button>
+      </figcaption>
+      <pre className="overflow-x-auto p-4 font-[family-name:var(--nf-mono)] text-[13px] leading-relaxed text-[var(--nv-moon)]"><code>{b.code}</code></pre>
+      <p className="border-t border-white/10 px-4 py-3 font-[family-name:var(--nf-serif)] text-[16px] leading-relaxed text-[var(--nv-ivory)]/85">{b.explanation}</p>
+    </figure>
   );
 }
 
@@ -91,6 +141,8 @@ export function Editorial({ blocks, sources, intensity, collage = [] }: { blocks
               <thead><tr className="bg-[var(--nv-amethyst)]"><th className="p-3"></th><th className="p-3 font-[family-name:var(--nf-display)]">{b.left}</th><th className="p-3 font-[family-name:var(--nf-display)]">{b.right}</th></tr></thead>
               <tbody>{b.rows.map((r, k) => <tr key={k} className="odd:bg-white/[.02]"><th className="p-3 font-medium text-[var(--nv-lav)]">{r.aspect}</th><td className="p-3">{r.a}</td><td className="p-3">{r.b}</td></tr>)}</tbody></table></section>);
           case "diagram": return <Diagram key={i} b={b} />;
+          case "code": return <CodeBlock key={i} b={b} />;
+          case "data": return <DataChart key={i} b={b} sources={sources} />;
           case "reflection": return (
             <section key={i} className="rounded-[28px] border border-dashed border-[var(--nv-lav)]/50 p-8 text-center">
               <p className="font-[family-name:var(--nf-mono)] text-[11px] uppercase tracking-[.3em] text-[var(--nv-lav)]">Antes de explicar</p>
@@ -98,6 +150,7 @@ export function Editorial({ blocks, sources, intensity, collage = [] }: { blocks
             </section>);
         }
       })()}</Reveal>{b.type === "hero" && deco && <Collage images={collage} />}</Fragment>)}
+      <DownloadShelf sources={sources} />
     </div>
   );
 }

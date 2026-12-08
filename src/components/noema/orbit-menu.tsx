@@ -11,8 +11,8 @@ export function OrbitMenu({ areas, onAction, onClose }: { areas: Area[]; onActio
   const reduce = useReducedMotion(), [sel, setSel] = useState(0), n = areas.length, R = 230, a = areas[sel];
   const rot = -(sel / n) * 360; // a escolhida para em 0° (direita)
   return (
-    <div className="grid w-full items-center gap-6 lg:grid-cols-[minmax(0,620px)_minmax(0,1fr)]">
-      <div className="relative mx-auto aspect-square w-full max-w-[620px]" onKeyDown={(e) => { if (e.key === "ArrowDown" || e.key === "ArrowRight") setSel((sel + 1) % n); if (e.key === "ArrowUp" || e.key === "ArrowLeft") setSel((sel - 1 + n) % n); }}>
+    <div className="grid w-full items-center gap-6 xl:grid-cols-[minmax(0,560px)_minmax(0,1fr)]">
+      <div className="relative mx-auto aspect-square w-full max-w-[560px]" onKeyDown={(e) => { if (e.key === "ArrowDown" || e.key === "ArrowRight") setSel((sel + 1) % n); if (e.key === "ArrowUp" || e.key === "ArrowLeft") setSel((sel - 1 + n) % n); }}>
         {/* anéis */}
         <svg aria-hidden viewBox="0 0 620 620" className="absolute inset-0 h-full w-full">
           <circle cx="310" cy="310" r={R} fill="none" stroke="#B794F6" strokeOpacity=".35" strokeDasharray="2 9" strokeWidth="1.5" />
@@ -43,7 +43,7 @@ export function OrbitMenu({ areas, onAction, onClose }: { areas: Area[]; onActio
       {/* Cartão da área */}
       <AnimatePresence mode="wait">
         <motion.article key={a.k} initial={reduce ? false : { x: 60, opacity: 0, rotateY: -12 }} animate={{ x: 0, opacity: 1, rotateY: 0 }} exit={reduce ? undefined : { x: -30, opacity: 0 }} transition={{ type: "spring", stiffness: 180, damping: 22 }}
-          className="nv-glass relative mx-auto mt-16 w-full max-w-md overflow-visible rounded-[34px] p-6 pt-28 lg:mt-0" style={{ ["--tint" as string]: `linear-gradient(180deg, ${a.color}55, rgba(16,12,24,.6) 55%)`, boxShadow: `0 40px 120px -30px ${a.color}aa` }}>
+          className="nv-glass relative mx-auto mt-24 w-full max-w-md overflow-visible rounded-[34px] p-6 pt-28 xl:mt-0" style={{ ["--tint" as string]: `linear-gradient(180deg, ${a.color}55, rgba(16,12,24,.6) 55%)`, boxShadow: `0 40px 120px -30px ${a.color}aa` }}>
           <span aria-hidden className="pointer-events-none absolute -top-24 left-1/2 h-64 w-64 -translate-x-1/2 rounded-full blur-3xl" style={{ background: `${a.color}66` }} />
           <div className="absolute -top-20 left-1/2 h-48 w-48 -translate-x-1/2">
             <motion.div animate={reduce ? {} : { y: [0, -10, 0] }} transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }} className="h-full w-full">

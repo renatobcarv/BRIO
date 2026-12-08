@@ -29,3 +29,22 @@ export function useSpeech() {
   useEffect(() => () => { want.current = false; rec.current?.stop(); stopMeter(); }, []);
   return { supported, listening, text, setText, interim, levels, error, start, stop };
 }
+
+/** Leitura em voz alta (TTS do navegador) só para perguntas e feedback; o texto sempre fica visível. */
+export function useTTS() {
+  const [speaking, setSpeaking] = useState(false);
+  const supported = typeof window !== "undefined" && "speechSynthesis" in window;
+  useEffect(() => () => { if (supported) window.speechSynthesis.cancel(); }, [supported]);
+  const speak = (text: string) => {
+    if (!supported || !text) return;
+    const s = window.speechSynthesis; s.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "pt-BR"; u.rate = 1.02;
+    const v = s.getVoices().find((x) => x.lang === "pt-BR" && /natural|google|luciana|francisca/i.test(x.name)) ?? s.getVoices().find((x) => x.lang.startsWith("pt"));
+    if (v) u.voice = v;
+    u.onstart = () => setSpeaking(true); u.onend = u.onerror = () => setSpeaking(false);
+    s.speak(u);
+  };
+  const stop = () => { if (supported) window.speechSynthesis.cancel(); setSpeaking(false); };
+  return { supported, speaking, speak, stop };
+}

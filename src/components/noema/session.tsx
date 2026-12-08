@@ -2,10 +2,10 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { assessRecall, saveCheckpoint, submitAnswers, type Report } from "@/app/(app)/estudos/noema/actions";
-import { clockNow, clockPause, clockResume, grade, LEVELS, RUBRIC, RUBRIC_LABEL, STATUS_LABEL, type Assessment, type Clock, type Plan, type Source, type Stage, type Status } from "@/lib/noema";
+import { assessRecall, contestCorrection, saveCheckpoint, submitAnswers, type Report } from "@/app/(app)/estudos/noema/actions";
+import { clockNow, clockPause, clockResume, grade, LEVELS, RUBRIC, RUBRIC_LABEL, STATUS_LABEL, toMarkdown, type Assessment, type Clock, type Plan, type Source, type Stage, type Status } from "@/lib/noema";
 import { Cite, Editorial } from "./editorial";
-import { useSpeech } from "./speech";
+import { useSpeech, useTTS } from "./speech";
 import { Kinetic } from "./stage";
 
 export type NoemaRow = { id: string; topic: string; level: keyof typeof LEVELS; goal: string | null; minutes: number; intensity: "immersive" | "balanced" | "focus"; sources: Source[]; plan: Plan; checkpoint: { stage?: Stage; elapsedMs?: number; recallMs?: number; draft?: string }; transcript: string | null; assessment: Assessment | null; report: Report | null };
@@ -135,11 +135,12 @@ export function NoemaSession({ row }: { row: NoemaRow }) {
                   <p className="font-[family-name:var(--nf-mono)] text-[11px] uppercase tracking-[.3em] text-[var(--nv-lav)]">Vamos aprofundar este conceito · {qi + 1}/{questions.length}</p>
                   <p className="mt-1 text-[13px] text-[var(--nv-ivory)]/50">{row.plan.concepts.find((c) => c.id === questions[qi].conceptId)?.name}</p>
                   <h2 className="mt-4 font-[family-name:var(--nf-serif)] text-[clamp(1.6rem,3.5vw,2.4rem)] leading-snug">{questions[qi].question}</h2>
+                  <Listen key={qi} text={questions[qi].question} auto />
                   <ChallengeInput key={qi} onSubmit={(a) => { const next = [...answers]; next[qi] = a; setAnswers(next); if (qi + 1 < questions.length) setQi(qi + 1); else finish(next); }} pending={pending} last={qi + 1 === questions.length} />
                 </div>)}
             </section>)}
 
-          {stage === "debrief" && assessment && <Debrief row={row} a={assessment} report={report} />}
+          {stage === "debrief" && assessment && <Debrief row={row} a={assessment} report={report} onChange={setAssessment} />}
         </motion.main>
       </AnimatePresence>
     </div>
@@ -161,7 +162,7 @@ function ChallengeInput({ onSubmit, pending, last }: { onSubmit: (a: string) => 
   );
 }
 
-function Debrief({ row, a, report }: { row: NoemaRow; a: Assessment; report: Report | null }) {
+function Debrief({ row, a, report, onChange }: { row: NoemaRow; a: Assessment; report: Report | null; onChange: (a: Assessment) => void }) {
   const g = grade(a.knowledgeScore), byId = useMemo(() => Object.fromEntries(row.plan.concepts.map((c) => [c.id, c])), [row.plan.concepts]);
   return (
     <section className="space-y-10">
@@ -174,6 +175,7 @@ function Debrief({ row, a, report }: { row: NoemaRow; a: Assessment; report: Rep
           <p className="font-[family-name:var(--nf-mono)] text-[11px] uppercase tracking-[.3em] text-[var(--nv-lav)]">Veja o que demonstrou e o que falta explorar</p>
           <Kinetic text={row.topic} delay={0.4} className="mt-2 font-[family-name:var(--nf-display)] text-[clamp(2rem,5vw,3.4rem)] font-bold leading-none" />
           <p className="mt-4 max-w-2xl font-[family-name:var(--nf-serif)] text-[18px] leading-relaxed text-[var(--nv-ivory)]/85">{a.summary}</p>
+          <Listen text={a.summary} />
           <p className="mt-3 text-[12px] text-[var(--nv-ivory)]/45">Estimativa pedagógica, não certificação. Confiança da avaliação: {Math.round(a.confidence * 100)}%.{report ? ` · +${report.xp} XP por conceitos demonstrados e correções` : ""}</p>
         </div>
       </div>
@@ -193,7 +195,7 @@ function Debrief({ row, a, report }: { row: NoemaRow; a: Assessment; report: Rep
       {a.corrections.length > 0 && (
         <div>
           <p className="font-[family-name:var(--nf-mono)] text-[11px] uppercase tracking-[.25em] text-[var(--nv-lav)]">Correções com fonte</p>
-          <div className="mt-3 grid gap-3 md:grid-cols-2">{a.corrections.map((c, i) => <div key={i} className="rounded-[18px] border border-[#ff6b8a]/30 bg-[#ff6b8a]/[.06] p-4"><p className="text-[13px] italic text-[var(--nv-ivory)]/60">Você disse: “{c.studentStatement}”</p><p className="mt-2 text-[14px] leading-relaxed">{c.feedback}<Cite ids={c.sourceIds} sources={row.sources} /></p></div>)}</div>
+          <div className="mt-3 grid gap-3 md:grid-cols-2">{a.corrections.map((c, i) => <Correction key={i} c={c} sources={row.sources} onContest={(arg) => contestCorrection(row.id, i, arg).then((r) => { if (r.assessment) onChange(r.assessment); return r.error; })} />)}</div>
         </div>)}
 
       {report?.answers?.some((x) => x.feedback) && (
@@ -208,7 +210,53 @@ function Debrief({ row, a, report }: { row: NoemaRow; a: Assessment; report: Rep
           <p className="mt-1 text-[14px] text-[var(--nv-ivory)]/70">O que permaneceu depois de alguns dias? Cada conceito volta no tempo certo (1, 3, 7, 14, 30 dias).</p>
           <ul className="mt-3 flex flex-wrap gap-2">{report.reviews.map((r, i) => <li key={i} className="rounded-full bg-[var(--nv-amethyst)] px-3 py-1.5 text-[12.5px]">{r.concept} · <span className="font-[family-name:var(--nf-mono)] text-[var(--nv-lav)]">{new Date(r.due + "T12:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })}</span></li>)}</ul>
         </div>)}
-      <div className="flex flex-wrap gap-3"><Link href="/estudos/noema" className="min-h-12 rounded-full bg-[var(--nv-violet)] px-6 py-3 font-[family-name:var(--nf-display)] font-semibold text-white">Nova sessão</Link></div>
+      <div className="flex flex-wrap gap-3"><button type="button" onClick={() => {
+        const md = toMarkdown({ topic: row.topic, plan: row.plan, sources: row.sources, assessment: a }), url = URL.createObjectURL(new Blob([md], { type: "text/markdown;charset=utf-8" }));
+        const l = document.createElement("a"); l.href = url; l.download = `noema-${row.topic.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").slice(0, 40)}.md`; l.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }} className="min-h-12 rounded-full border border-[var(--nv-lav)]/40 px-6 py-3 font-[family-name:var(--nf-display)] font-semibold text-[var(--nv-moon)] hover:bg-[var(--nv-violet)]/20">Exportar (.md)</button><Link href="/estudos/noema" className="min-h-12 rounded-full bg-[var(--nv-violet)] px-6 py-3 font-[family-name:var(--nf-display)] font-semibold text-white">Nova sessão</Link></div>
     </section>
+  );
+}
+
+/** Ouvir em voz alta (RF14). Com auto, lê sozinho se o estudante ligou a leitura automática. */
+function Listen({ text, auto = false }: { text: string; auto?: boolean }) {
+  const t = useTTS(), [on, setOn] = useState(false);
+  useEffect(() => { let v = false; try { v = localStorage.getItem("noema-tts") === "1"; } catch {} setOn(v); if (auto && v) t.speak(text); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+  if (!t.supported) return null;
+  const toggle = () => { const v = !on; setOn(v); try { localStorage.setItem("noema-tts", v ? "1" : "0"); } catch {} if (v) t.speak(text); else t.stop(); };
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-3 text-[12.5px]">
+      <button type="button" onClick={() => (t.speaking ? t.stop() : t.speak(text))} className="rounded-full border border-[var(--nv-lav)]/40 px-3 py-1.5 text-[var(--nv-moon)] hover:bg-[var(--nv-violet)]/20">{t.speaking ? "⏹ Parar leitura" : "🔊 Ouvir"}</button>
+      {auto && <label className="flex cursor-pointer items-center gap-2 text-[var(--nv-ivory)]/55"><input type="checkbox" checked={on} onChange={toggle} className="accent-[#8B5CF6]" />Ler as perguntas sozinho</label>}
+    </div>
+  );
+}
+
+/** Correção com fonte + recurso de contestação (o estudante argumenta; a IA rejulga com as fontes). */
+function Correction({ c, sources, onContest }: { c: Assessment["corrections"][number]; sources: Source[]; onContest: (arg: string) => Promise<string | undefined> }) {
+  const [open, setOpen] = useState(false), [arg, setArg] = useState(""), [err, setErr] = useState(""), [pending, start] = useTransition();
+  const ok = c.contest?.verdict === "aceita";
+  return (
+    <div className={`rounded-[18px] border p-4 ${ok ? "border-[var(--nv-violet)]/50 bg-[var(--nv-violet)]/10" : "border-[#ff6b8a]/30 bg-[#ff6b8a]/[.06]"}`}>
+      <p className="text-[13px] italic text-[var(--nv-ivory)]/60">Você disse: “{c.studentStatement}”</p>
+      <p className={`mt-2 text-[14px] leading-relaxed ${ok ? "line-through opacity-60" : ""}`}>{c.feedback}<Cite ids={c.sourceIds} sources={sources} /></p>
+      {c.contest ? (
+        <div className="mt-3 border-t border-white/10 pt-3 text-[13px]">
+          <p className="font-[family-name:var(--nf-mono)] text-[10.5px] uppercase tracking-[.2em] text-[var(--nv-lav)]">Contestação {ok ? "aceita" : "analisada: correção mantida"}</p>
+          <p className="mt-1 italic text-[var(--nv-ivory)]/55">“{c.contest.argument}”</p>
+          <p className="mt-1 leading-relaxed">{c.contest.reply}</p>
+        </div>
+      ) : !open ? (
+        <button type="button" onClick={() => setOpen(true)} className="mt-3 text-[12.5px] text-[var(--nv-lav)] underline underline-offset-4">Discordo desta correção</button>
+      ) : (
+        <div className="mt-3">
+          <textarea value={arg} onChange={(e) => setArg(e.target.value)} rows={3} aria-label="Por que você discorda" placeholder="Explique por que sua afirmação está certa (ou é outra forma válida de dizer)…" className="w-full rounded-[14px] border border-[var(--nv-moon)]/15 bg-[var(--nv-void)] p-3 text-[14px] outline-none focus:border-[var(--nv-violet)]" />
+          {err && <p role="alert" className="mt-1 text-[12px] text-[#ffb3c1]">{err}</p>}
+          <div className="mt-2 flex justify-end gap-2">
+            <button type="button" onClick={() => setOpen(false)} className="min-h-10 rounded-full px-3 text-[13px] text-[var(--nv-ivory)]/60">Cancelar</button>
+            <button type="button" disabled={pending || arg.trim().length < 15} onClick={() => start(async () => { const e = await onContest(arg); if (e) setErr(e); })} className="min-h-10 rounded-full bg-[var(--nv-violet)] px-4 text-[13px] font-semibold disabled:opacity-40">{pending ? "Reavaliando com as fontes…" : "Enviar contestação"}</button>
+          </div>
+        </div>)}
+    </div>
   );
 }

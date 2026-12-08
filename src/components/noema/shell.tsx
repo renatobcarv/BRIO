@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { motion } from "motion/react";
+import { MotionConfig, motion } from "motion/react";
 import { Kinetic, NoemaStage } from "./stage";
 
 export const AREAS = [
@@ -21,8 +21,10 @@ export function NoemaShell({ children }: { children: React.ReactNode }) {
   const focus = /^\/estudos\/noema\/[0-9a-f-]{36}/.test(path); // sessão: sem distrações
   const deep = /^\/estudos\/ia\/[0-9a-f-]{36}/.test(path);
   return (
+    <MotionConfig reducedMotion="user">
     <NoemaStage exit="/">
-      {!focus && (
+      {/* Na Órbita o próprio menu em órbita já leva a todas as áreas: a barra seria duplicada. */}
+      {!focus && path !== "/estudos/noema" && (
         <nav aria-label="Áreas de estudo" className="fixed inset-x-0 bottom-3 z-[130] flex justify-center px-3 md:bottom-auto md:top-3">
           <div className="nv-glass nv-refract nv-pill flex max-w-full gap-1 overflow-x-auto p-1.5 [scrollbar-width:none]">
             {AREAS.map((x) => { const on = x.href === a.href; return (
@@ -44,5 +46,6 @@ export function NoemaShell({ children }: { children: React.ReactNode }) {
         </div>
       ) : deep ? <div className="noema-skin relative mx-auto max-w-6xl px-2 pb-24 pt-4 md:pt-20" style={{ ["--area" as string]: a.color }}>{children}</div> : children}
     </NoemaStage>
+    </MotionConfig>
   );
 }

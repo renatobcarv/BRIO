@@ -1,6 +1,16 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-08-noema-completo", date: "2026-12-08", title: "NOEMA completo", items: [
+    "📄 Estude a partir do seu PDF: apostila, artigo ou resumo vira a fonte principal da sessão. O arquivo é lido no seu aparelho.",
+    "🔊 As perguntas do desafio e o resumo final podem ser lidos em voz alta (e você pode deixar a leitura automática).",
+    "⚖️ Discordou de uma correção? Toque em “Discordo”, explique, e a IA rejulga com as fontes. Se você tiver razão, a nota sobe.",
+    "◈ Mapa de domínio: todos os conceitos que você estudou, de frágil a dominado, com seu XP e nível.",
+    "★ Favoritos nas investigações, com filtro.",
+    "💾 Exporte qualquer sessão em Markdown (conteúdo, resultado e fontes).",
+    "Novos blocos: código comentado nos temas de tecnologia e gráficos (só com números reais das fontes), e uma estante com os PDFs de acesso aberto.",
+    "A barra de cima saiu da Órbita (o menu em órbita já leva a tudo) e o cartão não corta mais em telas médias.",
+  ] },
   { id: "2026-12-08-noema-fontes", date: "2026-12-08", title: "NOEMA: fontes e imagens muito melhores", items: [
     "🔎 Além dos estudos em português, o NOEMA agora busca os estudos mais citados da literatura internacional sobre o tema (pelo título do artigo em inglês da Wikipédia).",
     "🖼️ A mesa de colagem usa as imagens dos próprios artigos da Wikipédia, com a legenda em português, em vez de uma busca solta que trazia imagens fora do assunto.",

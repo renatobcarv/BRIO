@@ -3,20 +3,23 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { createNoema, deleteNoema, reviewConcept } from "@/app/(app)/estudos/noema/actions";
-import { grade, INTENSITY, LEVELS, STATUS_LABEL, type Intensity, type Level, type Status } from "@/lib/noema";
+import { createNoema, deleteNoema, reviewConcept, setFavorite } from "@/app/(app)/estudos/noema/actions";
+import { grade, INTENSITY, LEVELS, MASTERY_LABEL, masteryOf, STATUS_LABEL, type Intensity, type Level, type Mastery, type Status } from "@/lib/noema";
+import { pdfText } from "./pdf";
 import { useSpeech } from "./speech";
 import { Kinetic, Reveal } from "./stage";
 import { Art } from "@/components/pet/art";
 import { OrbitMenu, type Area } from "./orbit-menu";
 
-export type SessionCard = { id: string; topic: string; level: Level; created_at: string; state: string; score: number | null };
+export type SessionCard = { id: string; topic: string; level: Level; created_at: string; state: string; score: number | null; xp: number; favorite: boolean };
+export type MasteryRow = { concept: string; topic: string; step: number; last: Status | null; due: string };
 export type Due = { id: string; concept: string; topic: string; due_at: string; step: number };
 
 const MENU: { k: string; icon: string; label: string; sub: string; bg: string; href?: string; color: string; desc: string; tags: string[] }[] = [
   { k: "nova", icon: "✦", label: "Nova sessão", sub: "Explorar, explicar e ser questionado", bg: "linear-gradient(90deg,rgba(139,92,246,.55),rgba(109,63,224,.3))", color: "#8B5CF6", desc: "Escolha um tema. O BRIO busca estudos reais, monta uma revista interativa e depois você explica sem consultar.", tags: ["Imersão", "Voz", "Fontes reais"] },
   { k: "revisar", icon: "↻", label: "Revisar", sub: "O que permaneceu depois de alguns dias?", bg: "linear-gradient(90deg,rgba(183,148,246,.45),rgba(139,92,246,.25))", color: "#B794F6", desc: "Conceitos que vencem hoje voltam para um mini recall: explique de novo e o intervalo cresce (1, 3, 7, 14, 30 dias).", tags: ["Revisão espaçada", "Recall"] },
   { k: "historico", icon: "☰", label: "Investigações", sub: "Suas sessões e notas", bg: "linear-gradient(90deg,rgba(76,47,143,.5),rgba(58,36,112,.25))", color: "#7c5cd6", desc: "Todas as suas investigações, com nota, conceitos demonstrados e correções com fonte.", tags: ["Histórico", "Notas"] },
+  { k: "dominio", icon: "◈", label: "Domínio", sub: "Mapa do que você já domina", bg: "linear-gradient(90deg,rgba(167,139,250,.45),rgba(91,33,182,.25))", color: "#a78bfa", desc: "Cada conceito que você estudou, colorido pelo quanto ele resistiu às revisões: frágil, aprendendo, consolidando ou dominado. Mais o seu XP de aprendizagem.", tags: ["Mapa", "XP", "Revisões"] },
   { k: "trilhas", icon: "⚑", label: "Trilhas", sub: "Cursos, módulos e prazos", bg: "linear-gradient(90deg,rgba(59,130,246,.5),rgba(42,95,196,.25))", href: "/estudos", color: "#3b82f6", desc: "Cursos e matérias divididos em módulos, com prazo, minutos por dia e o que está fraco.", tags: ["Planejamento", "Prazos"] },
   { k: "ia", icon: "⚡", label: "Estudar com IA", sub: "Tutor em conversa", bg: "linear-gradient(90deg,rgba(236,72,153,.5),rgba(190,42,119,.25))", href: "/estudos/ia", color: "#ec4899", desc: "Um tutor que conversa com você em vários modos: ensinar, socrático, praticar, avaliar.", tags: ["Tutor", "Conversa"] },
   { k: "conhecimento", icon: "❖", label: "Conhecimento", sub: "Notas e revisão de cartões", bg: "linear-gradient(90deg,rgba(20,184,166,.45),rgba(14,138,125,.22))", href: "/estudos/conhecimento", color: "#14b8a6", desc: "Sua base de notas e cartões de revisão, ligada às trilhas.", tags: ["Notas", "Cartões"] },
@@ -26,13 +29,15 @@ const MENU: { k: string; icon: string; label: string; sub: string; bg: string; h
 
 const PREP = ["Buscando fontes verificáveis…", "Lendo resumos de estudos…", "Extraindo conceitos…", "Compondo a sua revista…"];
 
-export function NoemaHome({ sessions, due, ready }: { sessions: SessionCard[]; due: Due[]; ready: boolean }) {
+export function NoemaHome({ sessions, due, mastery, favReady, ready }: { sessions: SessionCard[]; due: Due[]; mastery: MasteryRow[]; favReady: boolean; ready: boolean }) {
+  const [onlyFav, setOnlyFav] = useState(false), [material, setMaterial] = useState<{ name: string; text: string; pages: number } | null>(null), [reading, setReading] = useState(false);
+  const xp = sessions.reduce((t, x) => t + (x.xp || 0), 0);
   const router = useRouter(), reduce = useReducedMotion();
   const [menu, setMenu] = useState(false), [open, setOpen] = useState(false), [topic, setTopic] = useState(""), [goal, setGoal] = useState(""), [level, setLevel] = useState<Level>("intermediario"), [minutes, setMinutes] = useState(20), [intensity, setIntensity] = useState<Intensity>("balanced");
   const [err, setErr] = useState(""), [pending, start] = useTransition(), [prep, setPrep] = useState(0);
   const create = () => start(async () => {
     setErr(""); const t = setInterval(() => setPrep((p) => Math.min(PREP.length - 1, p + 1)), 3500);
-    const r = await createNoema({ topic, goal, level, minutes, intensity }); clearInterval(t); setPrep(0);
+    const r = await createNoema({ topic, goal, level, minutes, intensity, material: material ? { name: material.name, text: material.text } : undefined }); clearInterval(t); setPrep(0);
     if (r.error) return setErr(r.error); router.push(`/estudos/noema/${r.id}`);
   });
   const done = sessions.filter((s) => s.score !== null), avg = done.length ? Math.round(done.reduce((a, s) => a + (s.score ?? 0), 0) / done.length) : null;
@@ -47,7 +52,7 @@ export function NoemaHome({ sessions, due, ready }: { sessions: SessionCard[]; d
         <span className="absolute left-1/2 top-[38%] h-[420px] w-[420px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--nv-violet)]/20 blur-[100px]" />
       </div>
 
-      <header className="relative flex items-center gap-4 pr-24 pt-5 md:pt-20">
+      <header className="relative flex items-center gap-4 pr-24 pt-5 md:pt-6">
         <p className="nv-shimmer font-[family-name:var(--nf-display)] text-2xl font-bold tracking-tight">NOEMA.</p>
         <p className="hidden font-[family-name:var(--nf-mono)] text-[10.5px] uppercase tracking-[.25em] text-[var(--nv-lav)] sm:block">Pense · Explique · Domine</p>
       </header>
@@ -81,13 +86,13 @@ export function NoemaHome({ sessions, due, ready }: { sessions: SessionCard[]; d
                 return (
                   <motion.div key={m.k} variants={{ h: { x: -80, opacity: 0 }, v: { x: 0, opacity: 1 } }} transition={{ type: "spring", stiffness: 260, damping: 24 }}>
                     {m.href ? <Link href={m.href} className={cls} style={{ ["--tint" as string]: m.bg }}>{inner}</Link>
-                      : <button className={cls} style={{ ["--tint" as string]: m.bg }} onClick={() => (m.k === "nova" ? setOpen(true) : document.getElementById(m.k === "revisar" ? "nv-reviews" : "nv-sessions")?.scrollIntoView({ behavior: "smooth" }))}>{inner}</button>}
+                      : <button className={cls} style={{ ["--tint" as string]: m.bg }} onClick={() => (m.k === "nova" ? setOpen(true) : document.getElementById(m.k === "revisar" ? "nv-reviews" : m.k === "dominio" ? "nv-mastery" : "nv-sessions")?.scrollIntoView({ behavior: "smooth" }))}>{inner}</button>}
                   </motion.div>); })}
             </motion.nav>)}</AnimatePresence>
           {menu && <div className="hidden w-full lg:block"><OrbitMenu onClose={() => setMenu(false)}
-            onAction={(k) => (k === "nova" ? setOpen(true) : document.getElementById(k === "revisar" ? "nv-reviews" : "nv-sessions")?.scrollIntoView({ behavior: "smooth" }))}
+            onAction={(k) => (k === "nova" ? setOpen(true) : document.getElementById(k === "revisar" ? "nv-reviews" : k === "dominio" ? "nv-mastery" : "nv-sessions")?.scrollIntoView({ behavior: "smooth" }))}
             areas={MENU.map((m): Area => ({ ...m, count: m.k === "revisar" ? due.length : undefined,
-              stats: m.k === "nova" ? [["Média", avg ?? 0, 100], ["Sessões", done.length, 20]] : m.k === "revisar" ? [["Para hoje", due.length, 12]] : m.k === "historico" ? [["Concluídas", done.length, 20]] : undefined }))} /></div>}
+              stats: m.k === "nova" ? [["Média", avg ?? 0, 100], ["Sessões", done.length, 20]] : m.k === "revisar" ? [["Para hoje", due.length, 12]] : m.k === "historico" ? [["Concluídas", done.length, 20]] : m.k === "dominio" ? [["Conceitos", mastery.length, 60], ["XP", xp, 2000]] : undefined }))} /></div>}
         </div>
         <div className="mx-auto mt-6 grid w-full max-w-xl grid-cols-3 gap-3 font-[family-name:var(--nf-mono)]">
           {[["Sessões", done.length], ["Média", avg === null ? "—" : `${avg} · ${grade(avg)}`], ["Revisões hoje", due.length]].map(([l, v]) => <div key={String(l)} className="nv-glass rounded-[20px] px-3 py-3 text-center"><p className="text-[20px] font-bold text-[var(--nv-moon)]">{v}</p><p className="text-[10px] uppercase tracking-[.2em] text-[var(--nv-ivory)]/45">{l}</p></div>)}
@@ -96,15 +101,19 @@ export function NoemaHome({ sessions, due, ready }: { sessions: SessionCard[]; d
 
       {due.length > 0 && <div id="nv-reviews"><Reveal><Reviews due={due} /></Reveal></div>}
 
+      <div id="nv-mastery"><MasteryMap rows={mastery} xp={xp} /></div>
+
       <section id="nv-sessions" className="relative mt-10">
-        <p className="font-[family-name:var(--nf-mono)] text-[11px] uppercase tracking-[.3em] text-[var(--nv-lav)]">Suas investigações</p>
+        <div className="flex items-center justify-between gap-3"><p className="font-[family-name:var(--nf-mono)] text-[11px] uppercase tracking-[.3em] text-[var(--nv-lav)]">Suas investigações</p>
+          {favReady && sessions.some((x) => x.favorite) && <div className="flex gap-1 rounded-full bg-[var(--nv-amethyst)]/70 p-1 text-[12px]">{[["Todas", false], ["★ Favoritas", true]].map(([l, v]) => <button key={String(l)} aria-pressed={onlyFav === v} onClick={() => setOnlyFav(v as boolean)} className={`rounded-full px-3 py-1 ${onlyFav === v ? "bg-[var(--nv-violet)] text-white" : "text-[var(--nv-ivory)]/60"}`}>{l}</button>)}</div>}</div>
         {sessions.length === 0 ? <p className="mt-3 text-[14px] text-[var(--nv-ivory)]/50">Nenhuma sessão ainda. A primeira leva uns 20 minutos de leitura e até 15 de fala.</p> : (
-          <ul className="mt-3 space-y-2">{sessions.map((s, i) => (
+          <ul className="mt-3 space-y-2">{sessions.filter((x) => !onlyFav || x.favorite).map((s, i) => (
             <motion.li key={s.id} initial={reduce ? false : { x: 40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: i * 0.04 }} className="nv-glass group flex items-center gap-3 rounded-[22px] pr-3 hover:translate-x-1">
               <Link href={`/estudos/noema/${s.id}`} className="flex min-h-16 flex-1 items-center gap-4 px-4 py-3">
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[var(--nv-violet)] font-[family-name:var(--nf-display)] text-[15px] font-bold text-[var(--nv-moon)]">{s.score === null ? "…" : grade(s.score)}</span>
                 <span className="min-w-0"><span className="block truncate font-[family-name:var(--nf-display)] text-[17px] font-semibold">{s.topic}</span><span className="block font-[family-name:var(--nf-mono)] text-[11px] text-[var(--nv-ivory)]/45">{LEVELS[s.level]} · {new Date(s.created_at).toLocaleDateString("pt-BR")} · {s.score === null ? "em andamento" : `${s.score}/100`}</span></span>
               </Link>
+              {favReady && <button aria-label={s.favorite ? `Tirar ${s.topic} dos favoritos` : `Favoritar ${s.topic}`} aria-pressed={s.favorite} onClick={() => setFavorite(s.id, !s.favorite).then((r) => (r.error ? alert(r.error) : router.refresh()))} className={`grid h-10 w-10 place-items-center rounded-full text-[18px] ${s.favorite ? "text-[#E9D5FF]" : "text-[var(--nv-ivory)]/30 hover:text-[var(--nv-ivory)]/70"}`}>{s.favorite ? "★" : "☆"}</button>}
               <button aria-label={`Apagar ${s.topic}`} onClick={() => { if (confirm("Apagar esta sessão e suas revisões?")) deleteNoema(s.id).then(() => router.refresh()); }} className="rounded-full px-2 py-1 text-[12px] text-[var(--nv-ivory)]/30 opacity-0 transition group-hover:opacity-100 focus:opacity-100 hover:text-[#ff6b8a]">✕</button>
             </motion.li>))}</ul>)}
       </section>
@@ -128,6 +137,23 @@ export function NoemaHome({ sessions, due, ready }: { sessions: SessionCard[]; d
                 <input type="range" min={10} max={30} step={5} value={minutes} onChange={(e) => setMinutes(+e.target.value)} className="mt-2 w-full accent-[#8B5CF6]" aria-label="Minutos de imersão" /></fieldset>
               <fieldset className="mt-4"><legend className="font-[family-name:var(--nf-mono)] text-[10.5px] uppercase tracking-[.2em] text-[var(--nv-lav)]">Visual</legend>
                 <div className="mt-2 grid grid-cols-3 gap-2">{(Object.keys(INTENSITY) as Intensity[]).map((k) => <button key={k} aria-pressed={intensity === k} onClick={() => setIntensity(k)} className={`min-h-11 rounded-xl text-[13px] ${intensity === k ? "bg-[var(--nv-violet)] text-white" : "border border-[var(--nv-moon)]/15"}`}>{INTENSITY[k]}</button>)}</div></fieldset>
+              <div className="mt-4 rounded-2xl border border-dashed border-[var(--nv-lav)]/35 p-3">
+                {material ? (
+                  <div className="flex items-center justify-between gap-3 text-[13px]"><span className="min-w-0 truncate">📄 <b>{material.name}</b> · {material.pages} pág. · vira a fonte principal</span><button onClick={() => setMaterial(null)} className="shrink-0 text-[var(--nv-ivory)]/55 underline">Remover</button></div>
+                ) : (
+                  <label className="flex cursor-pointer items-center justify-between gap-3 text-[13px] text-[var(--nv-ivory)]/70">
+                    <span>{reading ? "Lendo o PDF…" : "📄 Estudar a partir do seu PDF (apostila, artigo, resumo)"}</span>
+                    <span className="shrink-0 rounded-full border border-[var(--nv-lav)]/40 px-3 py-1 text-[var(--nv-moon)]">Escolher</span>
+                    <input type="file" accept="application/pdf" className="sr-only" disabled={reading} onChange={async (e) => {
+                      const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
+                      if (f.size > 25e6) return setErr("PDF grande demais (máximo 25 MB).");
+                      setReading(true); setErr("");
+                      try { const r = await pdfText(f); if (r.text.trim().length < 200) setErr("Não achei texto nesse PDF (pode ser imagem escaneada)."); else { setMaterial({ name: f.name.replace(/\.pdf$/i, ""), text: r.text, pages: r.pages }); if (!topic.trim()) setTopic(f.name.replace(/\.pdf$/i, "").replace(/[_-]+/g, " ").slice(0, 80)); } }
+                      catch { setErr("Não consegui ler esse PDF."); } finally { setReading(false); }
+                    }} />
+                  </label>)}
+                <p className="mt-1.5 text-[11px] text-[var(--nv-ivory)]/40">O arquivo é lido no seu aparelho; só o texto vai para a sessão, e ele não é publicado.</p>
+              </div>
               {err && <p role="alert" className="mt-4 text-[13px] text-[#ffb3c1]">{err}</p>}
               <div className="mt-6 flex justify-between gap-3"><button onClick={() => setOpen(false)} className="min-h-12 rounded-full px-5 text-[14px] text-[var(--nv-ivory)]/60">Cancelar</button>
                 <button onClick={create} disabled={topic.trim().length < 2} className="min-h-12 rounded-full bg-[var(--nv-violet)] px-6 font-[family-name:var(--nf-display)] font-semibold text-white shadow-[0_0_40px_-8px_#8B5CF6] disabled:opacity-40">Preparar investigação</button></div>
@@ -159,6 +185,32 @@ function Reviews({ due }: { due: Due[] }) {
             <div className="mt-3"><p className="text-[15px]"><b>{STATUS_LABEL[res.status]}.</b> {res.feedback}</p><p className="mt-2 font-[family-name:var(--nf-mono)] text-[12px] text-[var(--nv-lav)]">Próxima revisão: {new Date(res.due + "T12:00:00").toLocaleDateString("pt-BR")}</p>
               <button onClick={() => { setCur(null); router.refresh(); }} className="mt-3 min-h-11 rounded-full bg-[var(--nv-violet)] px-5 text-[14px] font-semibold text-white">Continuar</button></div>)}
         </div>)}
+    </section>
+  );
+}
+
+const M_COLOR: Record<Mastery, string> = { dominado: "#8B5CF6", consolidando: "#B794F6", aprendendo: "#6b6280", fragil: "#ff6b8a" };
+/** Mapa de domínio (RF23): conceitos por tema, coloridos pelo quanto resistiram às revisões. */
+function MasteryMap({ rows, xp }: { rows: MasteryRow[]; xp: number }) {
+  if (!rows.length) return null;
+  const groups = new Map<string, MasteryRow[]>();
+  for (const r of rows) groups.set(r.topic, [...(groups.get(r.topic) ?? []), r]);
+  const count = (m: Mastery) => rows.filter((r) => masteryOf(r.step, r.last) === m).length, level = Math.floor(Math.sqrt(xp / 50)) + 1;
+  return (
+    <section className="nv-glass relative mt-10 rounded-[28px] p-5" aria-labelledby="nv-m">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div><p id="nv-m" className="font-[family-name:var(--nf-mono)] text-[11px] uppercase tracking-[.3em] text-[var(--nv-lav)]">Mapa de domínio</p>
+          <p className="mt-1 font-[family-name:var(--nf-display)] text-2xl font-semibold">{count("dominado")} de {rows.length} conceitos dominados</p></div>
+        <div className="text-right font-[family-name:var(--nf-mono)]"><p className="text-[11px] uppercase tracking-[.2em] text-[var(--nv-ivory)]/50">Nível {level}</p><p className="text-xl text-[var(--nv-moon)]">{xp} XP</p></div>
+      </div>
+      <div className="mt-3 flex h-2.5 overflow-hidden rounded-full bg-white/5">{(["dominado", "consolidando", "aprendendo", "fragil"] as Mastery[]).map((m) => <span key={m} style={{ width: `${(count(m) / rows.length) * 100}%`, background: M_COLOR[m] }} />)}</div>
+      <ul className="mt-2 flex flex-wrap gap-3 text-[11.5px] text-[var(--nv-ivory)]/60">{(["dominado", "consolidando", "aprendendo", "fragil"] as Mastery[]).map((m) => <li key={m} className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: M_COLOR[m] }} />{MASTERY_LABEL[m]} · {count(m)}</li>)}</ul>
+      <div className="mt-5 space-y-4">{[...groups].map(([t, list]) => (
+        <div key={t}><p className="font-[family-name:var(--nf-display)] text-[15px] font-semibold">{t}</p>
+          <ul className="mt-2 flex flex-wrap gap-1.5">{list.map((r, i) => { const m = masteryOf(r.step, r.last); return (
+            <li key={i} title={`${MASTERY_LABEL[m]} · próxima revisão ${new Date(r.due + "T12:00:00").toLocaleDateString("pt-BR")}`} className="rounded-full border px-3 py-1 text-[12.5px]" style={{ borderColor: `${M_COLOR[m]}aa`, background: `${M_COLOR[m]}22` }}>{r.concept}</li>); })}</ul>
+        </div>))}</div>
+      <p className="mt-4 text-[11px] text-[var(--nv-ivory)]/40">XP vem só de evidência: conceitos demonstrados, correções e revisões certas. Tempo de tela não conta.</p>
     </section>
   );
 }

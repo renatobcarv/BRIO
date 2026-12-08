@@ -7,7 +7,18 @@ export type Level = keyof typeof LEVELS;
 export type Intensity = keyof typeof INTENSITY;
 
 /** Fonte real (OpenAlex / Wikipédia). Nunca inventada pela IA: a IA só pode citar ids desta lista. */
-export type Source = { id: string; kind: "artigo" | "enciclopedia" | "preprint" | "revisao"; title: string; authors: string; year: number | null; doi: string | null; url: string; venue: string | null; open: boolean; excerpt: string | null };
+export type Source = { id: string; kind: "artigo" | "enciclopedia" | "preprint" | "revisao" | "material"; title: string; authors: string; year: number | null; doi: string | null; url: string; venue: string | null; open: boolean; excerpt: string | null;
+  /** PDF de acesso aberto (só quando a fonte autoriza: RB05). */
+  pdf?: string | null };
+
+/** Direção visual por assunto (seção 05): muda o tom da colagem e dos ornamentos. */
+export const THEMES = {
+  ciencias: { label: "Ciências", art: "gravuras e diagramas científicos" }, saude: { label: "Saúde e mente", art: "gravuras anatômicas" },
+  tecnologia: { label: "Tecnologia", art: "diagramas e código" }, historia: { label: "História", art: "documentos e mapas antigos" },
+  economia: { label: "Economia", art: "dados e gráficos" }, filosofia: { label: "Filosofia e letras", art: "manuscritos e esculturas" },
+  astronomia: { label: "Astronomia", art: "mapas celestes" }, geral: { label: "Geral", art: "colagem editorial" },
+} as const;
+export type Theme = keyof typeof THEMES;
 
 /** Contrato generativo: união discriminada validada. Nunca HTML. */
 const sid = z.string().max(20);
@@ -21,6 +32,8 @@ export const Block = z.discriminatedUnion("type", [
   z.object({ type: z.literal("comparison"), left: z.string().max(60), right: z.string().max(60), rows: z.array(z.object({ aspect: z.string().max(60), a: z.string().max(200), b: z.string().max(200) })).min(2).max(8) }),
   z.object({ type: z.literal("diagram"), title: z.string().max(80), nodes: z.array(z.string().max(40)).min(2).max(8), links: z.array(z.tuple([z.number().int(), z.number().int(), z.string().max(40)])).max(12) }),
   z.object({ type: z.literal("reflection"), prompt: z.string().max(300) }),
+  z.object({ type: z.literal("code"), title: z.string().max(80), language: z.string().max(20), code: z.string().max(3000), explanation: z.string().max(900) }),
+  z.object({ type: z.literal("data"), title: z.string().max(100), unit: z.string().max(20).default(""), items: z.array(z.object({ label: z.string().max(40), value: z.number() })).min(2).max(10), note: z.string().max(400).default(""), sourceIds: z.array(sid).max(4).default([]) }),
 ]);
 export type Block = z.infer<typeof Block>;
 export const Concept = z.object({ id: z.string().max(20), name: z.string().max(80), objective: z.string().max(240), weight: z.number().min(1).max(5) });
@@ -28,7 +41,7 @@ export type Concept = z.infer<typeof Concept>;
 /** Imagem do board de colagem: só de acervos abertos (Wikimedia), sempre com crédito e licença. */
 export const CollageImg = z.object({ src: z.string().url().regex(/^https:\/\/upload\.wikimedia\.org\//), caption: z.string().max(200), credit: z.string().max(120), license: z.string().max(60), page: z.string().url(), w: z.number().optional(), h: z.number().optional() });
 export type CollageImg = z.infer<typeof CollageImg>;
-export const Plan = z.object({ objectives: z.array(z.string().max(240)).min(2).max(6), concepts: z.array(Concept).min(3).max(8), blocks: z.array(Block).min(4).max(24), collage: z.array(CollageImg).max(12).default([]) });
+export const Plan = z.object({ objectives: z.array(z.string().max(240)).min(2).max(6), concepts: z.array(Concept).min(3).max(8), blocks: z.array(Block).min(4).max(24), theme: z.enum(Object.keys(THEMES) as [Theme, ...Theme[]]).catch("geral").default("geral"), collage: z.array(CollageImg).max(12).default([]) });
 export type Plan = z.infer<typeof Plan>;
 
 /** Remove citações a fontes inexistentes e blocos que ficaram sem fonte quando ela é obrigatória (RB02). */
@@ -38,7 +51,7 @@ export function sanitizePlan(raw: unknown, sources: Source[]): Plan | null {
   if (!r || !Array.isArray(r.blocks)) return null;
   const blocks = r.blocks.map((b) => Block.safeParse(b)).filter((x) => x.success).map((x) => x.data!)
     .map((b) => ("sourceIds" in b ? { ...b, sourceIds: b.sourceIds.filter((i) => ids.has(i)) } : b) as Block)
-    .filter((b) => (b.type === "evidence" || b.type === "research" ? b.sourceIds.length > 0 : true))
+    .filter((b) => (b.type === "evidence" || b.type === "research" || b.type === "data" ? b.sourceIds.length > 0 : true)) // dado sem fonte = dado inventado
     .map((b) => (b.type === "diagram" ? { ...b, links: b.links.filter(([a, c]) => a >= 0 && c >= 0 && a < b.nodes.length && c < b.nodes.length) } : b));
   const p = Plan.safeParse({ ...r, blocks });
   return p.success ? p.data : null;
@@ -56,7 +69,7 @@ export type Assessment = {
   criteria: Record<keyof typeof RUBRIC, number>; // 0–100 cada, dado pela IA
   communication: number; // 0–100, separado
   concepts: { conceptId: string; status: Status; note: string }[];
-  corrections: { conceptId: string; studentStatement: string; feedback: string; sourceIds: string[] }[];
+  corrections: { conceptId: string; studentStatement: string; feedback: string; sourceIds: string[]; contest?: { argument: string; verdict: "aceita" | "mantida"; reply: string } }[];
   questions: { conceptId: string; type: "definicao" | "compreensao" | "aplicacao" | "analise" | "critica"; question: string }[];
   summary: string;
   knowledgeScore: number; // calculado aqui, no servidor
@@ -99,3 +112,38 @@ export const clockResume = (c: Clock, now: number): Clock => (c.startedAt ? c : 
 
 export const STAGES = ["briefing", "immersion", "recall", "transcript", "challenge", "debrief"] as const;
 export type Stage = (typeof STAGES)[number];
+
+/** Mapa de domínio: nível por conceito a partir da agenda de revisão (passo atual + último resultado). */
+export type Mastery = "dominado" | "consolidando" | "aprendendo" | "fragil";
+export const MASTERY_LABEL: Record<Mastery, string> = { dominado: "Dominado", consolidando: "Consolidando", aprendendo: "Aprendendo", fragil: "Frágil" };
+export function masteryOf(step: number, last: Status | null): Mastery {
+  if (last === "incorreto" || last === "ausente") return "fragil";
+  if (step >= 3 && last === "demonstrado") return "dominado";
+  if (step >= 1) return "consolidando";
+  return "aprendendo";
+}
+
+/** Exporta a sessão em Markdown (título, objetivos, conteúdo, fontes e resultado). */
+export function toMarkdown(r: { topic: string; plan: Plan; sources: Source[]; assessment?: Assessment | null }) {
+  const L: string[] = [`# ${r.topic}`, "", "## Objetivos", ...r.plan.objectives.map((o) => `- ${o}`), ""];
+  const cite = (ids: string[] = []) => (ids.length ? ` [${ids.join(", ")}]` : "");
+  for (const b of r.plan.blocks) {
+    if (b.type === "hero") L.push(`> ${b.dek}`, "");
+    if (b.type === "article") L.push(`## ${b.heading}${cite(b.sourceIds)}`, "", ...b.paragraphs.flatMap((p) => [p, ""]));
+    if (b.type === "concept") L.push(`**${b.term}**: ${b.definition}${cite(b.sourceIds)}`, "");
+    if (b.type === "evidence") L.push(`> “${b.claim}” — ${b.finding}${cite(b.sourceIds)}`, "");
+    if (b.type === "timeline") L.push("### Linha do tempo", ...b.items.map((t) => `- **${t.when}**: ${t.what}`), "");
+    if (b.type === "comparison") L.push(`| | ${b.left} | ${b.right} |`, "|---|---|---|", ...b.rows.map((x) => `| ${x.aspect} | ${x.a} | ${x.b} |`), "");
+    if (b.type === "diagram") L.push(`### ${b.title}`, ...b.links.map(([a, c, l]) => `- ${b.nodes[a]} → ${l} → ${b.nodes[c]}`), "");
+    if (b.type === "code") L.push(`### ${b.title}`, "```" + b.language, b.code, "```", b.explanation, "");
+    if (b.type === "data") L.push(`### ${b.title}`, ...b.items.map((x) => `- ${x.label}: ${x.value}${b.unit ? ` ${b.unit}` : ""}`), b.note, "");
+    if (b.type === "reflection") L.push(`*Reflexão:* ${b.prompt}`, "");
+  }
+  if (r.assessment) {
+    const a = r.assessment;
+    L.push("## Resultado", `Nota de conhecimento: ${a.knowledgeScore} (${grade(a.knowledgeScore)})`, "", a.summary, "");
+    L.push(...a.concepts.map((c) => `- ${r.plan.concepts.find((x) => x.id === c.conceptId)?.name ?? c.conceptId}: ${STATUS_LABEL[c.status]}${c.note ? ` — ${c.note}` : ""}`), "");
+  }
+  L.push("## Fontes", ...r.sources.map((s) => `- [${s.id}] ${s.authors}${s.year ? ` (${s.year})` : ""}. *${s.title}*. ${s.url}`));
+  return L.join("\n");
+}

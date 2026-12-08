@@ -5,7 +5,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { todayISO } from "@/lib/date";
 import { aiJSON } from "@/lib/ai/providers";
-import { firstStep, dueAfter, knowledgeScore, nextStep, sanitizePlan, xpFor, CollageImg, type Assessment, type Plan, type Source, type Status } from "@/lib/noema";
+import { firstStep, dueAfter, knowledgeScore, nextStep, sanitizePlan, xpFor, CollageImg, THEMES, type Assessment, type Plan, type Source, type Status } from "@/lib/noema";
 
 const err = (e: { message: string } | null) => (e ? (/relation|does not exist|schema cache/i.test(e.message) ? "Rode a migração 20261209000000_noema.sql no Supabase." : e.message) : null);
 // Política da Wikimedia: User-Agent identificável com um contato (URL do app).
@@ -20,8 +20,8 @@ const abstractOf = (inv: Record<string, number[]> | null | undefined) => {
   const s = w.filter(Boolean).join(" "); return s ? s.slice(0, 900) : null;
 };
 
-type OA = { results?: { id: string; display_name?: string; publication_year?: number; doi?: string | null; type?: string; open_access?: { is_oa?: boolean; oa_url?: string | null }; primary_location?: { source?: { display_name?: string } | null; landing_page_url?: string | null } | null; authorships?: { author?: { display_name?: string } }[]; abstract_inverted_index?: Record<string, number[]> | null }[] };
-const OA_SELECT = "id,display_name,publication_year,doi,type,open_access,primary_location,authorships,abstract_inverted_index";
+type OA = { results?: { id: string; display_name?: string; publication_year?: number; doi?: string | null; type?: string; open_access?: { is_oa?: boolean; oa_url?: string | null }; best_oa_location?: { pdf_url?: string | null } | null; primary_location?: { source?: { display_name?: string } | null; landing_page_url?: string | null } | null; authorships?: { author?: { display_name?: string } }[]; abstract_inverted_index?: Record<string, number[]> | null }[] };
+const OA_SELECT = "id,display_name,publication_year,doi,type,open_access,best_oa_location,primary_location,authorships,abstract_inverted_index";
 const oaSearch = (q: string, extra = "", n = 6) => getJSON<OA>(`https://api.openalex.org/works?search=${encodeURIComponent(q)}&filter=has_abstract:true${extra}&sort=relevance_score:desc&per-page=${n}&select=${OA_SELECT}`);
 
 /** Busca fontes reais e rastreáveis. Sem fonte, não há sessão (RB02). Devolve também os títulos da Wikipédia (pt e en) para achar imagens. */
@@ -52,7 +52,7 @@ async function research(topic: string): Promise<{ sources: Source[]; pt?: string
     if (!r.display_name || !url || !/^https:\/\//.test(url) || seen.has(r.id) || out.length >= 11) return;
     seen.add(r.id);
     const au = (r.authorships ?? []).map((a) => a.author?.display_name).filter(Boolean) as string[];
-    out.push({ id: `s${out.filter((x) => x.id.startsWith("s")).length + 1}`, kind: r.type === "review" ? "revisao" : r.type === "preprint" ? "preprint" : "artigo", title: r.display_name.slice(0, 240), authors: au.length > 3 ? `${au.slice(0, 3).join(", ")} et al.` : au.join(", ") || "Autoria não informada", year: r.publication_year ?? null, doi, url, venue: r.primary_location?.source?.display_name ?? null, open: !!r.open_access?.is_oa, excerpt: abstractOf(r.abstract_inverted_index) });
+    out.push({ id: `s${out.filter((x) => x.id.startsWith("s")).length + 1}`, kind: r.type === "review" ? "revisao" : r.type === "preprint" ? "preprint" : "artigo", title: r.display_name.slice(0, 240), authors: au.length > 3 ? `${au.slice(0, 3).join(", ")} et al.` : au.join(", ") || "Autoria não informada", year: r.publication_year ?? null, doi, url, venue: r.primary_location?.source?.display_name ?? null, open: !!r.open_access?.is_oa, excerpt: abstractOf(r.abstract_inverted_index), pdf: r.open_access?.is_oa && /^https:\/\//.test(r.best_oa_location?.pdf_url ?? "") ? r.best_oa_location!.pdf_url! : null });
   });
   return { sources: out, pt, en };
 }
@@ -116,22 +116,27 @@ const PLAN_SCHEMA = {
   type: "object", required: ["objectives", "concepts", "blocks"],
   properties: {
     objectives: { type: "array", items: { type: "string" } },
+    theme: { type: "string", enum: Object.keys(THEMES) },
     concepts: { type: "array", items: { type: "object", required: ["id", "name", "objective", "weight"], properties: { id: { type: "string" }, name: { type: "string" }, objective: { type: "string" }, weight: { type: "number" } } } },
     blocks: { type: "array", items: { type: "object", required: ["type"], properties: {
-      type: { type: "string", enum: ["hero", "article", "concept", "evidence", "research", "timeline", "comparison", "diagram", "reflection"] },
+      type: { type: "string", enum: ["hero", "article", "concept", "evidence", "research", "timeline", "comparison", "diagram", "reflection", "code", "data"] },
+      language: { type: "string" }, code: { type: "string" }, explanation: { type: "string" }, unit: { type: "string" }, note: { type: "string" }, value: { type: "number" }, label: { type: "string" },
       title: { type: "string" }, dek: { type: "string" }, heading: { type: "string" }, paragraphs: { type: "array", items: { type: "string" } },
       term: { type: "string" }, definition: { type: "string" }, claim: { type: "string" }, finding: { type: "string" },
-      sourceIds: { type: "array", items: { type: "string" } }, items: { type: "array", items: { type: "object", properties: { when: { type: "string" }, what: { type: "string" } } } },
+      sourceIds: { type: "array", items: { type: "string" } }, items: { type: "array", items: { type: "object", properties: { when: { type: "string" }, what: { type: "string" }, label: { type: "string" }, value: { type: "number" } } } },
       left: { type: "string" }, right: { type: "string" }, rows: { type: "array", items: { type: "object", properties: { aspect: { type: "string" }, a: { type: "string" }, b: { type: "string" } } } },
       nodes: { type: "array", items: { type: "string" } }, links: { type: "array", items: { type: "array", items: {} } }, prompt: { type: "string" },
     } } },
   },
 };
 
-const NewZ = z.object({ topic: z.string().trim().min(2).max(160), level: z.enum(["iniciante", "intermediario", "avancado"]), goal: z.string().trim().max(400).optional(), minutes: z.number().int().min(5).max(60), intensity: z.enum(["immersive", "balanced", "focus"]) });
+const NewZ = z.object({ material: z.object({ name: z.string().max(160), text: z.string().max(40000) }).optional(), topic: z.string().trim().min(2).max(160), level: z.enum(["iniciante", "intermediario", "avancado"]), goal: z.string().trim().max(400).optional(), minutes: z.number().int().min(5).max(60), intensity: z.enum(["immersive", "balanced", "focus"]) });
 export async function createNoema(input: z.input<typeof NewZ>): Promise<{ id?: string; error?: string }> {
   const p = NewZ.safeParse(input); if (!p.success) return { error: "Preencha o tema (2 a 160 letras)." };
   const d = p.data, found = await research(d.topic), sources = found.sources;
+  // Material próprio (PDF ou texto enviado): vira a fonte "m1", citável como as outras.
+  const mat = d.material?.text.replace(/\s+/g, " ").trim();
+  if (mat && mat.length > 200) sources.unshift({ id: "m1", kind: "material", title: d.material!.name.slice(0, 160) || "Seu material", authors: "Enviado por você", year: null, doi: null, url: "https://brio-steel.vercel.app/estudos/noema", venue: null, open: false, excerpt: mat.slice(0, 12000) });
   const imagesP = d.intensity === "focus" ? Promise.resolve([]) : collage(found.pt, found.en);
   if (sources.length < 2) return { error: "Não encontrei fontes verificáveis suficientes para esse tema. Tente outro termo (ou em inglês)." };
   const system = `Você é o motor editorial do NOEMA, uma plataforma de aprendizagem ativa em português do Brasil.
@@ -140,6 +145,9 @@ REGRAS: use SOMENTE as fontes fornecidas, citando-as pelos ids exatos (ex.: "s1"
 Se uma fonte só tem resumo, não diga que leu o texto integral. Quando não houver evidência, diga que é explicação geral, sem citar.
 Escreva em português claro, com mecanismos, causas e exemplos. Sem HTML, sem markdown.
 Estrutura: 1 hero, 3–6 article, 2–4 concept, 1–3 evidence, 1 research (com todos os ids relevantes), opcionalmente timeline/comparison/diagram, e 1 reflection final.
+Tema de programação ou tecnologia: inclua 1–2 blocos "code" (title, language, code curto e correto, explanation). Só use "data" (title, unit, items com label e value numérico, note, sourceIds) quando houver números REAIS nas fontes; nunca invente dados.
+Se houver fonte "m1" (material do estudante), priorize-a e cite-a.
+Classifique "theme" em: ${Object.keys(THEMES).join(", ")}.
 Conceitos: 3–8, ids curtos ("c1"...), peso 1–5 pela importância; objetivos verificáveis. Diagrama: links como [índiceOrigem, índiceDestino, "rótulo"].`;
   const user = `Tema: ${d.topic}\nObjetivo do estudante: ${d.goal || "compreender o essencial e saber explicar"}\nFontes:\n${sources.map((s) => `[${s.id}] ${s.title} (${s.authors}, ${s.year ?? "s/d"}; ${s.kind}${s.venue ? `; ${s.venue}` : ""})\nResumo: ${s.excerpt ?? "(sem resumo)"}`).join("\n\n")}`;
   const raw = await aiJSON<unknown>(null, system, user, PLAN_SCHEMA);
@@ -275,4 +283,39 @@ export async function reviewConcept(reviewId: string, explanation: string): Prom
 
 export async function deleteNoema(id: string) {
   const sb = await createClient(); const { error } = await sb.from("noema_sessions").delete().eq("id", id); revalidatePath("/estudos/noema"); return error ? { error: err(error)! } : { ok: true };
+}
+
+/** Contestação (seção 06): o estudante argumenta contra uma correção; a IA rejulga com as fontes e a nota é recalculada no servidor. */
+export async function contestCorrection(id: string, index: number, argument: string): Promise<{ assessment?: Assessment; error?: string }> {
+  const t = z.string().trim().min(15, "Explique por que discorda (uma ou duas frases).").max(3000).safeParse(argument);
+  if (!t.success) return { error: t.error.issues[0].message };
+  const sb = await createClient();
+  const { data: s } = await sb.from("noema_sessions").select("plan,sources,assessment,report").eq("id", id).maybeSingle();
+  const a = s?.assessment as Assessment | undefined, c = a?.corrections[index];
+  if (!s || !a || !c) return { error: "Correção não encontrada." };
+  if (c.contest) return { error: "Esta correção já foi contestada." };
+  const plan = s.plan as Plan, sources = s.sources as Source[];
+  const out = await aiJSON<{ verdict: "aceita" | "mantida"; reply: string; status: Status }>(null,
+    `${ASSESSOR}\nO estudante contesta uma correção. Rejulgue com honestidade usando SÓ as fontes. Se a afirmação dele for uma formulação alternativa válida ou a correção estiver errada, verdict "aceita" e dê o novo status do conceito. Se a correção estiver certa, verdict "mantida" e explique com gentileza, citando a fonte pelo id.`,
+    `${ctx(plan, sources)}\n\nConceito: ${c.conceptId}\nO estudante disse: "${c.studentStatement}"\nCorreção dada: ${c.feedback}\nArgumento do estudante: """${t.data}"""`,
+    { type: "object", required: ["verdict", "reply", "status"], properties: { verdict: { type: "string", enum: ["aceita", "mantida"] }, reply: { type: "string" }, status: { type: "string", enum: ["demonstrado", "parcial", "ausente", "incorreto", "incerto"] } } });
+  if ("error" in (out as object)) return { error: (out as { error: string }).error };
+  const o = out as { verdict: "aceita" | "mantida"; reply: string; status: Status };
+  const corrections = a.corrections.map((x, i) => (i === index ? { ...x, contest: { argument: t.data, verdict: o.verdict, reply: String(o.reply).slice(0, 900) } } : x));
+  let concepts = a.concepts;
+  if (o.verdict === "aceita") concepts = concepts.map((x) => (x.conceptId === c.conceptId ? { ...x, status: o.status, note: `Revisto após contestação: ${String(o.reply).slice(0, 300)}` } : x));
+  const ks = knowledgeScore(a.criteria, concepts, plan);
+  const next: Assessment = { ...a, corrections, concepts, knowledgeScore: o.verdict === "aceita" ? Math.max(a.knowledgeScore, ks.score) : a.knowledgeScore, confidence: ks.confidence };
+  const report = s.report ? { ...(s.report as Report), assessment: next } : null;
+  const { error } = await sb.from("noema_sessions").update({ assessment: next, ...(report ? { report } : {}), updated_at: new Date().toISOString() }).eq("id", id);
+  revalidatePath("/estudos/noema");
+  return error ? { error: err(error)! } : { assessment: next };
+}
+
+/** Favoritos (RF20). Precisa da coluna "favorite" (migração 20261210000000_noema_extras.sql). */
+export async function setFavorite(id: string, favorite: boolean) {
+  const sb = await createClient();
+  const { error } = await sb.from("noema_sessions").update({ favorite }).eq("id", id);
+  revalidatePath("/estudos/noema");
+  return error ? { error: /favorite/.test(error.message) ? "Rode a migração 20261210000000_noema_extras.sql no Supabase para usar favoritos." : error.message } : { ok: true };
 }

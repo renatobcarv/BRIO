@@ -41,3 +41,29 @@ test("XP premia evidência, não tempo; classificação", () => {
   assert.equal(xpFor([{ status: "demonstrado" }, { status: "parcial" }, { status: "ausente" }], 1), 20 + 8 + 10);
   assert.equal(grade(96), "SS"); assert.equal(grade(73), "A"); assert.equal(grade(10), "D");
 });
+
+import { masteryOf, toMarkdown } from "../src/lib/noema.ts";
+const blocks = [{ type: "hero", title: "x", dek: "y" }, { type: "article", heading: "h", paragraphs: ["p"], sourceIds: ["s1"] }, { type: "research", sourceIds: ["s1"] }, { type: "reflection", prompt: "r" }];
+
+test("plano: gráfico sem fonte é descartado (dado inventado), código e tema valem", () => {
+  const p = sanitizePlan({ ...base, theme: "tecnologia", blocks: [...blocks,
+    { type: "data", title: "d", items: [{ label: "a", value: 1 }, { label: "b", value: 2 }], sourceIds: ["fake"] },
+    { type: "data", title: "ok", items: [{ label: "a", value: 1 }, { label: "b", value: 2 }], sourceIds: ["s1"] },
+    { type: "code", title: "c", language: "js", code: "1+1", explanation: "soma" }] }, src)!;
+  assert.deepEqual(p.blocks.filter((b) => b.type === "data").map((b) => (b as { title: string }).title), ["ok"]);
+  assert.ok(p.blocks.some((b) => b.type === "code"));
+  assert.equal(p.theme, "tecnologia");
+  assert.equal(sanitizePlan({ ...base, theme: "inventado", blocks }, src)!.theme, "geral");
+});
+
+test("mapa de domínio: erro é frágil; dominado só depois de revisões certas", () => {
+  assert.equal(masteryOf(4, "incorreto"), "fragil");
+  assert.equal(masteryOf(3, "demonstrado"), "dominado");
+  assert.equal(masteryOf(1, "demonstrado"), "consolidando");
+  assert.equal(masteryOf(0, "parcial"), "aprendendo");
+});
+
+test("exportação em Markdown traz conteúdo e fontes", () => {
+  const p = sanitizePlan({ ...base, blocks }, src)!, md = toMarkdown({ topic: "Tema", plan: p, sources: src });
+  assert.match(md, /^# Tema/); assert.match(md, /## h \[s1\]/); assert.match(md, /## Fontes\n- \[s1\] A \(2020\)/);
+});
