@@ -5,7 +5,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { todayISO } from "@/lib/date";
 import { aiJSON } from "@/lib/ai/providers";
-import { firstStep, dueAfter, knowledgeScore, nextStep, sanitizePlan, xpFor, type Assessment, type Plan, type Source, type Status } from "@/lib/noema";
+import { firstStep, dueAfter, knowledgeScore, nextStep, sanitizePlan, xpFor, CollageImg, type Assessment, type Plan, type Source, type Status } from "@/lib/noema";
 
 const err = (e: { message: string } | null) => (e ? (/relation|does not exist|schema cache/i.test(e.message) ? "Rode a migração 20261209000000_noema.sql no Supabase." : e.message) : null);
 const UA = { "User-Agent": "BRIO-Estudos/1.0 (aprendizagem ativa)" };
@@ -39,6 +39,25 @@ async function research(topic: string): Promise<Source[]> {
   return out;
 }
 
+const strip = (h = "") => h.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+/** Board de colagem: imagens abertas do Wikimedia Commons sobre o tema, com crédito e licença (nunca imagem sem origem). */
+async function collage(topic: string, extra?: string): Promise<CollageImg[]> {
+  type C = { query?: { pages?: Record<string, { title: string; index?: number; imageinfo?: { thumburl?: string; thumbwidth?: number; thumbheight?: number; descriptionurl?: string; mime?: string; extmetadata?: Record<string, { value?: string }> }[] }> } };
+  const q = (s: string) => getJSON<C>(`https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=14&gsrsearch=${encodeURIComponent(s + " filetype:bitmap")}&prop=imageinfo&iiprop=url|mime|extmetadata&iiurlwidth=640`);
+  const res = [await q(topic), extra && extra !== topic ? await q(extra) : null];
+  const seen = new Set<string>(), out: CollageImg[] = [];
+  for (const r of res) for (const p of Object.values(r?.query?.pages ?? {}).sort((a, b) => (a.index ?? 0) - (b.index ?? 0))) {
+    const ii = p.imageinfo?.[0], m = ii?.extmetadata ?? {};
+    if (!ii?.thumburl || !/jpe?g|png|webp/.test(ii.mime ?? "") || seen.has(ii.thumburl)) continue;
+    const lic = strip(m.LicenseShortName?.value); if (!lic) continue;
+    seen.add(ii.thumburl);
+    const c = CollageImg.safeParse({ src: ii.thumburl, caption: strip(m.ImageDescription?.value).slice(0, 200) || p.title.replace(/^File:|\.[a-z]+$/gi, ""), credit: strip(m.Artist?.value).slice(0, 120) || "Wikimedia Commons", license: lic.slice(0, 60), page: ii.descriptionurl ?? "https://commons.wikimedia.org", w: ii.thumbwidth, h: ii.thumbheight });
+    if (c.success) out.push(c.data);
+    if (out.length >= 9) return out;
+  }
+  return out;
+}
+
 const PLAN_SCHEMA = {
   type: "object", required: ["objectives", "concepts", "blocks"],
   properties: {
@@ -58,7 +77,7 @@ const PLAN_SCHEMA = {
 const NewZ = z.object({ topic: z.string().trim().min(2).max(160), level: z.enum(["iniciante", "intermediario", "avancado"]), goal: z.string().trim().max(400).optional(), minutes: z.number().int().min(5).max(60), intensity: z.enum(["immersive", "balanced", "focus"]) });
 export async function createNoema(input: z.input<typeof NewZ>): Promise<{ id?: string; error?: string }> {
   const p = NewZ.safeParse(input); if (!p.success) return { error: "Preencha o tema (2 a 160 letras)." };
-  const d = p.data, sources = await research(d.topic);
+  const d = p.data, [sources, images] = await Promise.all([research(d.topic), d.intensity === "focus" ? Promise.resolve([]) : collage(d.topic)]);
   if (sources.length < 2) return { error: "Não encontrei fontes verificáveis suficientes para esse tema. Tente outro termo (ou em inglês)." };
   const system = `Você é o motor editorial do NOEMA, uma plataforma de aprendizagem ativa em português do Brasil.
 Monte uma sessão de estudo de ${d.minutes} minutos, nível ${d.level}, como uma revista científica interativa.
@@ -70,8 +89,9 @@ Conceitos: 3–8, ids curtos ("c1"...), peso 1–5 pela importância; objetivos 
   const user = `Tema: ${d.topic}\nObjetivo do estudante: ${d.goal || "compreender o essencial e saber explicar"}\nFontes:\n${sources.map((s) => `[${s.id}] ${s.title} (${s.authors}, ${s.year ?? "s/d"}; ${s.kind}${s.venue ? `; ${s.venue}` : ""})\nResumo: ${s.excerpt ?? "(sem resumo)"}`).join("\n\n")}`;
   const raw = await aiJSON<unknown>(null, system, user, PLAN_SCHEMA);
   if (raw && typeof raw === "object" && "error" in (raw as object)) return { error: (raw as { error: string }).error };
-  const plan = sanitizePlan(raw, sources);
-  if (!plan) return { error: "A IA devolveu um plano inválido. Tente de novo." };
+  const base = sanitizePlan(raw, sources);
+  if (!base) return { error: "A IA devolveu um plano inválido. Tente de novo." };
+  const plan = { ...base, collage: images };
   const sb = await createClient();
   const { data, error } = await sb.from("noema_sessions").insert({ topic: d.topic, level: d.level, goal: d.goal || null, minutes: d.minutes, intensity: d.intensity, sources, plan, state: "ready", checkpoint: { stage: "briefing" } }).select("id").single();
   revalidatePath("/estudos/noema");

@@ -1,6 +1,11 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-08-noema-colagem", date: "2026-12-08", title: "NOEMA: mesa de pesquisa com colagem", items: [
+    "🖼️ Toda sessão nova do NOEMA abre com uma mesa de colagem: imagens reais do acervo aberto da Wikimedia sobre o tema, espalhadas como fotos numa mesa.",
+    "Arraste para reorganizar. Toque numa imagem para ver legenda, autor, licença e a página de origem.",
+    "No modo Foco a colagem some e fica só a leitura.",
+  ] },
   { id: "2026-12-08-consulta-reacoes", date: "2026-12-08", title: "Especialistas reagem com mais contexto", items: [
     "💬 O Augusto e a Helena agora comentam suas respostas com o porquê: sono curto, muitas prioridades, 6 dias de treino, estresse alto.",
     "Ao dizer o peso objetivo, a Helena já mostra quanto falta e uma estimativa de semanas no ritmo seguro.",

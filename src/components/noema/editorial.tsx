@@ -1,6 +1,7 @@
 "use client";
-import { useRef } from "react";
-import type { Block, Source } from "@/lib/noema";
+import { Fragment, useRef } from "react";
+import { Collage } from "./collage";
+import type { Block, CollageImg, Source } from "@/lib/noema";
 import { Kinetic, Reveal } from "./stage";
 
 const KIND: Record<Source["kind"], string> = { artigo: "Estudo", revisao: "Revisão", preprint: "Preprint", enciclopedia: "Enciclopédia" };
@@ -51,12 +52,12 @@ function Diagram({ b }: { b: Extract<Block, { type: "diagram" }> }) {
 }
 
 /** Renderiza o JSON validado em composição editorial (nunca HTML da IA). Ordem semântica preservada no DOM. */
-export function Editorial({ blocks, sources, intensity }: { blocks: Block[]; sources: Source[]; intensity: "immersive" | "balanced" | "focus" }) {
+export function Editorial({ blocks, sources, intensity, collage = [] }: { blocks: Block[]; sources: Source[]; intensity: "immersive" | "balanced" | "focus"; collage?: CollageImg[] }) {
   const deco = intensity !== "focus", full = intensity === "immersive";
   let art = 0;
   return (
     <div className="space-y-16">
-      {blocks.map((b, i) => <Reveal key={i} i={i}>{(() => {
+      {blocks.map((b, i) => <Fragment key={i}><Reveal i={i}>{(() => {
         switch (b.type) {
           case "hero": return (
             <header key={i} className="relative grid min-h-[48vh] place-items-center overflow-hidden rounded-[28px] border border-[var(--nv-moon)]/10 px-6 py-16 text-center">
@@ -96,7 +97,7 @@ export function Editorial({ blocks, sources, intensity }: { blocks: Block[]; sou
               <p className="mx-auto mt-3 max-w-2xl font-[family-name:var(--nf-serif)] text-[24px] italic leading-snug">{b.prompt}</p>
             </section>);
         }
-      })()}</Reveal>)}
+      })()}</Reveal>{b.type === "hero" && deco && <Collage images={collage} />}</Fragment>)}
     </div>
   );
 }

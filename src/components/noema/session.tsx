@@ -76,7 +76,7 @@ export function NoemaSession({ row }: { row: NoemaRow }) {
 
           {stage === "immersion" && (
             <>
-              <Editorial blocks={row.plan.blocks} sources={row.sources} intensity={row.intensity} />
+              <Editorial blocks={row.plan.blocks} sources={row.sources} intensity={row.intensity} collage={row.plan.collage ?? []} />
               <div className="nv-glass nv-refract sticky bottom-4 z-20 mt-16 flex flex-wrap items-center justify-center gap-3 rounded-full p-2 md:mx-auto md:w-fit">
                 <Btn kind="ghost" onClick={() => (study.running ? study.pause() : study.start())}>{study.running ? "Pausar" : "Retomar"}</Btn>
                 <Btn onClick={() => go("recall")}>Estou pronto para explicar →</Btn>
