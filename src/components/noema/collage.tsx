@@ -1,5 +1,6 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import type { CollageImg } from "@/lib/noema";
 
@@ -18,6 +19,9 @@ export function Collage({ images }: { images: CollageImg[] }) {
   const board = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState<number[]>(() => images.map((_, i) => i));
   const [open, setOpen] = useState<number | null>(null);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
+  useEffect(() => { if (open == null) return; const k = (e: KeyboardEvent) => e.key === "Escape" && setOpen(null); window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [open]);
   if (!images.length) return null;
   const raise = (i: number) => setTop((t) => [...t.filter((k) => k !== i), i]);
   const cur = open == null ? null : images[open];
@@ -48,9 +52,10 @@ export function Collage({ images }: { images: CollageImg[] }) {
           );
         })}
       </div>
-      <AnimatePresence>
+      {/* Portal no <body>: dentro da página, as animações (transform/filter) prendiam o "fixed" na coluna e a ficha abria fora da tela. */}
+      {mounted && createPortal(<AnimatePresence>
         {cur && (
-          <motion.div className="fixed inset-0 z-[200] grid place-items-center bg-black/75 p-4 backdrop-blur-md" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(null)}>
+          <motion.div className="noema-root fixed inset-0 z-[300] grid place-items-center bg-black/75 p-4 text-[var(--nv-ivory)] backdrop-blur-md" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(null)}>
             <motion.figure initial={{ scale: 0.92, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.95, opacity: 0 }} transition={{ type: "spring", stiffness: 260, damping: 26 }}
               className="nv-glass max-h-[90dvh] w-full max-w-2xl overflow-auto rounded-[26px] p-3" onClick={(e) => e.stopPropagation()}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -66,7 +71,7 @@ export function Collage({ images }: { images: CollageImg[] }) {
             </motion.figure>
           </motion.div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>, document.body)}
     </section>
   );
 }
