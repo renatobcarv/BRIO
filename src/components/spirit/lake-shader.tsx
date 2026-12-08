@@ -58,7 +58,7 @@ void main(){
   gl_FragColor = vec4(c, 1.);
 }`;
 
-export function LakeShader({ src, period, onFail, horizon = 0.56 }: { src: string; period: "amanhecer" | "dia" | "entardecer" | "noite"; onFail: () => void; horizon?: number }) {
+export function LakeShader({ src, period, onFail, horizon = 0.575 }: { src: string; period: "amanhecer" | "dia" | "entardecer" | "noite"; onFail: () => void; horizon?: number }) {
   const cv = useRef<HTMLCanvasElement>(null);
   const per = useRef(period); per.current = period;
   useEffect(() => {
