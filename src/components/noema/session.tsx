@@ -21,7 +21,7 @@ function useClock(initialMs: number) {
 }
 
 function Btn({ children, onClick, disabled, kind = "primary", className = "" }: { children: React.ReactNode; onClick?: () => void; disabled?: boolean; kind?: "primary" | "ghost"; className?: string }) {
-  return <button onClick={onClick} disabled={disabled} className={`min-h-12 rounded-full px-6 font-[family-name:var(--nf-display)] text-[15px] font-semibold transition active:scale-[.97] disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--nv-lav)] ${kind === "primary" ? "bg-[var(--nv-violet)] text-white shadow-[0_0_40px_-8px_var(--nv-violet)] hover:brightness-110" : "border border-[var(--nv-moon)]/25 text-[var(--nv-ivory)] hover:bg-white/5"} ${className}`}>{children}</button>;
+  return <button onClick={onClick} disabled={disabled} className={`min-h-12 rounded-full px-6 font-[family-name:var(--nf-display)] text-[15px] font-semibold transition active:scale-[.97] disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--nv-lav)] ${kind === "primary" ? "nv-glass bg-[var(--nv-violet)]/70 text-white shadow-[0_0_40px_-8px_var(--nv-violet)] hover:-translate-y-0.5" : "nv-glass text-[var(--nv-ivory)] hover:-translate-y-0.5"} ${className}`}>{children}</button>;
 }
 
 export function NoemaSession({ row }: { row: NoemaRow }) {
@@ -77,7 +77,7 @@ export function NoemaSession({ row }: { row: NoemaRow }) {
           {stage === "immersion" && (
             <>
               <Editorial blocks={row.plan.blocks} sources={row.sources} intensity={row.intensity} />
-              <div className="sticky bottom-4 z-20 mt-16 flex flex-wrap items-center justify-center gap-3 rounded-full border border-[var(--nv-moon)]/15 bg-[var(--nv-amethyst)]/90 p-2 backdrop-blur-xl md:mx-auto md:w-fit">
+              <div className="nv-glass nv-refract sticky bottom-4 z-20 mt-16 flex flex-wrap items-center justify-center gap-3 rounded-full p-2 md:mx-auto md:w-fit">
                 <Btn kind="ghost" onClick={() => (study.running ? study.pause() : study.start())}>{study.running ? "Pausar" : "Retomar"}</Btn>
                 <Btn onClick={() => go("recall")}>Estou pronto para explicar →</Btn>
               </div>
@@ -113,7 +113,7 @@ export function NoemaSession({ row }: { row: NoemaRow }) {
                 ) : (
                   <div className="mt-8 text-left">
                     <label htmlFor="tx" className="sr-only">Sua explicação</label>
-                    <textarea id="tx" autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} rows={12} placeholder="Explique o assunto como se ensinasse alguém…" className="w-full rounded-[22px] border border-[var(--nv-moon)]/15 bg-[var(--nv-amethyst)] p-5 font-[family-name:var(--nf-serif)] text-[18px] leading-relaxed outline-none focus:border-[var(--nv-violet)]" />
+                    <textarea id="tx" autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} rows={12} placeholder="Explique o assunto como se ensinasse alguém…" className="w-full nv-glass rounded-[26px] p-5 font-[family-name:var(--nf-serif)] text-[18px] leading-relaxed outline-none focus:border-[var(--nv-violet)]" />
                     <div className="mt-4 flex justify-between gap-3"><Btn kind="ghost" onClick={() => setTyping(false)}>Voltar ao microfone</Btn><Btn onClick={finishRecall} disabled={draft.trim().length < 30}>Terminar</Btn></div>
                   </div>)}
               </div>
@@ -124,7 +124,7 @@ export function NoemaSession({ row }: { row: NoemaRow }) {
               <p className="font-[family-name:var(--nf-mono)] text-[11px] uppercase tracking-[.3em] text-[var(--nv-lav)]">Revisão da transcrição</p>
               <h1 className="mt-2 font-[family-name:var(--nf-display)] text-3xl font-semibold">Confira o que foi entendido</h1>
               <p className="mt-2 text-[14px] text-[var(--nv-ivory)]/60">Corrija só erros de transcrição (palavras trocadas). Não acrescente conteúdo novo: a avaliação mede o que você explicou.</p>
-              <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={14} aria-label="Transcrição" className="mt-5 w-full rounded-[22px] border border-[var(--nv-moon)]/15 bg-[var(--nv-amethyst)] p-5 font-[family-name:var(--nf-serif)] text-[18px] leading-relaxed outline-none focus:border-[var(--nv-violet)]" />
+              <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={14} aria-label="Transcrição" className="mt-5 w-full nv-glass rounded-[26px] p-5 font-[family-name:var(--nf-serif)] text-[18px] leading-relaxed outline-none focus:border-[var(--nv-violet)]" />
               <div className="mt-5 flex flex-wrap justify-between gap-3"><Btn kind="ghost" onClick={() => go("recall")}>Voltar e continuar falando</Btn><Btn onClick={assess} disabled={pending || draft.trim().length < 30}>{pending ? "Avaliando com as fontes…" : "Avaliar minha explicação"}</Btn></div>
             </section>)}
 
@@ -152,7 +152,7 @@ function ChallengeInput({ onSubmit, pending, last }: { onSubmit: (a: string) => 
   useEffect(() => { if (sp.text) setV(sp.text); }, [sp.text]);
   return (
     <div className="mt-6">
-      <textarea value={v} onChange={(e) => setV(e.target.value)} rows={6} aria-label="Sua resposta" placeholder="Responda com suas palavras (ou use o microfone)…" className="w-full rounded-[22px] border border-[var(--nv-moon)]/15 bg-[var(--nv-amethyst)] p-5 font-[family-name:var(--nf-serif)] text-[18px] leading-relaxed outline-none focus:border-[var(--nv-violet)]" />
+      <textarea value={v} onChange={(e) => setV(e.target.value)} rows={6} aria-label="Sua resposta" placeholder="Responda com suas palavras (ou use o microfone)…" className="w-full nv-glass rounded-[26px] p-5 font-[family-name:var(--nf-serif)] text-[18px] leading-relaxed outline-none focus:border-[var(--nv-violet)]" />
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         {sp.supported ? <Btn kind="ghost" onClick={() => (sp.listening ? sp.stop() : sp.start())}>{sp.listening ? "⏹ Parar" : "🎙 Falar"}</Btn> : <span />}
         <div className="flex gap-3"><Btn kind="ghost" onClick={() => { sp.stop(); onSubmit(""); }} disabled={pending}>Pular</Btn><Btn onClick={() => { sp.stop(); onSubmit(v); }} disabled={pending || v.trim().length < 3}>{pending ? "Avaliando…" : last ? "Responder e ver resultado" : "Responder"}</Btn></div>
@@ -179,12 +179,12 @@ function Debrief({ row, a, report }: { row: NoemaRow; a: Assessment; report: Rep
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="rounded-[22px] border border-[var(--nv-moon)]/12 bg-[var(--nv-amethyst)]/70 p-5">
+        <div className="nv-glass rounded-[26px] p-5">
           <p className="font-[family-name:var(--nf-mono)] text-[11px] uppercase tracking-[.25em] text-[var(--nv-lav)]">Rubrica</p>
           {(Object.keys(RUBRIC) as (keyof typeof RUBRIC)[]).map((k) => <div key={k} className="mt-3"><div className="flex justify-between text-[13px]"><span>{RUBRIC_LABEL[k]} <span className="text-[var(--nv-ivory)]/40">· {RUBRIC[k]}%</span></span><span className="font-[family-name:var(--nf-mono)]">{Math.round(a.criteria[k])}</span></div><div className="mt-1 h-2 overflow-hidden rounded-full bg-white/10"><motion.i className="block h-full rounded-full bg-[var(--nv-violet)]" initial={{ width: 0 }} animate={{ width: `${a.criteria[k]}%` }} transition={{ duration: 0.8 }} /></div></div>)}
           <div className="mt-4 border-t border-white/10 pt-3"><div className="flex justify-between text-[13px]"><span>Comunicação <span className="text-[var(--nv-ivory)]/40">· separada, não entra na nota</span></span><span className="font-[family-name:var(--nf-mono)]">{Math.round(a.communication)}</span></div></div>
         </div>
-        <div className="rounded-[22px] border border-[var(--nv-moon)]/12 bg-[var(--nv-amethyst)]/70 p-5">
+        <div className="nv-glass rounded-[26px] p-5">
           <p className="font-[family-name:var(--nf-mono)] text-[11px] uppercase tracking-[.25em] text-[var(--nv-lav)]">Conceitos</p>
           <ul className="mt-2 space-y-2.5">{a.concepts.map((c) => <li key={c.conceptId} className="flex gap-3"><span className="mt-1 h-3 w-3 shrink-0 rounded-full" style={{ background: ST_COLOR[c.status] }} /><div><p className="text-[14px] font-semibold">{byId[c.conceptId]?.name} <span className="font-normal text-[var(--nv-ivory)]/55">· {STATUS_LABEL[c.status]}</span></p>{c.note && <p className="text-[13px] text-[var(--nv-ivory)]/60">{c.note}</p>}</div></li>)}</ul>
         </div>

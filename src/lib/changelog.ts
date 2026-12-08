@@ -1,6 +1,11 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-08-noema-glass", date: "2026-12-08", title: "NOEMA com vidro líquido", items: [
+    "💎 Botões, cartões e janelas viraram vidro: borram e realçam o fundo, com reflexo na borda e brilho que segue o dedo.",
+    "No Chrome, o vidro refrata de verdade (o fundo ondula atrás dele).",
+    "🎵 Anel de ondas pulsando em volta do orbe, formas geométricas flutuando com profundidade e um brilho que passa nos botões.",
+  ] },
   { id: "2026-12-08-noema-menu", date: "2026-12-08", title: "NOEMA em tela cheia, com menu de jogo", items: [
     "🟣 Estudos agora abre no NOEMA, em tela cheia, por cima do resto do BRIO.",
     "Toque no orbe e as áreas saem dele, como no menu de um jogo: Nova sessão, Revisar, Investigações, Trilhas, Estudar com IA, Conhecimento, Build Lab e Conquistas.",

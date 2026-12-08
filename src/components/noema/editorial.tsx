@@ -12,7 +12,7 @@ export function Cite({ ids, sources }: { ids: string[]; sources: Source[] }) {
 
 export function SourceCard({ s }: { s: Source }) {
   return (
-    <a href={s.url} target="_blank" rel="noopener noreferrer" className="group block w-[min(19rem,78vw)] shrink-0 snap-start rounded-[18px] border border-[var(--nv-moon)]/15 bg-[var(--nv-amethyst)] p-4 transition hover:-translate-y-1 hover:border-[var(--nv-violet)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--nv-lav)]">
+    <a href={s.url} target="_blank" rel="noopener noreferrer" className="group block w-[min(19rem,78vw)] shrink-0 snap-start nv-glass rounded-[24px] p-4 hover:-translate-y-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--nv-lav)]">
       <p className="flex justify-between font-[family-name:var(--nf-mono)] text-[10px] uppercase tracking-[.18em] text-[var(--nv-lav)]"><span>{KIND[s.kind]} · {s.id}</span><span>{s.open ? "Acesso aberto" : "Acesso restrito"}</span></p>
       <p className="mt-2 line-clamp-3 font-[family-name:var(--nf-serif)] text-[17px] leading-snug text-[var(--nv-ivory)]">{s.title}</p>
       <p className="mt-2 line-clamp-1 text-[12px] text-[var(--nv-ivory)]/60">{s.authors}{s.year ? ` · ${s.year}` : ""}</p>
@@ -38,7 +38,7 @@ function Scroller({ children, label }: { children: React.ReactNode; label: strin
 function Diagram({ b }: { b: Extract<Block, { type: "diagram" }> }) {
   const n = b.nodes.length, R = 110, cx = 180, cy = 150, pos = b.nodes.map((_, i) => ({ x: cx + Math.cos((i / n) * Math.PI * 2 - Math.PI / 2) * R, y: cy + Math.sin((i / n) * Math.PI * 2 - Math.PI / 2) * R }));
   return (
-    <figure className="rounded-[22px] border border-[var(--nv-moon)]/15 bg-[var(--nv-amethyst)]/60 p-4">
+    <figure className="nv-glass rounded-[28px] p-4">
       <figcaption className="font-[family-name:var(--nf-mono)] text-[11px] uppercase tracking-[.25em] text-[var(--nv-lav)]">Diagrama · {b.title}</figcaption>
       <svg viewBox="0 0 360 300" role="img" aria-label={`${b.title}: ${b.links.map(([a, c, l]) => `${b.nodes[a]} ${l} ${b.nodes[c]}`).join("; ")}`} className="mx-auto mt-2 w-full max-w-md">
         <circle cx={cx} cy={cy} r={R} fill="none" stroke="var(--nv-violet)" strokeOpacity=".25" strokeDasharray="2 6" />
@@ -69,7 +69,7 @@ export function Editorial({ blocks, sources, intensity }: { blocks: Block[]; sou
                 {b.paragraphs.map((p, k) => <p key={k} className={`mt-4 font-[family-name:var(--nf-serif)] text-[19px] leading-[1.7] text-[var(--nv-ivory)]/90 ${k === 0 && deco ? "first-letter:float-left first-letter:mr-2 first-letter:font-[family-name:var(--nf-display)] first-letter:text-6xl first-letter:leading-[.8] first-letter:text-[var(--nv-violet)]" : ""}`}>{p}</p>)}</div>
             </article>); }
           case "concept": return (
-            <aside key={i} className="relative rounded-[22px] border-l-4 border-[var(--nv-violet)] bg-[var(--nv-amethyst)] p-5 md:ml-[16%] md:w-[60%]">
+            <aside key={i} className="nv-glass relative rounded-[26px] p-5 md:ml-[16%] md:w-[60%]">
               <p className="font-[family-name:var(--nf-mono)] text-[10px] uppercase tracking-[.3em] text-[var(--nv-lav)]">Conceito</p>
               <p className="mt-1 font-[family-name:var(--nf-display)] text-2xl font-semibold">{b.term}</p>
               <p className="mt-2 text-[15px] leading-relaxed text-[var(--nv-ivory)]/85">{b.definition}<Cite ids={b.sourceIds} sources={sources} /></p>
