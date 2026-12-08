@@ -6,15 +6,27 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { createNoema, deleteNoema, reviewConcept } from "@/app/(app)/estudos/noema/actions";
 import { grade, INTENSITY, LEVELS, STATUS_LABEL, type Intensity, type Level, type Status } from "@/lib/noema";
 import { useSpeech } from "./speech";
+import { Kinetic, NoemaStage, Reveal } from "./stage";
 
 export type SessionCard = { id: string; topic: string; level: Level; created_at: string; state: string; score: number | null };
 export type Due = { id: string; concept: string; topic: string; due_at: string; step: number };
+
+const MENU: { k: string; icon: string; label: string; sub: string; bg: string; href?: string }[] = [
+  { k: "nova", icon: "✦", label: "Nova sessão", sub: "Explorar, explicar e ser questionado", bg: "linear-gradient(90deg,#8B5CF6,#6d3fe0)" },
+  { k: "revisar", icon: "↻", label: "Revisar", sub: "O que permaneceu depois de alguns dias?", bg: "linear-gradient(90deg,#B794F6,#8B5CF6)" },
+  { k: "historico", icon: "☰", label: "Investigações", sub: "Suas sessões e notas", bg: "linear-gradient(90deg,#4c2f8f,#3a2470)" },
+  { k: "trilhas", icon: "⚑", label: "Trilhas", sub: "Cursos, módulos e prazos", bg: "linear-gradient(90deg,#3b82f6,#2a5fc4)", href: "/estudos" },
+  { k: "ia", icon: "⚡", label: "Estudar com IA", sub: "Tutor em conversa", bg: "linear-gradient(90deg,#ec4899,#be2a77)", href: "/estudos/ia" },
+  { k: "conhecimento", icon: "❖", label: "Conhecimento", sub: "Notas e revisão de cartões", bg: "linear-gradient(90deg,#14b8a6,#0e8a7d)", href: "/estudos/conhecimento" },
+  { k: "lab", icon: "⚒", label: "Build Lab", sub: "Projetos práticos", bg: "linear-gradient(90deg,#f59e0b,#c77a06)", href: "/estudos/lab" },
+  { k: "conquistas", icon: "★", label: "Conquistas", sub: "Medalhas e certificados", bg: "linear-gradient(90deg,#64748b,#475569)", href: "/estudos/conquistas" },
+];
 
 const PREP = ["Buscando fontes verificáveis…", "Lendo resumos de estudos…", "Extraindo conceitos…", "Compondo a sua revista…"];
 
 export function NoemaHome({ sessions, due, ready }: { sessions: SessionCard[]; due: Due[]; ready: boolean }) {
   const router = useRouter(), reduce = useReducedMotion();
-  const [open, setOpen] = useState(false), [topic, setTopic] = useState(""), [goal, setGoal] = useState(""), [level, setLevel] = useState<Level>("intermediario"), [minutes, setMinutes] = useState(20), [intensity, setIntensity] = useState<Intensity>("balanced");
+  const [menu, setMenu] = useState(false), [open, setOpen] = useState(false), [topic, setTopic] = useState(""), [goal, setGoal] = useState(""), [level, setLevel] = useState<Level>("intermediario"), [minutes, setMinutes] = useState(20), [intensity, setIntensity] = useState<Intensity>("balanced");
   const [err, setErr] = useState(""), [pending, start] = useTransition(), [prep, setPrep] = useState(0);
   const create = () => start(async () => {
     setErr(""); const t = setInterval(() => setPrep((p) => Math.min(PREP.length - 1, p + 1)), 3500);
@@ -24,7 +36,8 @@ export function NoemaHome({ sessions, due, ready }: { sessions: SessionCard[]; d
   const done = sessions.filter((s) => s.score !== null), avg = done.length ? Math.round(done.reduce((a, s) => a + (s.score ?? 0), 0) / done.length) : null;
 
   return (
-    <div className="noema-root relative -mx-4 min-h-[85dvh] overflow-hidden rounded-none bg-[var(--nv-void)] px-4 pb-16 text-[var(--nv-ivory)] md:mx-0 md:rounded-[28px] md:px-10">
+    <NoemaStage>
+    <div className="relative mx-auto min-h-[100dvh] max-w-6xl px-4 pb-20 md:px-10">
       {/* Órbitas de fundo */}
       <div aria-hidden className="pointer-events-none absolute inset-0">
         <motion.span className="absolute left-1/2 top-[38%] h-[520px] w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-[var(--nv-violet)]/20" animate={reduce ? {} : { rotate: 360 }} transition={{ repeat: Infinity, duration: 80, ease: "linear" }}><span className="absolute -top-1.5 left-1/2 h-3 w-3 rounded-full bg-[var(--nv-lav)] shadow-[0_0_20px_var(--nv-lav)]" /></motion.span>
@@ -32,29 +45,50 @@ export function NoemaHome({ sessions, due, ready }: { sessions: SessionCard[]; d
         <span className="absolute left-1/2 top-[38%] h-[420px] w-[420px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--nv-violet)]/20 blur-[100px]" />
       </div>
 
-      <header className="relative flex items-center justify-between pt-6">
-        <p className="font-[family-name:var(--nf-display)] text-xl font-bold tracking-tight">NOEMA<span className="text-[var(--nv-violet)]">.</span></p>
-        <p className="font-[family-name:var(--nf-mono)] text-[10.5px] uppercase tracking-[.25em] text-[var(--nv-lav)]">Pense · Explique · Domine</p>
+      <header className="relative flex items-center gap-4 pr-24 pt-5">
+        <p className="nv-shimmer font-[family-name:var(--nf-display)] text-2xl font-bold tracking-tight">NOEMA.</p>
+        <p className="hidden font-[family-name:var(--nf-mono)] text-[10.5px] uppercase tracking-[.25em] text-[var(--nv-lav)] sm:block">Pense · Explique · Domine</p>
       </header>
 
       {!ready && <p role="alert" className="relative mt-6 rounded-2xl border border-[#ffb3c1]/40 bg-[#ff6b8a]/10 p-4 text-[14px]">Rode a migração <b>20261209000000_noema.sql</b> no Supabase para ativar o NOEMA.</p>}
 
-      {/* Botão central estilo jogo */}
-      <section className="relative grid place-items-center pb-8 pt-14 text-center">
-        <p className="font-[family-name:var(--nf-serif)] text-[clamp(1.4rem,3vw,2rem)] italic text-[var(--nv-moon)]/85">Você estuda muito. Mas quanto realmente aprende?</p>
-        <motion.button onClick={() => setOpen(true)} whileHover={reduce ? {} : { scale: 1.04 }} whileTap={{ scale: 0.96 }} aria-haspopup="dialog"
-          className="relative mt-10 grid h-56 w-56 place-items-center rounded-full bg-[radial-gradient(circle_at_35%_30%,#B794F6,#8B5CF6_45%,#3b2470)] shadow-[0_0_80px_-10px_#8B5CF6,inset_0_0_40px_#ffffff30] focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-[var(--nv-lav)] sm:h-64 sm:w-64">
-          {!reduce && <motion.span aria-hidden className="absolute inset-0 rounded-full border-2 border-[var(--nv-moon)]/60" animate={{ scale: [1, 1.18], opacity: [0.7, 0] }} transition={{ repeat: Infinity, duration: 1.6 }} />}
-          <span className="font-[family-name:var(--nf-display)] text-[26px] font-bold leading-tight text-white">Começar<br />sessão</span>
-        </motion.button>
-        <div className="mt-10 grid w-full max-w-xl grid-cols-3 gap-3 font-[family-name:var(--nf-mono)]">
-          {[["Sessões", done.length], ["Média", avg === null ? "—" : `${avg} · ${grade(avg)}`], ["Revisões hoje", due.length]].map(([l, v]) => <div key={String(l)} className="rounded-2xl border border-[var(--nv-moon)]/12 bg-[var(--nv-amethyst)]/60 px-3 py-3 backdrop-blur"><p className="text-[20px] font-bold text-[var(--nv-moon)]">{v}</p><p className="text-[10px] uppercase tracking-[.2em] text-[var(--nv-ivory)]/45">{l}</p></div>)}
+      {/* Menu principal estilo jogo: toque no orbe e as áreas de Estudos saem dele. */}
+      <section className="relative pb-8 pt-8 md:pt-10">
+        <Kinetic as="p" delay={0.3} text="Você estuda muito. Mas quanto realmente aprende?" className="mx-auto max-w-3xl text-center font-[family-name:var(--nf-serif)] text-[clamp(1.6rem,4vw,3rem)] italic leading-tight text-[var(--nv-moon)]" />
+        <div className={`relative mt-8 flex min-h-[440px] flex-col items-center justify-center gap-8 transition-all duration-700 md:flex-row ${menu ? "md:justify-start md:gap-0" : ""}`}>
+          <motion.button layout onClick={() => { setMenu((m) => !m); if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); }} aria-expanded={menu} aria-controls="nv-menu"
+            whileHover={reduce ? {} : { scale: 1.05 }} whileTap={{ scale: 0.94 }} transition={{ type: "spring", stiffness: 200, damping: 20 }}
+            className="relative z-10 grid h-60 w-60 shrink-0 place-items-center rounded-full bg-[radial-gradient(circle_at_35%_30%,#B794F6,#8B5CF6_45%,#3b2470)] shadow-[0_0_90px_-10px_#8B5CF6,inset_0_0_40px_#ffffff30] focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-[var(--nv-lav)] md:h-80 md:w-80">
+            {!reduce && <motion.span aria-hidden className="absolute inset-0 rounded-full border-2 border-[var(--nv-moon)]/60" animate={{ scale: [1, 1.22], opacity: [0.7, 0] }} transition={{ repeat: Infinity, duration: 1.2, ease: "easeOut" }} />}
+            {!reduce && <motion.span aria-hidden className="absolute inset-0 rounded-full" animate={{ scale: [1, 1.035, 1] }} transition={{ repeat: Infinity, duration: 0.6, ease: "easeInOut" }} style={{ boxShadow: "0 0 60px #B794F680" }} />}
+            <span aria-hidden className="nv-ring absolute -inset-6 rounded-full" />
+            <span aria-hidden className="absolute inset-0 rounded-full bg-[radial-gradient(circle_at_30%_25%,#ffffff55,transparent_45%)]" />
+            <span className="relative text-center"><span className="block font-[family-name:var(--nf-display)] text-[44px] font-bold leading-none text-white drop-shadow-[0_2px_14px_#3b2470] md:text-[56px]">NOEMA</span><span className="mt-2 block font-[family-name:var(--nf-mono)] text-[10px] uppercase tracking-[.3em] text-white/75">{menu ? "toque para fechar" : "toque para começar"}</span></span>
+          </motion.button>
+          <AnimatePresence>{menu && (
+            <motion.nav id="nv-menu" aria-label="Menu de estudos" className="relative z-0 flex w-full max-w-md flex-col gap-2.5 md:-ml-10 md:pl-0" initial="h" animate="v" exit="h" variants={{ v: { transition: { staggerChildren: 0.06 } }, h: { transition: { staggerChildren: 0.03, staggerDirection: -1 } } }}>
+              {MENU.map((m) => { const count = m.k === "revisar" ? due.length : undefined; const inner = (
+                <span className="flex items-center gap-4 px-6 py-3.5 [transform:skewX(12deg)] md:pl-16">
+                  <span className="text-2xl">{m.icon}</span>
+                  <span className="min-w-0 flex-1 text-left"><span className="block font-[family-name:var(--nf-display)] text-[20px] font-bold leading-tight">{m.label}{count ? <span className="ml-2 rounded-full bg-white/25 px-2 text-[13px]">{count}</span> : null}</span><span className="block truncate text-[12px] text-white/70">{m.sub}</span></span>
+                  <span aria-hidden className="text-xl opacity-0 transition group-hover:translate-x-1 group-hover:opacity-100">›</span>
+                </span>);
+                const cls = "group block w-full origin-left [transform:skewX(-12deg)] rounded-[10px] text-white shadow-[0_8px_30px_-12px_#000] transition-[transform,filter,width] duration-200 hover:brightness-125 hover:[transform:skewX(-12deg)_translateX(14px)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--nv-moon)]";
+                return (
+                  <motion.div key={m.k} variants={{ h: { x: -80, opacity: 0 }, v: { x: 0, opacity: 1 } }} transition={{ type: "spring", stiffness: 260, damping: 24 }}>
+                    {m.href ? <Link href={m.href} className={cls} style={{ background: m.bg }} onClick={() => document.fullscreenElement && document.exitFullscreen()}>{inner}</Link>
+                      : <button className={cls} style={{ background: m.bg }} onClick={() => (m.k === "nova" ? setOpen(true) : document.getElementById(m.k === "revisar" ? "nv-reviews" : "nv-sessions")?.scrollIntoView({ behavior: "smooth" }))}>{inner}</button>}
+                  </motion.div>); })}
+            </motion.nav>)}</AnimatePresence>
+        </div>
+        <div className="mx-auto mt-6 grid w-full max-w-xl grid-cols-3 gap-3 font-[family-name:var(--nf-mono)]">
+          {[["Sessões", done.length], ["Média", avg === null ? "—" : `${avg} · ${grade(avg)}`], ["Revisões hoje", due.length]].map(([l, v]) => <div key={String(l)} className="rounded-2xl border border-[var(--nv-moon)]/12 bg-[var(--nv-amethyst)]/60 px-3 py-3 text-center backdrop-blur"><p className="text-[20px] font-bold text-[var(--nv-moon)]">{v}</p><p className="text-[10px] uppercase tracking-[.2em] text-[var(--nv-ivory)]/45">{l}</p></div>)}
         </div>
       </section>
 
-      {due.length > 0 && <Reviews due={due} />}
+      {due.length > 0 && <div id="nv-reviews"><Reveal><Reviews due={due} /></Reveal></div>}
 
-      <section className="relative mt-10">
+      <section id="nv-sessions" className="relative mt-10">
         <p className="font-[family-name:var(--nf-mono)] text-[11px] uppercase tracking-[.3em] text-[var(--nv-lav)]">Suas investigações</p>
         {sessions.length === 0 ? <p className="mt-3 text-[14px] text-[var(--nv-ivory)]/50">Nenhuma sessão ainda. A primeira leva uns 20 minutos de leitura e até 15 de fala.</p> : (
           <ul className="mt-3 space-y-2">{sessions.map((s, i) => (
@@ -68,7 +102,7 @@ export function NoemaHome({ sessions, due, ready }: { sessions: SessionCard[]; d
       </section>
 
       <AnimatePresence>{open && (
-        <motion.div role="dialog" aria-modal aria-label="Nova sessão" className="fixed inset-0 z-[80] grid place-items-center bg-[#100C18]/85 p-4 backdrop-blur-md" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onKeyDown={(e) => e.key === "Escape" && !pending && setOpen(false)}>
+        <motion.div role="dialog" aria-modal aria-label="Nova sessão" className="fixed inset-0 z-[150] grid place-items-center bg-[#100C18]/85 p-4 backdrop-blur-md" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onKeyDown={(e) => e.key === "Escape" && !pending && setOpen(false)}>
           <motion.div initial={reduce ? false : { y: 30, scale: 0.97 }} animate={{ y: 0, scale: 1 }} className="noema-root w-full max-w-xl rounded-[28px] border border-[var(--nv-moon)]/15 bg-[var(--nv-amethyst)] p-6 text-[var(--nv-ivory)]">
             {pending ? (
               <div className="py-10 text-center" aria-live="polite">
@@ -94,6 +128,7 @@ export function NoemaHome({ sessions, due, ready }: { sessions: SessionCard[]; d
           </motion.div>
         </motion.div>)}</AnimatePresence>
     </div>
+    </NoemaStage>
   );
 }
 

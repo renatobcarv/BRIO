@@ -6,6 +6,7 @@ import { assessRecall, saveCheckpoint, submitAnswers, type Report } from "@/app/
 import { clockNow, clockPause, clockResume, grade, LEVELS, RUBRIC, RUBRIC_LABEL, STATUS_LABEL, type Assessment, type Clock, type Plan, type Source, type Stage, type Status } from "@/lib/noema";
 import { Cite, Editorial } from "./editorial";
 import { useSpeech } from "./speech";
+import { Kinetic, NoemaStage } from "./stage";
 
 export type NoemaRow = { id: string; topic: string; level: keyof typeof LEVELS; goal: string | null; minutes: number; intensity: "immersive" | "balanced" | "focus"; sources: Source[]; plan: Plan; checkpoint: { stage?: Stage; elapsedMs?: number; recallMs?: number; draft?: string }; transcript: string | null; assessment: Assessment | null; report: Report | null };
 
@@ -33,7 +34,7 @@ export function NoemaSession({ row }: { row: NoemaRow }) {
   const [draft, setDraft] = useState(row.checkpoint.draft ?? row.transcript ?? ""), [hideTimer, setHideTimer] = useState(false), [typing, setTyping] = useState(false);
   const [qi, setQi] = useState(0), [answers, setAnswers] = useState<string[]>([]);
   const host = useRef<HTMLDivElement>(null);
-  const go = (s: Stage, extra: { draft?: string } = {}) => { setStage(s); setErr(""); saveCheckpoint(row.id, { stage: s, elapsedMs: study.ms, recallMs: recallClock.ms, ...extra }); window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" }); };
+  const go = (s: Stage, extra: { draft?: string } = {}) => { setStage(s); setErr(""); saveCheckpoint(row.id, { stage: s, elapsedMs: study.ms, recallMs: recallClock.ms, ...extra }); document.querySelector("[data-noema-scroll]")?.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" }); };
 
   // Salva o progresso a cada 20 s e ao sair da página.
   const live = useRef({ stage, ms: study.ms, rms: recallClock.ms }); live.current = { stage, ms: study.ms, rms: recallClock.ms };
@@ -41,7 +42,6 @@ export function NoemaSession({ row }: { row: NoemaRow }) {
   useEffect(() => { if (stage === "immersion") study.start(); else study.pause(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [stage]);
   useEffect(() => { if (sp.text) setDraft(sp.text); }, [sp.text]);
 
-  const fullscreen = () => { const el = host.current; if (!el) return; if (document.fullscreenElement) document.exitFullscreen(); else el.requestFullscreen?.().catch(() => {}); };
   const left = row.minutes * 60000 - study.ms, recallLeft = 15 * 60000 - recallClock.ms;
   const questions = assessment?.questions ?? [];
 
@@ -50,14 +50,14 @@ export function NoemaSession({ row }: { row: NoemaRow }) {
   const finish = (ans: string[]) => start(async () => { const r = await submitAnswers(row.id, questions.map((q, i) => ({ conceptId: q.conceptId, question: q.question, answer: ans[i] ?? "" }))); if (r.error) return setErr(r.error); setReport(r.report!); setAssessment(r.report!.assessment); setStage("debrief"); });
 
   return (
-    <div ref={host} className="noema-root relative min-h-[100dvh] overflow-y-auto bg-[var(--nv-void)] text-[var(--nv-ivory)]">
+    <NoemaStage exit="/estudos/noema">
+    <div ref={host} className="relative min-h-[100dvh]">
       {/* Barra superior discreta */}
-      <div className="sticky top-0 z-30 flex items-center gap-3 border-b border-[var(--nv-moon)]/10 bg-[var(--nv-void)]/85 px-4 py-2.5 backdrop-blur-xl">
+      <div className="sticky top-0 z-30 flex items-center gap-3 border-b border-[var(--nv-moon)]/10 bg-[var(--nv-void)]/70 py-2.5 pl-4 pr-28 backdrop-blur-xl">
         <Link href="/estudos/noema" className="font-[family-name:var(--nf-display)] text-[15px] font-bold tracking-tight">NOEMA<span className="text-[var(--nv-violet)]">.</span></Link>
         <ol className="hidden flex-1 items-center justify-center gap-1 md:flex" aria-label="Etapas">{STEPS.map(([k, l], i) => { const on = k === stage, done = STEPS.findIndex((s) => s[0] === stage) > i; return <li key={k} aria-current={on ? "step" : undefined} className={`rounded-full px-3 py-1 font-[family-name:var(--nf-mono)] text-[10.5px] uppercase tracking-[.12em] ${on ? "bg-[var(--nv-violet)] text-white" : done ? "text-[var(--nv-lav)]" : "text-[var(--nv-ivory)]/35"}`}>{l}</li>; })}</ol>
         <span className="flex-1 md:hidden" />
         {stage === "immersion" && <span className="font-[family-name:var(--nf-mono)] text-[13px] tabular-nums text-[var(--nv-lav)]" aria-live="off">{left >= 0 ? fmt(left) : `+${fmt(-left)}`}</span>}
-        <button onClick={fullscreen} className="rounded-full border border-[var(--nv-moon)]/20 px-3 py-1.5 text-[12px] hover:bg-white/5" aria-label="Tela cheia (Esc para sair)">⛶</button>
       </div>
       {err && <p role="alert" className="mx-auto mt-4 max-w-3xl rounded-2xl border border-[#ff6b8a]/50 bg-[#ff6b8a]/10 px-4 py-3 text-[14px]">{err}</p>}
 
@@ -67,10 +67,10 @@ export function NoemaSession({ row }: { row: NoemaRow }) {
             <section className="grid min-h-[70vh] place-items-center text-center">
               <div className="max-w-3xl">
                 <p className="font-[family-name:var(--nf-mono)] text-[11px] uppercase tracking-[.35em] text-[var(--nv-lav)]">{LEVELS[row.level]} · {row.minutes} min de imersão · até 15 min de fala</p>
-                <h1 className="mt-4 font-[family-name:var(--nf-display)] text-[clamp(2.8rem,8vw,6rem)] font-bold leading-[.9] tracking-tight">{row.topic}</h1>
+                <Kinetic text={row.topic} delay={0.2} className="mt-4 font-[family-name:var(--nf-display)] text-[clamp(2.8rem,8vw,6.5rem)] font-bold leading-[.92] tracking-tight" />
                 <ul className="mx-auto mt-8 max-w-xl space-y-2 text-left text-[15px] text-[var(--nv-ivory)]/75">{row.plan.objectives.map((o, i) => <li key={i} className="flex gap-3"><span className="font-[family-name:var(--nf-mono)] text-[var(--nv-violet)]">0{i + 1}</span>{o}</li>)}</ul>
                 <p className="mt-6 text-[13px] text-[var(--nv-ivory)]/50">{row.sources.length} fontes verificáveis · você vai explicar sem consulta depois</p>
-                <div className="mt-8 flex flex-wrap justify-center gap-3"><Btn onClick={() => go("immersion")}>Explorar. Questionar. Conectar.</Btn></div>
+                <div className="mt-8 flex flex-wrap justify-center gap-3"><Btn onClick={() => { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); go("immersion"); }}>Explorar. Questionar. Conectar.</Btn></div>
               </div>
             </section>)}
 
@@ -86,7 +86,7 @@ export function NoemaSession({ row }: { row: NoemaRow }) {
           {stage === "recall" && (
             <section className="grid min-h-[72vh] place-items-center text-center" aria-labelledby="rc">
               <div className="w-full max-w-2xl">
-                <h1 id="rc" className="font-[family-name:var(--nf-display)] text-[clamp(1.8rem,4vw,2.8rem)] font-semibold leading-tight">Agora, explique com suas próprias palavras.</h1>
+                <h1 id="rc" className="sr-only">Agora, explique com suas próprias palavras.</h1><Kinetic as="p" text="Agora, explique com suas próprias palavras." className="font-[family-name:var(--nf-display)] text-[clamp(1.8rem,4vw,2.8rem)] font-semibold leading-tight" />
                 <p className="mt-3 text-[14px] text-[var(--nv-ivory)]/55">Os materiais estão ocultos. Fale como se ensinasse alguém: mecanismos, causas, exemplos. Nada é corrigido durante a fala.</p>
                 {!typing ? (
                   <>
@@ -143,6 +143,7 @@ export function NoemaSession({ row }: { row: NoemaRow }) {
         </motion.main>
       </AnimatePresence>
     </div>
+    </NoemaStage>
   );
 }
 
@@ -171,7 +172,7 @@ function Debrief({ row, a, report }: { row: NoemaRow; a: Assessment; report: Rep
         </div>
         <div>
           <p className="font-[family-name:var(--nf-mono)] text-[11px] uppercase tracking-[.3em] text-[var(--nv-lav)]">Veja o que demonstrou e o que falta explorar</p>
-          <h1 className="mt-2 font-[family-name:var(--nf-display)] text-[clamp(2rem,5vw,3.4rem)] font-bold leading-none">{row.topic}</h1>
+          <Kinetic text={row.topic} delay={0.4} className="mt-2 font-[family-name:var(--nf-display)] text-[clamp(2rem,5vw,3.4rem)] font-bold leading-none" />
           <p className="mt-4 max-w-2xl font-[family-name:var(--nf-serif)] text-[18px] leading-relaxed text-[var(--nv-ivory)]/85">{a.summary}</p>
           <p className="mt-3 text-[12px] text-[var(--nv-ivory)]/45">Estimativa pedagógica, não certificação. Confiança da avaliação: {Math.round(a.confidence * 100)}%.{report ? ` · +${report.xp} XP por conceitos demonstrados e correções` : ""}</p>
         </div>

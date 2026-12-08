@@ -1,4 +1,3 @@
-import { StudyNav } from "@/components/study/nav";
 import { NoemaHome, type Due, type SessionCard } from "@/components/noema/home";
 import { createClient } from "@/lib/supabase/server";
 import { todayISO } from "@/lib/date";
@@ -13,5 +12,5 @@ export default async function Page() {
   ]);
   const sessions: SessionCard[] = (s.data ?? []).map((x) => ({ id: x.id, topic: x.topic, level: x.level, created_at: x.created_at, state: x.state, score: x.state === "completed" ? ((x.assessment as { knowledgeScore?: number } | null)?.knowledgeScore ?? null) : null }));
   const due: Due[] = (r.data ?? []).map((x) => ({ id: x.id, concept: x.concept, due_at: x.due_at, step: x.step, topic: ((x.noema_sessions as unknown as { topic?: string } | null)?.topic) ?? "" }));
-  return <><StudyNav current="/estudos/noema" /><NoemaHome sessions={sessions} due={due} ready={!s.error} /></>;
+  return <NoemaHome sessions={sessions} due={due} ready={!s.error} />;
 }

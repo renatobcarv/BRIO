@@ -86,7 +86,7 @@ export const MODULES: Record<ModuleKey, { label: string; hint: string; href: str
   treino: { label: "Treino", hint: "Campanha, Mestre e cargas", href: "/treino" },
   dieta: { label: "Dieta", hint: "Plano alimentar e refeições", href: "/dieta" },
   financas: { label: "Finanças", hint: "Orçamento, extrato e investimentos", href: "/financas" },
-  estudos: { label: "Estudos", hint: "Tutor e domínio de matérias", href: "/estudos" },
+  estudos: { label: "Estudos", hint: "Tutor e domínio de matérias", href: "/estudos/noema" },
   agenda: { label: "Agenda", hint: "Compromissos e rotina", href: "/agenda" },
   livros: { label: "Livros", hint: "Leituras e anotações", href: "/livros" },
   sonhos: { label: "Sonhos", hint: "Quadro dos seus sonhos", href: "/sonhos" },

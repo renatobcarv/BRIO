@@ -1,6 +1,11 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-08-noema-menu", date: "2026-12-08", title: "NOEMA em tela cheia, com menu de jogo", items: [
+    "🟣 Estudos agora abre no NOEMA, em tela cheia, por cima do resto do BRIO.",
+    "Toque no orbe e as áreas saem dele, como no menu de um jogo: Nova sessão, Revisar, Investigações, Trilhas, Estudar com IA, Conhecimento, Build Lab e Conquistas.",
+    "✨ Constelação viva que reage ao cursor, granulação, luz que segue o mouse, títulos que se revelam palavra por palavra e blocos que surgem ao rolar.",
+  ] },
   { id: "2026-12-08-noema", date: "2026-12-08", title: "NOEMA em Estudos: aprenda explicando", items: [
     "🟣 Nova aba NOEMA: escolha um tema e o BRIO monta uma revista interativa com fontes reais (OpenAlex e Wikipédia), sem inventar referências.",
     "🎙 Depois, explique em voz alta sem consultar: o microfone vira texto, você revisa e a IA avalia com rubrica (precisão, cobertura, compreensão, aplicação).",

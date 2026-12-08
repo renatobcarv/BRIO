@@ -1,6 +1,7 @@
 "use client";
 import { useRef } from "react";
 import type { Block, Source } from "@/lib/noema";
+import { Kinetic, Reveal } from "./stage";
 
 const KIND: Record<Source["kind"], string> = { artigo: "Estudo", revisao: "Revisão", preprint: "Preprint", enciclopedia: "Enciclopédia" };
 
@@ -54,13 +55,13 @@ export function Editorial({ blocks, sources, intensity }: { blocks: Block[]; sou
   const deco = intensity !== "focus", full = intensity === "immersive";
   let art = 0;
   return (
-    <div className="space-y-14">
-      {blocks.map((b, i) => {
+    <div className="space-y-16">
+      {blocks.map((b, i) => <Reveal key={i} i={i}>{(() => {
         switch (b.type) {
           case "hero": return (
             <header key={i} className="relative grid min-h-[48vh] place-items-center overflow-hidden rounded-[28px] border border-[var(--nv-moon)]/10 px-6 py-16 text-center">
               {deco && <><span aria-hidden className="absolute -right-24 -top-24 h-80 w-80 rounded-full border border-[var(--nv-violet)]/40" /><span aria-hidden className="absolute -right-10 -top-10 h-52 w-52 rounded-full border border-[var(--nv-lav)]/25" /><span aria-hidden className="absolute -bottom-32 -left-20 h-96 w-96 rounded-full bg-[var(--nv-violet)]/15 blur-3xl" /></>}
-              <div className="relative max-w-3xl"><h1 className="font-[family-name:var(--nf-display)] text-[clamp(2.4rem,6vw,4.8rem)] font-bold leading-[.95] tracking-tight">{b.title}</h1><p className="mx-auto mt-5 max-w-2xl font-[family-name:var(--nf-serif)] text-[clamp(1.1rem,2vw,1.4rem)] italic text-[var(--nv-moon)]/85">{b.dek}</p></div>
+              <div className="relative max-w-3xl"><Kinetic text={b.title} delay={0.15} className="font-[family-name:var(--nf-display)] text-[clamp(2.6rem,7vw,5.6rem)] font-bold leading-[.95] tracking-tight" /><p className="mx-auto mt-5 max-w-2xl font-[family-name:var(--nf-serif)] text-[clamp(1.1rem,2vw,1.4rem)] italic text-[var(--nv-moon)]/85">{b.dek}</p></div>
             </header>);
           case "article": { const odd = art++ % 2 === 1; return (
             <article key={i} className={`grid gap-6 md:grid-cols-12 ${odd && full ? "md:[&>div]:col-start-5" : ""}`}>
@@ -95,7 +96,7 @@ export function Editorial({ blocks, sources, intensity }: { blocks: Block[]; sou
               <p className="mx-auto mt-3 max-w-2xl font-[family-name:var(--nf-serif)] text-[24px] italic leading-snug">{b.prompt}</p>
             </section>);
         }
-      })}
+      })()}</Reveal>)}
     </div>
   );
 }

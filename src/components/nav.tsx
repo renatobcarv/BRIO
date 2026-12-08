@@ -38,14 +38,14 @@ const SECONDARY: Item[] = [
   { href: "/mascote", label: "Mascote", color: "#ffb21e", icon: flame },
   { href: "/agenda", label: "Agenda", color: "#f5f5f7", icon: cal },
   { href: "/sonhos", label: "Sonhos", color: "#ff9f0a", icon: dreamI },
-  { href: "/estudos", label: "Estudos", color: "#ff9f0a", icon: studyI },
+  { href: "/estudos/noema", label: "Estudos", color: "#ff9f0a", icon: studyI },
   { href: "/eventos", label: "Eventos", color: "#ffb21e", icon: flame },
   { href: "/financas", label: "Finanças", color: "#ffb21e", icon: money },
   { href: "/livros", label: "Livros", color: "#ffcc66", icon: book },
   { href: "/configuracoes", label: "Configurações", color: "#9a978f", icon: gear },
 ];
 
-const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href) || (href.startsWith("/estudos") && path.startsWith("/estudos")));
 
 /** Rotas que dependem de um módulo: somem do menu se a conta desligou o módulo. */
 const NEEDS: Record<string, string> = { "/espiritual": "espiritual", "/pioneiro": "pioneiro", "/treino": "treino", "/dieta": "dieta", "/financas": "financas", "/estudos": "estudos", "/agenda": "agenda", "/livros": "livros", "/sonhos": "sonhos", "/mascote": "mascote" };
