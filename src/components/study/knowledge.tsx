@@ -24,14 +24,14 @@ export function Knowledge({ today, ready, notes, tracks, evidence }: { today: st
   const byMastery = (Object.keys(MASTERY) as Mastery[]).map((m) => [m, notes.filter((n) => n.mastery === m).length] as const);
   const trackName = (id: string | null) => tracks.find((t) => t.id === id)?.title;
 
-  if (!ready) return <p className="hunt-card p-5 text-sm">Rode a migração <code className="text-[#ffb21e]">20261121000000_estudar_ia.sql</code> no Supabase para ativar a Base de Conhecimento.</p>;
+  if (!ready) return <p className="hunt-card p-5 text-sm">Rode a migração <code className="text-[#8B5CF6]">20261121000000_estudar_ia.sql</code> no Supabase para ativar a Base de Conhecimento.</p>;
 
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] items-start">
       <div className="min-w-0">
         {/* Revisão do dia */}
         <section className="hunt-card relative p-5">
-          <span aria-hidden className="absolute left-0 top-0 bottom-0 w-[2px] bg-[#ffb21e]" style={{ boxShadow: "0 0 18px #ffb21e" }} />
+          <span aria-hidden className="absolute left-0 top-0 bottom-0 w-[2px] bg-[#8B5CF6]" style={{ boxShadow: "0 0 18px #8B5CF6" }} />
           <p className="label flex items-center gap-1.5"><Ico d={HI.clock} size={13} />Revisão espaçada</p>
           <p className="num text-6xl leading-none mt-2">{due.length}<span className="text-xl text-white/40"> {due.length === 1 ? "pendente" : "pendentes"}</span></p>
           <p className="text-[12.5px] text-white/55 mt-2">Recuperação ativa: você responde antes de ver a resposta. Errou, volta amanhã; acertou, o intervalo cresce.</p>
@@ -49,12 +49,12 @@ export function Knowledge({ today, ready, notes, tracks, evidence }: { today: st
           <select className="field" value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Tipo"><option value="todos">Todos os tipos</option>{Object.entries(KINDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
         </div>
         {list.length === 0 ? <p className="text-sm text-white/45 border border-dashed border-white/10 p-5">{notes.length ? "Nada encontrado." : "Vazio por enquanto. Salve anotações sugeridas pelo tutor ou crie a sua."}</p> : (
-          <ul className="divide-y divide-white/[.06] border border-white/[.06] rounded-[8px] overflow-hidden">
+          <ul className="divide-y divide-white/[.06] border border-white/[.06] rounded-[18px] overflow-hidden">
             {list.map((n) => (
               <li key={n.id}>
-                <button className="w-full text-left bg-[#080808] hover:bg-[#0e0e0e] px-4 py-3" onClick={() => setEdit(n)}>
+                <button className="w-full text-left bg-[#211830]/55 backdrop-blur-xl hover:bg-[#211830]/70 backdrop-blur-xl px-4 py-3" onClick={() => setEdit(n)}>
                   <span className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-wider">
-                    <span className="text-[#ffb21e]">{KINDS[n.kind] ?? n.kind}</span>
+                    <span className="text-[#8B5CF6]">{KINDS[n.kind] ?? n.kind}</span>
                     <span style={{ color: MASTERY[n.mastery as Mastery]?.color }}>· {MASTERY[n.mastery as Mastery]?.label}</span>
                     {n.in_review && n.review_at && <span className="text-white/35 ml-auto">{n.review_at <= today ? "revisar hoje" : `revisão ${n.review_at.split("-").reverse().slice(0, 2).join("/")}`}</span>}
                   </span>
@@ -132,7 +132,7 @@ function Review({ queue, onDone }: { queue: Note[]; onDone: () => void }) {
   const [revealed, setRevealed] = useState(false);
   const [pending, start] = useTransition();
   const n = queue[i];
-  if (!n) return <div className="text-center py-6"><p className="font-display text-3xl">Revisão feita<span className="text-[#ffb21e]">.</span></p><p className="text-sm text-white/55 mt-2">As próximas datas já foram calculadas.</p><button className="btn btn-accent mt-5" onClick={onDone}>Fechar</button></div>;
+  if (!n) return <div className="text-center py-6"><p className="font-display text-3xl">Revisão feita<span className="text-[#8B5CF6]">.</span></p><p className="text-sm text-white/55 mt-2">As próximas datas já foram calculadas.</p><button className="btn btn-accent mt-5" onClick={onDone}>Fechar</button></div>;
   const next = () => { setI(i + 1); setAnswer(""); setRes(null); setRevealed(false); setError(null); };
   const grade = (self?: number) => start(async () => {
     setError(null);
@@ -140,7 +140,7 @@ function Review({ queue, onDone }: { queue: Note[]; onDone: () => void }) {
     try { r = await gradeReview(n.id, answer, self); } catch { r = { error: "Sem conexão com o servidor. Use a autoavaliação." }; }
     if (r.error) { setError(r.error); setRevealed(true); return; }
     setRes({ quality: r.quality!, feedback: r.feedback, next: r.next }); setRevealed(true);
-    if (r.quality! >= 3) gain(5, "Revisão acertada", "#ffb21e");
+    if (r.quality! >= 3) gain(5, "Revisão acertada", "#8B5CF6");
   });
   return (
     <div className="grid gap-3">

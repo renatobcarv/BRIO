@@ -1,6 +1,11 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-08-noema-tudo", date: "2026-12-08", title: "Estudos inteiro dentro do NOEMA", items: [
+    "🟣 Trilhas, Estudar com IA, Conhecimento, Build Lab e Conquistas agora vivem dentro do NOEMA, em tela cheia, com o mesmo fundo de constelação.",
+    "Uma barra de vidro (em cima no computador, embaixo no celular) troca de área sem sair do NOEMA, cada uma com sua cor.",
+    "Cartões, campos e botões de todas as áreas ganharam o visual roxo de vidro.",
+  ] },
   { id: "2026-12-08-noema-orbita", date: "2026-12-08", title: "NOEMA: menu em órbita", items: [
     "🪐 No computador, as áreas de Estudos ficam em órbita em volta do orbe. Escolha uma (ou use as setas) e ela gira para a frente.",
     "Cada área abre um cartão com a cor dela, arte saindo da moldura e barras de progresso em segmentos.",

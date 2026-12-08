@@ -6,11 +6,11 @@ import { Field, Sheet } from "@/components/kit";
 import { haptic, useXp } from "@/components/game/xp";
 import { nextStep, pace, perDay, progress, studyStreak, type SItem, type SLog, type STrack, type StudyStatus } from "@/lib/study";
 
-const V = "#ff9f0a";
-const COLORS = ["#ff9f0a", "#f5f5f7", "#30d158", "#ffcc66", "#ff9f0a", "#ffb21e", "#ffffff"];
+const V = "#B794F6";
+const COLORS = ["#B794F6", "#f5f5f7", "#30d158", "#B794F6", "#B794F6", "#8B5CF6", "#ffffff"];
 const ST: Record<StudyStatus, { label: string; color: string; e: string }> = {
   afazer: { label: "A estudar", color: "#8e8e93", e: "○" }, estudando: { label: "Estudando", color: "#f5f5f7", e: "◐" },
-  revisar: { label: "Revisar", color: "#ffcc66", e: "↻" }, dominado: { label: "Dominado", color: "#30d158", e: "●" },
+  revisar: { label: "Revisar", color: "#B794F6", e: "↻" }, dominado: { label: "Dominado", color: "#30d158", e: "●" },
 };
 const ORDER: StudyStatus[] = ["afazer", "estudando", "dominado", "revisar"];
 const hm = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}` : `${m} min`);
@@ -36,18 +36,18 @@ export function StudyCenter({ today, ready, tracks, items, logs }: { today: stri
     <div className="dash-auto" style={{ ["--accent" as string]: V }}>
       {/* Cabeçalho */}
       <header className="rise hunt-card p-5 pl-6 relative overflow-hidden">
-        <span aria-hidden className="absolute left-0 top-0 bottom-0 w-[2px]" style={{ background: "#ffb21e", boxShadow: "0 0 18px #ffb21e" }} />
+        <span aria-hidden className="absolute left-0 top-0 bottom-0 w-[2px]" style={{ background: "#8B5CF6", boxShadow: "0 0 18px #8B5CF6" }} />
         <p className="label">Central de estudos</p>
-        <h1 className="font-display text-5xl mt-2">Aprender até fechar<span className="text-[#ffb21e]">.</span></h1>
+        <h1 className="font-display text-5xl mt-2">Aprender até fechar<span className="text-[#8B5CF6]">.</span></h1>
         <div className="grid grid-cols-4 gap-2 mt-4">
           {([["⏱", hm(week), "na semana"], ["🔥", String(streak), streak === 1 ? "dia seguido" : "dias seguidos"], ["🧠", String(mastered), "dominados"], ["↻", String(dueAll.length), "revisões hoje"]] as const).map(([e, v, l]) => (
-            <div key={l} className="rounded-[8px] p-2 text-center border border-white/10 bg-white/[.03]"><p className="text-sm">{e}</p><p className="num text-lg leading-tight">{v}</p><p className="text-[9px] text-muted leading-tight">{l}</p></div>))}
+            <div key={l} className="rounded-[18px] p-2 text-center border border-white/10 bg-white/[.03]"><p className="text-sm">{e}</p><p className="num text-lg leading-tight">{v}</p><p className="text-[9px] text-muted leading-tight">{l}</p></div>))}
         </div>
         {/* gráfico 14 dias */}
         <div className="flex items-end gap-1 h-16 mt-4" aria-label="Minutos estudados nos últimos 14 dias">
           {days.map((d) => (
             <div key={d.date} className="flex-1 flex flex-col items-center justify-end h-full gap-1" title={`${br(d.date)}: ${d.min} min`}>
-              <div className="w-full rounded-md bar-grow" style={{ height: `${Math.max(3, (d.min / maxDay) * 100)}%`, background: d.date === today ? `linear-gradient(180deg, #ffb21e, ${V})` : d.min ? V + "88" : "rgba(255,255,255,.07)", boxShadow: d.date === today && d.min ? `0 0 10px ${V}` : "none" }} />
+              <div className="w-full rounded-md bar-grow" style={{ height: `${Math.max(3, (d.min / maxDay) * 100)}%`, background: d.date === today ? `linear-gradient(180deg, #8B5CF6, ${V})` : d.min ? V + "88" : "rgba(255,255,255,.07)", boxShadow: d.date === today && d.min ? `0 0 10px ${V}` : "none" }} />
             </div>))}
         </div>
         <div className="flex justify-between text-[9px] text-faint mt-1"><span>{br(days[0].date)}</span><span>hoje</span></div>
@@ -57,8 +57,8 @@ export function StudyCenter({ today, ready, tracks, items, logs }: { today: stri
 
       {/* Revisões de hoje (todas as trilhas) */}
       {dueAll.length > 0 && (
-        <section className="rise mt-4 rounded-[8px] p-4 border" style={{ borderColor: "rgba(255,178,30,.35)", background: "linear-gradient(160deg, rgba(255,178,30,.10), #0d0b08 70%)" }}>
-          <p className="text-[10px] font-bold tracking-[.3em] text-[#ffcc66]">↻ REVISÕES DE HOJE · {dueAll.length}</p>
+        <section className="rise mt-4 rounded-[18px] p-4 border" style={{ borderColor: "rgba(255,178,30,.35)", background: "linear-gradient(160deg, rgba(255,178,30,.10), #0d0b08 70%)" }}>
+          <p className="text-[10px] font-bold tracking-[.3em] text-[#B794F6]">↻ REVISÕES DE HOJE · {dueAll.length}</p>
           <ul className="grid gap-2 mt-2">{dueAll.slice(0, 6).map((i) => <ReviewRow key={i.id} i={i} track={tracks.find((t) => t.id === i.track_id)} />)}</ul>
         </section>
       )}
@@ -66,13 +66,13 @@ export function StudyCenter({ today, ready, tracks, items, logs }: { today: stri
       {/* Objetivos */}
       <div className="flex items-center justify-between mt-5 mb-2"><p className="label">Objetivos</p><button className="text-xs font-semibold" style={{ color: V }} onClick={() => setSheet({ k: "track" })}>+ Novo objetivo</button></div>
       {tracks.length === 0 ? (
-        <button onClick={() => setSheet({ k: "track" })} className="press w-full rounded-[8px] p-5 border border-dashed text-left" style={{ borderColor: V + "66" }}>
+        <button onClick={() => setSheet({ k: "track" })} className="press w-full rounded-[18px] p-5 border border-dashed text-left" style={{ borderColor: V + "66" }}>
           <p className="font-display text-xl">Comece por um objetivo</p><p className="text-sm text-muted mt-1">Ex.: “Inglês para conversação”, “Passar em Cálculo I”, “Dominar Excel”. Depois a IA monta o plano a partir das suas fraquezas.</p>
         </button>
       ) : (
         <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 snap-x">
           {tracks.map((t) => { const ti = items.filter((i) => i.track_id === t.id), p = progress(ti), on = t.id === sel; return (
-            <button key={t.id} onClick={() => setSel(t.id)} className="press snap-start shrink-0 w-44 text-left rounded-[8px] p-3 border" style={{ borderColor: on ? t.color : "rgba(255,255,255,.08)", background: on ? `linear-gradient(160deg, ${t.color}26, transparent 75%)` : "rgba(255,255,255,.03)", opacity: t.status === "concluido" ? 0.6 : 1 }}>
+            <button key={t.id} onClick={() => setSel(t.id)} className="press snap-start shrink-0 w-44 text-left rounded-[18px] p-3 border" style={{ borderColor: on ? t.color : "rgba(255,255,255,.08)", background: on ? `linear-gradient(160deg, ${t.color}26, transparent 75%)` : "rgba(255,255,255,.03)", opacity: t.status === "concluido" ? 0.6 : 1 }}>
               <p className="text-sm font-semibold leading-snug line-clamp-2">{t.status === "concluido" ? "🏆 " : ""}{t.title}</p>
               <div className="h-1.5 rounded-full bg-white/10 mt-2 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${p * 100}%`, background: t.color }} /></div>
               <p className="text-[10px] text-muted mt-1 num">{Math.round(p * 100)}% · {ti.length} conteúdos{t.deadline ? ` · ${br(t.deadline)}` : ""}</p>
@@ -89,20 +89,20 @@ export function StudyCenter({ today, ready, tracks, items, logs }: { today: stri
               <div className="flex-1 min-w-0">
                 <p className="font-display text-xl leading-tight">{track.title}</p>
                 {track.why && <p className="text-xs text-muted mt-0.5 line-clamp-2">🎯 {track.why}</p>}
-                {track.weakness && <p className="text-xs mt-1 line-clamp-2" style={{ color: "#ffcc66" }}>⚠ Fraquezas: {track.weakness}</p>}
+                {track.weakness && <p className="text-xs mt-1 line-clamp-2" style={{ color: "#B794F6" }}>⚠ Fraquezas: {track.weakness}</p>}
               </div>
               <button className="text-xs text-muted shrink-0" onClick={() => setSheet({ k: "track", t: track })}>editar</button>
             </div>
             <div className="grid grid-cols-3 gap-2 mt-3 text-center">
               <div className="rounded-xl bg-white/[.04] p-2"><p className="num text-base">{hm(tLogs.reduce((a, l) => a + l.minutes, 0))}</p><p className="text-[10px] text-muted">estudado</p></div>
               <div className="rounded-xl bg-white/[.04] p-2"><p className="num text-base">{pc ? hm(Math.round(pc.leftMin)) : "—"}</p><p className="text-[10px] text-muted">faltam (est.)</p></div>
-              <div className="rounded-xl bg-white/[.04] p-2"><p className="num text-base" style={{ color: pc?.perDay && pc.perDay > track.daily_min ? "#ffcc66" : undefined }}>{pc?.perDay ? hm(pc.perDay) : hm(track.daily_min)}</p><p className="text-[10px] text-muted">{pc?.days != null ? `/dia · ${pc.days} dias` : "meta/dia"}</p></div>
+              <div className="rounded-xl bg-white/[.04] p-2"><p className="num text-base" style={{ color: pc?.perDay && pc.perDay > track.daily_min ? "#B794F6" : undefined }}>{pc?.perDay ? hm(pc.perDay) : hm(track.daily_min)}</p><p className="text-[10px] text-muted">{pc?.days != null ? `/dia · ${pc.days} dias` : "meta/dia"}</p></div>
             </div>
-            {pc?.perDay && pc.perDay > track.daily_min && <p className="text-[11px] text-[#ffcc66] mt-2">No ritmo de {hm(track.daily_min)}/dia você não fecha no prazo. Aumente o tempo ou ajuste o prazo.</p>}
+            {pc?.perDay && pc.perDay > track.daily_min && <p className="text-[11px] text-[#B794F6] mt-2">No ritmo de {hm(track.daily_min)}/dia você não fecha no prazo. Aumente o tempo ou ajuste o prazo.</p>}
 
             {/* Próximo passo */}
             {tItems.length > 0 && (step ? (
-              <div className="mt-4 rounded-[8px] p-3.5 border-2" style={{ borderColor: track.color, background: `linear-gradient(160deg, ${track.color}22, transparent 75%)`, boxShadow: `0 10px 30px -18px ${track.color}` }}>
+              <div className="mt-4 rounded-[18px] p-3.5 border-2" style={{ borderColor: track.color, background: `linear-gradient(160deg, ${track.color}22, transparent 75%)`, boxShadow: `0 10px 30px -18px ${track.color}` }}>
                 <p className="text-[10px] font-bold tracking-[.3em]" style={{ color: track.color }}>{step.review_at && step.review_at <= today ? "↻ REVISAR AGORA" : "▶ PRÓXIMO PASSO"}</p>
                 <p className="font-semibold text-[16px] mt-1 leading-snug">{step.weak ? "⚠ " : ""}{step.title}</p>
                 <p className="text-xs text-muted mt-0.5">{step.module}{step.est_min ? ` · ~${step.est_min} min` : ""}</p>
@@ -114,7 +114,7 @@ export function StudyCenter({ today, ready, tracks, items, logs }: { today: stri
                 <Link href={`/estudos/ia?track=${track.id}&item=${step.id}&t=${encodeURIComponent(step.title)}`} className="btn w-full mt-2 inline-flex items-center justify-center gap-2">Estudar esta etapa com IA →</Link>
               </div>
             ) : (
-              <div className="mt-4 rounded-[8px] p-4 text-center border" style={{ borderColor: "#30d15566", background: "rgba(48,209,88,.08)" }}>
+              <div className="mt-4 rounded-[18px] p-4 text-center border" style={{ borderColor: "#30d15566", background: "rgba(48,209,88,.08)" }}>
                 <p className="text-2xl">🏆</p><p className="font-display text-lg mt-1">Plano concluído</p>
                 {track.status !== "concluido" && <CloseTrack id={track.id} />}
               </div>
@@ -144,7 +144,7 @@ export function StudyCenter({ today, ready, tracks, items, logs }: { today: stri
             </section>
           )}
           {tItems.length === 0 && (
-            <button onClick={() => setSheet({ k: "ai" })} className="press mt-4 w-full rounded-[8px] p-5 text-left border" style={{ borderColor: V + "55", background: `linear-gradient(160deg, ${V}1f, transparent 70%)` }}>
+            <button onClick={() => setSheet({ k: "ai" })} className="press mt-4 w-full rounded-[18px] p-5 text-left border" style={{ borderColor: V + "55", background: `linear-gradient(160deg, ${V}1f, transparent 70%)` }}>
               <p className="font-display text-xl">✦ Gerar o plano com IA</p><p className="text-sm text-muted mt-1">A IA monta módulos e conteúdos a partir do seu objetivo e das suas fraquezas. Você revisa antes de salvar.</p>
             </button>
           )}
@@ -212,7 +212,7 @@ function ReviewRow({ i, track }: { i: SItem; track?: STrack }) {
     <li className="flex items-center gap-2 rounded-xl px-3 py-2 bg-black/30">
       <span className="flex-1 min-w-0"><span className="block text-sm truncate">{i.title}</span><span className="block text-[10px] text-muted truncate">{track?.title} · revisão {i.review_step + 1}</span></span>
       <button className="text-xs rounded-lg px-2.5 py-1.5 border border-[#ff453a55] text-[#ff6961]" disabled={pending} onClick={() => start(async () => { await reviewItem(i.id, false); })}>Esqueci</button>
-      <button className="text-xs rounded-lg px-2.5 py-1.5 bg-[#30d158] text-black font-semibold" disabled={pending} onClick={() => start(async () => { await reviewItem(i.id, true); gain(5, "Revisão feita", "#ffcc66"); haptic(12); })}>Lembrei</button>
+      <button className="text-xs rounded-lg px-2.5 py-1.5 bg-[#30d158] text-black font-semibold" disabled={pending} onClick={() => start(async () => { await reviewItem(i.id, true); gain(5, "Revisão feita", "#B794F6"); haptic(12); })}>Lembrei</button>
     </li>
   );
 }
@@ -341,15 +341,15 @@ function AiPlan({ track, onDone }: { track: STrack; onDone: () => void }) {
   return (
     <div className="grid gap-3">
       {!plan ? <>
-        <p className="text-sm text-muted">Objetivo: <b className="text-ink">{track.title}</b>{track.weakness ? <> · fraquezas: <span className="text-[#ffcc66]">{track.weakness}</span></> : null}</p>
+        <p className="text-sm text-muted">Objetivo: <b className="text-ink">{track.title}</b>{track.weakness ? <> · fraquezas: <span className="text-[#B794F6]">{track.weakness}</span></> : null}</p>
         <Field label="Seu nível hoje (opcional)"><textarea className="field !min-h-[70px]" value={level} onChange={(e) => setLevel(e.target.value)} placeholder="Ex.: entendo textos simples, travo para falar; já vi limites mas não derivadas" /></Field>
         {err && <p className="text-sm text-[#ff6961]">{err}</p>}
         <button className="btn btn-accent !min-h-12" disabled={pending} onClick={gen}>{pending ? "Montando o plano…" : "✦ Gerar plano"}</button>
       </> : <>
-        {plan.tip && <p className="text-sm rounded-[8px] p-3 border border-white/10" style={{ background: `linear-gradient(160deg, ${V}14, transparent)` }}>✦ {plan.tip}</p>}
+        {plan.tip && <p className="text-sm rounded-[18px] p-3 border border-white/10" style={{ background: `linear-gradient(160deg, ${V}14, transparent)` }}>✦ {plan.tip}</p>}
         <div className="grid gap-2 max-h-[45dvh] overflow-y-auto pr-1">
           {plan.modules.map((m, mi) => (
-            <div key={mi} className="rounded-[8px] border border-white/10 p-3">
+            <div key={mi} className="rounded-[18px] border border-white/10 p-3">
               <p className="font-semibold text-sm">{m.module}</p>
               <ul className="mt-1.5 grid gap-1">{m.items.map((i, ii) => (
                 <li key={ii} className="flex items-center gap-2 text-sm">

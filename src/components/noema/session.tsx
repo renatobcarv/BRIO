@@ -6,7 +6,7 @@ import { assessRecall, saveCheckpoint, submitAnswers, type Report } from "@/app/
 import { clockNow, clockPause, clockResume, grade, LEVELS, RUBRIC, RUBRIC_LABEL, STATUS_LABEL, type Assessment, type Clock, type Plan, type Source, type Stage, type Status } from "@/lib/noema";
 import { Cite, Editorial } from "./editorial";
 import { useSpeech } from "./speech";
-import { Kinetic, NoemaStage } from "./stage";
+import { Kinetic } from "./stage";
 
 export type NoemaRow = { id: string; topic: string; level: keyof typeof LEVELS; goal: string | null; minutes: number; intensity: "immersive" | "balanced" | "focus"; sources: Source[]; plan: Plan; checkpoint: { stage?: Stage; elapsedMs?: number; recallMs?: number; draft?: string }; transcript: string | null; assessment: Assessment | null; report: Report | null };
 
@@ -50,7 +50,7 @@ export function NoemaSession({ row }: { row: NoemaRow }) {
   const finish = (ans: string[]) => start(async () => { const r = await submitAnswers(row.id, questions.map((q, i) => ({ conceptId: q.conceptId, question: q.question, answer: ans[i] ?? "" }))); if (r.error) return setErr(r.error); setReport(r.report!); setAssessment(r.report!.assessment); setStage("debrief"); });
 
   return (
-    <NoemaStage exit="/estudos/noema">
+    <>
     <div ref={host} className="relative min-h-[100dvh]">
       {/* Barra superior discreta */}
       <div className="sticky top-0 z-30 flex items-center gap-3 border-b border-[var(--nv-moon)]/10 bg-[var(--nv-void)]/70 py-2.5 pl-4 pr-28 backdrop-blur-xl">
@@ -143,7 +143,7 @@ export function NoemaSession({ row }: { row: NoemaRow }) {
         </motion.main>
       </AnimatePresence>
     </div>
-    </NoemaStage>
+    </>
   );
 }
 

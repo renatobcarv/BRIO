@@ -1,4 +1,3 @@
-import { StudyNav } from "@/components/study/nav";
 import { Knowledge } from "@/components/study/knowledge";
 import { createClient } from "@/lib/supabase/server";
 import { todayISO } from "@/lib/date";
@@ -14,7 +13,6 @@ export default async function Page() {
   ]);
   return (
     <>
-      <StudyNav current="/estudos/conhecimento" />
       <Knowledge today={todayISO()} ready={!n.error} notes={n.data ?? []} tracks={t.data ?? []} evidence={ev.error ? [] : ev.data ?? []} />
     </>
   );

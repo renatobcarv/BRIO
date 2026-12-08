@@ -14,7 +14,7 @@ const STATUS: Record<string, string> = { planejando: "Planejando", construindo: 
 export function Lab({ ready, projects, tracks, evidence }: { ready: boolean; projects: Project[]; tracks: { id: string; title: string }[]; evidence: Ev[] }) {
   const [sel, setSel] = useState<string | null>(projects.find((p) => p.status !== "concluido")?.id ?? projects[0]?.id ?? null);
   const [form, setForm] = useState<Project | "new" | null>(null);
-  if (!ready) return <p className="hunt-card p-5 text-sm">Rode a migração <code className="text-[#ffb21e]">20261121000000_estudar_ia.sql</code> no Supabase para ativar o Build Lab.</p>;
+  if (!ready) return <p className="hunt-card p-5 text-sm">Rode a migração <code className="text-[#8B5CF6]">20261121000000_estudar_ia.sql</code> no Supabase para ativar o Build Lab.</p>;
   const p = projects.find((x) => x.id === sel) ?? null;
 
   return (
@@ -23,9 +23,9 @@ export function Lab({ ready, projects, tracks, evidence }: { ready: boolean; pro
         <div className="flex items-center justify-between mb-2"><p className="label flex items-center gap-1.5"><Ico d={HI.dumbbell} size={13} />Projetos</p>
           <button className="btn !min-h-10 inline-flex items-center gap-1.5" onClick={() => setForm("new")}><Ico d={HI.plus} size={14} />Novo</button></div>
         {projects.length === 0 ? <p className="text-sm text-white/45 border border-dashed border-white/10 p-4">Aprender construindo: crie um projeto que use o que você está estudando.</p> : (
-          <ul className="divide-y divide-white/[.06] border border-white/[.06] rounded-[8px] overflow-hidden">
+          <ul className="divide-y divide-white/[.06] border border-white/[.06] rounded-[18px] overflow-hidden">
             {projects.map((x) => { const steps = x.steps ?? [], d = steps.filter((s) => s.done).length; return (
-              <li key={x.id}><button onClick={() => setSel(x.id)} aria-current={sel === x.id} className={`w-full text-left px-3.5 py-3 ${sel === x.id ? "bg-[#140303]" : "bg-[#080808] hover:bg-[#0e0e0e]"}`}>
+              <li key={x.id}><button onClick={() => setSel(x.id)} aria-current={sel === x.id} className={`w-full text-left px-3.5 py-3 ${sel === x.id ? "bg-[#2a1650]" : "bg-[#211830]/55 backdrop-blur-xl hover:bg-[#211830]/70 backdrop-blur-xl"}`}>
                 <span className="block font-medium truncate">{x.title}</span>
                 <span className="block text-[10.5px] font-mono text-white/45 mt-0.5">{STATUS[x.status]} · {d}/{steps.length} etapas</span>
               </button></li>); })}
@@ -51,17 +51,17 @@ function ProjectView({ p, ev, track, onEdit }: { p: Project; ev: Ev[]; track: st
   return (
     <div className="grid gap-4">
       <section className="hunt-card relative p-5">
-        <span aria-hidden className="absolute left-0 top-0 bottom-0 w-[2px] bg-[#ffb21e]" style={{ boxShadow: "0 0 18px #ffb21e" }} />
+        <span aria-hidden className="absolute left-0 top-0 bottom-0 w-[2px] bg-[#8B5CF6]" style={{ boxShadow: "0 0 18px #8B5CF6" }} />
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
             <p className="label">{STATUS[p.status]}{track ? ` · ${track}` : ""}</p>
-            <h1 className="font-display text-4xl mt-1">{p.title}<span className="text-[#ffb21e]">.</span></h1>
+            <h1 className="font-display text-4xl mt-1">{p.title}<span className="text-[#8B5CF6]">.</span></h1>
             {p.goal && <p className="text-[14px] text-white/65 mt-2">{p.goal}</p>}
           </div>
           <button className="label !text-[10px] underline underline-offset-4 min-h-11" onClick={onEdit}>editar</button>
         </div>
-        <div className="flex justify-between label !text-[9px] mt-4"><span>Etapas</span><span className="text-[#ffb21e]">{done}/{steps.length}</span></div>
-        <div className="flex gap-[3px] mt-1.5" aria-hidden>{(steps.length ? steps : [{ done: false }]).map((s, i) => <i key={i} className="h-[5px] flex-1" style={{ background: s.done ? "#ffb21e" : "rgba(255,255,255,.08)" }} />)}</div>
+        <div className="flex justify-between label !text-[9px] mt-4"><span>Etapas</span><span className="text-[#8B5CF6]">{done}/{steps.length}</span></div>
+        <div className="flex gap-[3px] mt-1.5" aria-hidden>{(steps.length ? steps : [{ done: false }]).map((s, i) => <i key={i} className="h-[5px] flex-1" style={{ background: s.done ? "#8B5CF6" : "rgba(255,255,255,.08)" }} />)}</div>
         <div className="flex flex-wrap gap-2 mt-4">
           <Link href={`/estudos/ia?project=${p.id}&t=${encodeURIComponent(p.title)}`} className="btn btn-accent inline-flex items-center gap-2"><Ico d={HI.bolt} size={14} />Construir com IA</Link>
           <button className="btn" disabled={pending} onClick={() => start(async () => { setError(null); const r = await planProject(p.id); if (r.error) setError(r.error); else if (r.steps) setLocal(r.steps); })}>{steps.length ? "Replanejar com IA" : "Planejar etapas com IA"}</button>
@@ -74,10 +74,10 @@ function ProjectView({ p, ev, track, onEdit }: { p: Project; ev: Ev[]; track: st
         {steps.length === 0 && <p className="text-sm text-white/45 mb-3">Sem etapas. Peça um plano à IA ou adicione abaixo.</p>}
         <ol className="grid gap-px bg-white/[.06] border border-white/[.06]">
           {steps.map((s, i) => (
-            <li key={i} className="bg-[#080808] px-3 py-2.5">
+            <li key={i} className="bg-[#211830]/55 backdrop-blur-xl px-3 py-2.5">
               <div className="flex items-start gap-3">
-                <button aria-pressed={s.done} aria-label={`Concluir ${s.title}`} onClick={() => { persist(steps.map((x, k) => k === i ? { ...x, done: !x.done } : x)); if (!s.done) gain(5, "Etapa do projeto", "#ffb21e"); }}
-                  className="h-6 w-6 mt-0.5 shrink-0 grid place-items-center border" style={{ borderColor: s.done ? "#ffb21e" : "rgba(255,255,255,.25)", background: s.done ? "#ffb21e" : "transparent" }}>
+                <button aria-pressed={s.done} aria-label={`Concluir ${s.title}`} onClick={() => { persist(steps.map((x, k) => k === i ? { ...x, done: !x.done } : x)); if (!s.done) gain(5, "Etapa do projeto", "#8B5CF6"); }}
+                  className="h-6 w-6 mt-0.5 shrink-0 grid place-items-center border" style={{ borderColor: s.done ? "#8B5CF6" : "rgba(255,255,255,.25)", background: s.done ? "#8B5CF6" : "transparent" }}>
                   {s.done && <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="3" aria-hidden><path d="M5 12l5 5L20 7" /></svg>}</button>
                 <div className="flex-1 min-w-0">
                   <p className={`text-[14.5px] ${s.done ? "text-white/45 line-through" : ""}`}>{s.title}</p>
@@ -105,7 +105,7 @@ function ProjectView({ p, ev, track, onEdit }: { p: Project; ev: Ev[]; track: st
             <p className="font-semibold" style={{ color: MASTERY[masteryFromLevel(last.level)].color }}>{MASTERY[masteryFromLevel(last.level)].label} · nível {last.level}/5{last.score != null ? ` · ${last.score}/100` : ""}</p>
             {last.justification && <p className="text-[13px] text-white/65 whitespace-pre-line mt-2">{last.justification}</p>}
           </>) : <p className="text-[13px] text-white/50">Preencha o resultado final e os aprendizados, depois peça a avaliação. Ela vira evidência de domínio e XP.</p>}
-        <button className="btn w-full mt-3" disabled={pending || (!p.result && !p.learnings)} onClick={() => start(async () => { setError(null); const r = await evaluateProject(p.id); if (r.error) setError(r.error); else if (r.result) { gain(20 + r.result.level * 8, "Projeto avaliado", "#ffb21e"); if (r.result.level >= 4) celebrate("Projeto aprovado", `Nível ${r.result.level}/5`); } })}>Avaliar projeto com IA</button>
+        <button className="btn w-full mt-3" disabled={pending || (!p.result && !p.learnings)} onClick={() => start(async () => { setError(null); const r = await evaluateProject(p.id); if (r.error) setError(r.error); else if (r.result) { gain(20 + r.result.level * 8, "Projeto avaliado", "#8B5CF6"); if (r.result.level >= 4) celebrate("Projeto aprovado", `Nível ${r.result.level}/5`); } })}>Avaliar projeto com IA</button>
       </section>
     </div>
   );

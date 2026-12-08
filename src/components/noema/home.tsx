@@ -6,7 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { createNoema, deleteNoema, reviewConcept } from "@/app/(app)/estudos/noema/actions";
 import { grade, INTENSITY, LEVELS, STATUS_LABEL, type Intensity, type Level, type Status } from "@/lib/noema";
 import { useSpeech } from "./speech";
-import { Kinetic, NoemaStage, Reveal } from "./stage";
+import { Kinetic, Reveal } from "./stage";
 import { OrbitMenu, type Area } from "./orbit-menu";
 
 export type SessionCard = { id: string; topic: string; level: Level; created_at: string; state: string; score: number | null };
@@ -37,7 +37,7 @@ export function NoemaHome({ sessions, due, ready }: { sessions: SessionCard[]; d
   const done = sessions.filter((s) => s.score !== null), avg = done.length ? Math.round(done.reduce((a, s) => a + (s.score ?? 0), 0) / done.length) : null;
 
   return (
-    <NoemaStage>
+    <>
     <div className="relative mx-auto min-h-[100dvh] max-w-6xl px-4 pb-20 md:px-10">
       {/* Órbitas de fundo */}
       <div aria-hidden className="pointer-events-none absolute inset-0">
@@ -46,7 +46,7 @@ export function NoemaHome({ sessions, due, ready }: { sessions: SessionCard[]; d
         <span className="absolute left-1/2 top-[38%] h-[420px] w-[420px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--nv-violet)]/20 blur-[100px]" />
       </div>
 
-      <header className="relative flex items-center gap-4 pr-24 pt-5">
+      <header className="relative flex items-center gap-4 pr-24 pt-5 md:pt-20">
         <p className="nv-shimmer font-[family-name:var(--nf-display)] text-2xl font-bold tracking-tight">NOEMA.</p>
         <p className="hidden font-[family-name:var(--nf-mono)] text-[10.5px] uppercase tracking-[.25em] text-[var(--nv-lav)] sm:block">Pense · Explique · Domine</p>
       </header>
@@ -79,7 +79,7 @@ export function NoemaHome({ sessions, due, ready }: { sessions: SessionCard[]; d
                 const cls = "nv-glass nv-refract group block w-full origin-left [transform:skewX(-12deg)] rounded-[16px] text-white hover:[transform:skewX(-12deg)_translateX(18px)_scale(1.02)] active:[transform:skewX(-12deg)_scale(.98)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--nv-moon)]";
                 return (
                   <motion.div key={m.k} variants={{ h: { x: -80, opacity: 0 }, v: { x: 0, opacity: 1 } }} transition={{ type: "spring", stiffness: 260, damping: 24 }}>
-                    {m.href ? <Link href={m.href} className={cls} style={{ ["--tint" as string]: m.bg }} onClick={() => document.fullscreenElement && document.exitFullscreen()}>{inner}</Link>
+                    {m.href ? <Link href={m.href} className={cls} style={{ ["--tint" as string]: m.bg }}>{inner}</Link>
                       : <button className={cls} style={{ ["--tint" as string]: m.bg }} onClick={() => (m.k === "nova" ? setOpen(true) : document.getElementById(m.k === "revisar" ? "nv-reviews" : "nv-sessions")?.scrollIntoView({ behavior: "smooth" }))}>{inner}</button>}
                   </motion.div>); })}
             </motion.nav>)}</AnimatePresence>
@@ -135,7 +135,7 @@ export function NoemaHome({ sessions, due, ready }: { sessions: SessionCard[]; d
           </motion.div>
         </motion.div>)}</AnimatePresence>
     </div>
-    </NoemaStage>
+    </>
   );
 }
 

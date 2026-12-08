@@ -9,7 +9,7 @@ import { Sheet } from "@/components/kit";
 
 type Ev = { id: string; date: string; kind: string; topic: string; level: number; score: number | null };
 type Cert = { id: string; title: string; issuer: string | null; issued_at: string | null; expires_at: string | null; hours: number | null; credential_id: string | null; url: string | null; skills: string | null; notes: string | null; kind: string; track_id: string | null; file_url: string | null };
-const TIER = { bronze: "#c8875a", prata: "#cfd3da", ouro: "#ffb21e" } as const;
+const TIER = { bronze: "#c8875a", prata: "#cfd3da", ouro: "#8B5CF6" } as const;
 const KIND: Record<string, string> = { curso: "Curso", graduacao: "Graduação", pos: "Pós", idioma: "Idioma", evento: "Evento", certificacao: "Certificação", outro: "Outro" };
 const br = (d: string | null) => (d ? d.split("-").reverse().join("/") : "");
 
@@ -24,7 +24,7 @@ export function Achievements({ achievements, brioCerts, certs, certsReady, track
     <div className="grid gap-6">
       <section className="hunt-card relative isolate overflow-hidden p-5 lg:p-7 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] items-center">
         <CardArt name="conquistas" />
-        <span aria-hidden className="absolute left-0 top-0 bottom-0 w-[2px] bg-[#ffb21e]" style={{ boxShadow: "0 0 18px #ffb21e" }} />
+        <span aria-hidden className="absolute left-0 top-0 bottom-0 w-[2px] bg-[#8B5CF6]" style={{ boxShadow: "0 0 18px #8B5CF6" }} />
         <div>
           <p className="label flex items-center gap-1.5"><Ico d={HI.trophy} size={13} />Conquistas de aprendizado</p>
           <p className="num text-6xl leading-none mt-2">{got}<span className="text-xl text-white/40"> / {achievements.length}</span></p>
@@ -32,20 +32,20 @@ export function Achievements({ achievements, brioCerts, certs, certsReady, track
         </div>
         <div className="grid grid-cols-3 border border-white/[.06] divide-x divide-white/[.06]">
           {([[HI.star, "Certificados BRIO", String(brioCerts.length)], [HI.book, "Certificados", String(certs.length)], [HI.clock, "Horas", String(Math.round(hours))]] as const).map(([ic, l, v]) => (
-            <div key={l} className="p-3 text-center"><p className="label !text-[9px] flex items-center justify-center gap-1"><Ico d={ic} size={11} />{l}</p><p className="num text-3xl mt-1 text-[#ffb21e]">{v}</p></div>))}
+            <div key={l} className="p-3 text-center"><p className="label !text-[9px] flex items-center justify-center gap-1"><Ico d={ic} size={11} />{l}</p><p className="num text-3xl mt-1 text-[#8B5CF6]">{v}</p></div>))}
         </div>
       </section>
 
       {/* Conquistas */}
       <section>
         <p className="label mb-3">Medalhas</p>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-px bg-white/[.06] border border-white/[.06] rounded-[8px] overflow-hidden">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-px bg-white/[.06] border border-white/[.06] rounded-[18px] overflow-hidden">
           {achievements.map((a) => (
-            <div key={a.id} className={`bg-[#080808] p-4 ${a.got ? "" : "opacity-60"}`}>
+            <div key={a.id} className={`bg-[#211830]/55 backdrop-blur-xl p-4 ${a.got ? "" : "opacity-60"}`}>
               <Medal color={TIER[a.tier]} earned={a.got} art={`estudo-${a.id}`} />
               <p className="font-semibold text-[14px] mt-2 leading-tight">{a.title}</p>
               <p className="text-[11.5px] text-white/50 mt-1 leading-snug">{a.desc}</p>
-              {!a.got && <><div className="flex gap-[2px] mt-2.5">{Array.from({ length: Math.min(a.goal, 10) }, (_, i) => <i key={i} className="h-[4px] flex-1" style={{ background: i < Math.round((a.cur / a.goal) * Math.min(a.goal, 10)) ? "#ffb21e" : "rgba(255,255,255,.08)" }} />)}</div><p className="font-mono text-[10px] text-white/40 mt-1">{a.cur}/{a.goal}</p></>}
+              {!a.got && <><div className="flex gap-[2px] mt-2.5">{Array.from({ length: Math.min(a.goal, 10) }, (_, i) => <i key={i} className="h-[4px] flex-1" style={{ background: i < Math.round((a.cur / a.goal) * Math.min(a.goal, 10)) ? "#8B5CF6" : "rgba(255,255,255,.08)" }} />)}</div><p className="font-mono text-[10px] text-white/40 mt-1">{a.cur}/{a.goal}</p></>}
               {a.got && <p className="label !text-[9px] mt-2" style={{ color: TIER[a.tier] }}>{a.tier}</p>}
             </div>))}
         </div>
@@ -58,9 +58,9 @@ export function Achievements({ achievements, brioCerts, certs, certsReady, track
         {brioCerts.length === 0 ? <p className="text-sm text-white/45 border border-dashed border-white/10 p-5">Nenhum ainda. Estude com IA, use o modo Avaliar e peça “Avaliar meu domínio”, ou conclua e avalie um projeto.</p> : (
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {brioCerts.map((e) => { const m = MASTERY[masteryFromLevel(e.level)]; return (
-              <a key={e.id} href={`/certificado/${e.id}`} target="_blank" rel="noopener" className="group relative border border-[#3a0000] bg-[#0a0606] p-4 hover:border-[#ffb21e66] transition-colors">
-                <span className="absolute inset-1.5 border border-[#ffb21e1a] pointer-events-none" />
-                <p className="label !text-[9px] !text-[#ffb21e]">{e.kind === "projeto" ? "Projeto aplicado" : "Domínio"} · {br(e.date)}</p>
+              <a key={e.id} href={`/certificado/${e.id}`} target="_blank" rel="noopener" className="group relative border border-[#3b2470] bg-[#0a0606] p-4 hover:border-[#8B5CF666] transition-colors">
+                <span className="absolute inset-1.5 border border-[#8B5CF61a] pointer-events-none" />
+                <p className="label !text-[9px] !text-[#8B5CF6]">{e.kind === "projeto" ? "Projeto aplicado" : "Domínio"} · {br(e.date)}</p>
                 <p className="font-display text-2xl mt-2 leading-tight">{e.topic}</p>
                 <p className="text-[12px] mt-2" style={{ color: m.color }}>{m.label} · nível {e.level}/5{e.score != null ? ` · ${e.score}/100` : ""}</p>
                 <p className="text-[11px] text-white/45 mt-3 group-hover:text-white">Abrir certificado →</p>
@@ -74,16 +74,16 @@ export function Achievements({ achievements, brioCerts, certs, certsReady, track
           <div className="mr-auto"><p className="label">Meus certificados</p><p className="text-[12.5px] text-white/50 mt-1">Cursos, faculdade, idiomas, eventos e certificações, com arquivo e link de validação.</p></div>
           <button className="btn btn-accent inline-flex items-center gap-1.5" disabled={!certsReady} onClick={() => setEdit("new")}><Ico d={HI.plus} size={14} />Indexar certificado</button>
         </div>
-        {!certsReady ? <p className="hunt-card p-5 text-sm">Rode a migração <code className="text-[#ffb21e]">20261122000000_certificados.sql</code> no Supabase.</p> : <>
+        {!certsReady ? <p className="hunt-card p-5 text-sm">Rode a migração <code className="text-[#8B5CF6]">20261122000000_certificados.sql</code> no Supabase.</p> : <>
           {certs.length > 0 && <div className="grid sm:grid-cols-[1fr_auto] gap-2 mb-3">
             <input className="field" placeholder="Buscar por nome, instituição ou habilidade" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar certificados" />
             <select className="field" value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Tipo"><option value="todos">Todos</option>{Object.entries(KIND).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
           </div>}
           {list.length === 0 ? <p className="text-sm text-white/45 border border-dashed border-white/10 p-5">{certs.length ? "Nada encontrado." : "Nenhum certificado indexado ainda."}</p> : (
-            <ul className="divide-y divide-white/[.06] border border-white/[.06] rounded-[8px] overflow-hidden">
+            <ul className="divide-y divide-white/[.06] border border-white/[.06] rounded-[18px] overflow-hidden">
               {list.map((c) => (
-                <li key={c.id} className="bg-[#080808] flex flex-wrap sm:flex-nowrap items-center gap-3 px-4 py-3">
-                  <span className="h-10 w-10 shrink-0 grid place-items-center border border-white/10 text-[#ffb21e]"><Ico d={HI.book} size={18} /></span>
+                <li key={c.id} className="bg-[#211830]/55 backdrop-blur-xl flex flex-wrap sm:flex-nowrap items-center gap-3 px-4 py-3">
+                  <span className="h-10 w-10 shrink-0 grid place-items-center border border-white/10 text-[#8B5CF6]"><Ico d={HI.book} size={18} /></span>
                   <button className="min-w-0 flex-1 text-left" onClick={() => setEdit(c)}>
                     <span className="block font-medium truncate">{c.title}</span>
                     <span className="block text-[11.5px] font-mono text-white/45 truncate">{KIND[c.kind]}{c.issuer ? ` · ${c.issuer}` : ""}{c.issued_at ? ` · ${br(c.issued_at)}` : ""}{c.hours ? ` · ${c.hours} h` : ""}{c.expires_at && c.expires_at < today ? " · vencido" : ""}</span>

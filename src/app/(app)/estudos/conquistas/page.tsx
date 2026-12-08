@@ -1,4 +1,3 @@
-import { StudyNav } from "@/components/study/nav";
 import { Achievements } from "@/components/study/achievements";
 import { createClient } from "@/lib/supabase/server";
 import { learningAchievements } from "@/lib/learning";
@@ -26,7 +25,6 @@ export default async function Page() {
   const brioCerts = evd.filter((e) => (e.kind === "avaliacao" || e.kind === "projeto") && Number(e.level) >= 4);
   return (
     <>
-      <StudyNav current="/estudos/conquistas" />
       <Achievements achievements={achievements} brioCerts={brioCerts} certs={cl.map((c) => ({ ...c, file_url: signed.find((x) => x.path === c.file_path)?.signedUrl ?? null }))} certsReady={!certs.error} tracks={tracks.data ?? []} />
     </>
   );

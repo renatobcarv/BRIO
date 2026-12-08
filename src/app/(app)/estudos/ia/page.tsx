@@ -1,4 +1,3 @@
-import { StudyNav } from "@/components/study/nav";
 import { AiHome } from "@/components/study/ai-home";
 import { createClient } from "@/lib/supabase/server";
 import { providerStatus } from "@/lib/ai/providers";
@@ -15,7 +14,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   ]);
   return (
     <>
-      <StudyNav current="/estudos/ia" />
       <AiHome ready={!s.error} sessions={s.data ?? []} tracks={tracks.data ?? []} projects={projects.error ? [] : projects.data ?? []}
         providers={providerStatus()} preset={{ track_id: sp.track ?? null, item_id: sp.item ?? null, project_id: sp.project ?? null, subject: sp.t ?? "" }} />
     </>

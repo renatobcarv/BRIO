@@ -1,4 +1,3 @@
-import { StudyNav } from "@/components/study/nav";
 import { Lab } from "@/components/study/lab";
 import { createClient } from "@/lib/supabase/server";
 
@@ -13,7 +12,6 @@ export default async function Page() {
   ]);
   return (
     <>
-      <StudyNav current="/estudos/lab" />
       <Lab ready={!p.error} projects={p.data ?? []} tracks={t.data ?? []} evidence={ev.error ? [] : ev.data ?? []} />
     </>
   );

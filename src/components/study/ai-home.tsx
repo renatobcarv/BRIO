@@ -32,18 +32,18 @@ export function AiHome({ ready, sessions, tracks, projects, providers, preset }:
     router.push(`/estudos/ia/${r.id}`);
   });
 
-  if (!ready) return <p className="hunt-card p-5 text-sm">Rode a migração <code className="text-[#ffb21e]">supabase/migrations/20261121000000_estudar_ia.sql</code> no Supabase para ativar o Estudar com IA.</p>;
+  if (!ready) return <p className="hunt-card p-5 text-sm">Rode a migração <code className="text-[#8B5CF6]">supabase/migrations/20261121000000_estudar_ia.sql</code> no Supabase para ativar o Estudar com IA.</p>;
   const active = sessions.filter((s) => s.status === "ativa"), closed = sessions.filter((s) => s.status !== "ativa");
 
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,.85fr)] items-start">
       <section className="hunt-card relative p-5">
-        <span aria-hidden className="absolute left-0 top-0 bottom-0 w-[2px] bg-[#ffb21e]" style={{ boxShadow: "0 0 18px #ffb21e" }} />
+        <span aria-hidden className="absolute left-0 top-0 bottom-0 w-[2px] bg-[#8B5CF6]" style={{ boxShadow: "0 0 18px #8B5CF6" }} />
         <p className="label flex items-center gap-1.5"><Ico d={HI.bolt} size={13} />Nova sessão</p>
-        <h1 className="font-display text-4xl mt-2">O que você quer aprender<span className="text-[#ffb21e]">?</span></h1>
+        <h1 className="font-display text-4xl mt-2">O que você quer aprender<span className="text-[#8B5CF6]">?</span></h1>
         <div className="flex flex-wrap gap-1.5 mt-4" role="group" aria-label="Pontos de partida">
           {([["Aprender do zero", "Quero aprender do zero: ", "ensinar"], ["Preparar para prova", "Tenho prova sobre: . Quero revisar e treinar questões.", "praticar"], ["Revisar matéria", "Quero revisar o que já estudei sobre: ", "revisar"], ["Entender um texto", "Me ajude a entender este texto (vou colar a seguir): ", "investigar"], ["Resolver um problema", "Estou travado neste problema: ", "socratico"], ["Projeto prático", "Quero construir um projeto para aplicar: ", "construir"], ["Testar meu nível", "Avalie meu nível em: ", "avaliar"]] as const).map(([l, t, m]) => (
-            <button key={l} type="button" className={`min-h-9 px-3 border text-[12px] ${f.mode === m && f.text.startsWith(t.slice(0, 12)) ? "border-[#ffb21e] text-white" : "border-white/10 text-white/65 hover:text-white"}`} onClick={() => setF({ ...f, text: t, mode: m })}>{l}</button>))}
+            <button key={l} type="button" className={`min-h-9 px-3 border text-[12px] ${f.mode === m && f.text.startsWith(t.slice(0, 12)) ? "border-[#8B5CF6] text-white" : "border-white/10 text-white/65 hover:text-white"}`} onClick={() => setF({ ...f, text: t, mode: m })}>{l}</button>))}
         </div>
         <textarea className="field mt-3 !min-h-28 py-3 text-[15px] leading-relaxed" placeholder="Ex.: quero entender recursão de verdade, sei o básico de JavaScript e travo quando a função chama ela mesma."
           value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} aria-label="O que você quer aprender" />
@@ -52,7 +52,7 @@ export function AiHome({ ready, sessions, tracks, projects, providers, preset }:
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-white/[.06] border border-white/[.06]">
           {(Object.keys(MODES) as Mode[]).map((m) => (
             <button key={m} type="button" aria-pressed={f.mode === m} onClick={() => setF({ ...f, mode: m })}
-              className={`text-left px-3 py-2.5 transition-colors ${f.mode === m ? "bg-[#140303]" : "bg-[#080808] hover:bg-[#0e0e0e]"}`}>
+              className={`text-left px-3 py-2.5 transition-colors ${f.mode === m ? "bg-[#2a1650]" : "bg-[#211830]/55 backdrop-blur-xl hover:bg-[#211830]/70 backdrop-blur-xl"}`}>
               <span className={`block text-[13px] font-semibold ${f.mode === m ? "text-white" : "text-white/75"}`}>{MODES[m].label}</span>
               <span className="block text-[10.5px] text-white/45 leading-tight mt-0.5">{MODES[m].short}</span>
             </button>))}
@@ -74,7 +74,7 @@ export function AiHome({ ready, sessions, tracks, projects, providers, preset }:
             {providers.map((p) => (
               <button key={p.id} type="button" role="radio" aria-checked={f.provider === p.id} disabled={!p.ready} title={p.ready ? p.model : "Chave não configurada"}
                 onClick={() => setF({ ...f, provider: p.id as "claude" | "gemini" })}
-                className={`px-3 min-h-11 text-[12px] uppercase tracking-[.12em] ${f.provider === p.id ? "bg-[#140303] text-white" : "bg-[#080808] text-white/55"} disabled:opacity-35`}>{p.label}</button>))}
+                className={`px-3 min-h-11 text-[12px] uppercase tracking-[.12em] ${f.provider === p.id ? "bg-[#2a1650] text-white" : "bg-[#211830]/55 backdrop-blur-xl text-white/55"} disabled:opacity-35`}>{p.label}</button>))}
           </div>
           <button className="btn btn-accent flex-1 min-w-[180px]" disabled={pending || noAi || (!f.text.trim() && !f.subject.trim())} onClick={go}>{pending ? "Abrindo…" : "Começar a estudar →"}</button>
         </div>
@@ -93,10 +93,10 @@ export function AiHome({ ready, sessions, tracks, projects, providers, preset }:
 
 function List({ items, onDelete }: { items: S[]; onDelete: (id: string) => void }) {
   return (
-    <ul className="divide-y divide-white/[.06] border border-white/[.06] rounded-[8px] overflow-hidden">
+    <ul className="divide-y divide-white/[.06] border border-white/[.06] rounded-[18px] overflow-hidden">
       {items.map((s) => (
-        <li key={s.id} className="flex items-stretch bg-[#080808]">
-          <Link href={`/estudos/ia/${s.id}`} className="flex-1 min-w-0 px-4 py-3 hover:bg-[#0e0e0e]">
+        <li key={s.id} className="flex items-stretch bg-[#211830]/55 backdrop-blur-xl">
+          <Link href={`/estudos/ia/${s.id}`} className="flex-1 min-w-0 px-4 py-3 hover:bg-[#211830]/70 backdrop-blur-xl">
             <span className="block font-medium truncate">{s.title}</span>
             <span className="block text-[11px] font-mono text-white/45 mt-0.5 truncate">{MODES[s.mode as Mode]?.label ?? s.mode} · {s.provider} · {new Date(s.updated_at).toLocaleDateString("pt-BR")}{s.stage ? ` · ${s.stage}` : ""}</span>
           </Link>
