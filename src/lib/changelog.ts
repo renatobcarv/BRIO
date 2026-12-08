@@ -17,6 +17,8 @@ export const UPDATES: Update[] = [
     "Sessões antigas buscam imagens sozinhas ao abrir.",
     "Imagens anotadas na margem dos artigos, alternando lados, além da mesa de colagem.",
     "Citações como [s2] viraram etiquetas clicáveis da fonte, nada de código no meio do texto.",
+    "Citações escritas entre parênteses, como (s6, s12), também viram etiquetas da fonte.",
+    "Fora diagramas traduzidos com texto em chinês, árabe, russo etc. dentro da imagem.",
     "Cada imagem aparece uma vez só: nada de repetir a mesma figura em todos os artigos.",
     "Barras de cima e de baixo sólidas: os botões não ficam mais sobre a trilha e o texto não vaza por trás.",
   ] },

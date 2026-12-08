@@ -5,7 +5,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { todayISO } from "@/lib/date";
 import { aiJSON } from "@/lib/ai/providers";
-import { firstStep, dueAfter, knowledgeScore, nextStep, sanitizePlan, xpFor, CollageImg, THEMES, type Assessment, type Plan, type Source, type Status } from "@/lib/noema";
+import { FOREIGN, firstStep, dueAfter, knowledgeScore, nextStep, sanitizePlan, xpFor, CollageImg, THEMES, type Assessment, type Plan, type Source, type Status } from "@/lib/noema";
 
 const err = (e: { message: string } | null) => (e ? (/relation|does not exist|schema cache/i.test(e.message) ? "Rode a migração 20261209000000_noema.sql no Supabase." : e.message) : null);
 // Política da Wikimedia: User-Agent identificável com um contato (URL do app).
@@ -83,7 +83,7 @@ const LATIN = /^[\p{Script=Latin}\p{N}\p{P}\p{S}\s]+$/u;
 const toImg = (title: string, ii?: II, caption?: string): CollageImg | null => {
   const m = ii?.extmetadata ?? {}, lic = strip(m.LicenseShortName?.value), desc = strip(m.ImageDescription?.value);
   const cap = (caption || desc).trim();
-  if (!ii?.thumburl || !/jpe?g|png|webp|gif|svg/.test(ii.mime ?? "") || !lic || (cap && !LATIN.test(cap)) || BLOCKED.test(`${title} ${desc} ${caption ?? ""} ${strip(m.Categories?.value)}`)) return null;
+  if (!ii?.thumburl || FOREIGN.test(`${title} ${caption ?? ""} ${desc}`) || !/jpe?g|png|webp|gif|svg/.test(ii.mime ?? "") || !lic || (cap && !LATIN.test(cap)) || BLOCKED.test(`${title} ${desc} ${caption ?? ""} ${strip(m.Categories?.value)}`)) return null;
   const c = CollageImg.safeParse({ src: ii.thumburl, caption: (caption || desc).slice(0, 200) || title.replace(/^(File|Arquivo):|\.[a-z]+$/gi, "").replace(/_/g, " "), credit: strip(m.Artist?.value).slice(0, 120) || "Wikimedia Commons", license: lic.slice(0, 60), page: ii.descriptionurl ?? "https://commons.wikimedia.org", w: ii.thumbwidth, h: ii.thumbheight });
   return c.success ? c.data : null;
 };
@@ -200,7 +200,7 @@ Estrutura densa: 1 hero, 5–8 article (cada um com 2–3 parágrafos substancia
 Tema de programação ou tecnologia: inclua 1–2 blocos "code" (title, language, code curto e correto, explanation). Só use "data" (title, unit, items com label e value numérico, note, sourceIds) quando houver números REAIS nas fontes; nunca invente dados.
 Se houver fonte "m1" (material do estudante), priorize-a e cite-a.
 Dê "imageQuery": 2–4 palavras em inglês que achariam diagramas ou ilustrações didáticas do tema.
-Nunca escreva ids de fonte como "[s2]" dentro do texto; use apenas o campo sourceIds.
+Nunca escreva ids de fonte como "[s2]" ou "(s6, s12)" dentro do texto; use apenas o campo sourceIds.
 Classifique "theme" em: ${Object.keys(THEMES).join(", ")}.
 Conceitos: 3–8, ids curtos ("c1"...), peso 1–5 pela importância; objetivos verificáveis. Diagrama: links como [índiceOrigem, índiceDestino, "rótulo"].`;
   const user = `Tema: ${d.topic}\nObjetivo do estudante: ${d.goal || "compreender o essencial e saber explicar"}\nFontes:\n${sources.map((s) => `[${s.id}] ${s.title} (${s.authors}, ${s.year ?? "s/d"}; ${s.kind}${s.venue ? `; ${s.venue}` : ""})\nResumo: ${s.excerpt ?? "(sem resumo)"}`).join("\n\n")}`;

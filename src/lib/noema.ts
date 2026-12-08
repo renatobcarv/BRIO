@@ -12,6 +12,8 @@ export type Source = { id: string; kind: "artigo" | "enciclopedia" | "preprint" 
   pdf?: string | null };
 
 /** Direção visual por assunto (seção 05): muda o tom da colagem e dos ornamentos. */
+/** Versões traduzidas de diagramas (o texto DENTRO da imagem fica em outra língua) e nomes de arquivo em outro alfabeto. */
+export const FOREIGN = /\b(cantonese|chinese|mandarin|japanese|korean|arabic|persian|russian|ukrainian|hebrew|hindi|thai|greek|catalan|german|french|italian|spanish|polish|dutch|turkish) (version|translation|language)|version of file|[\u0400-\u04ff\u0590-\u06ff\u0e00-\u0e7f\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/i;
 export const THEMES = {
   ciencias: { label: "Ciências", art: "gravuras e diagramas científicos" }, saude: { label: "Saúde e mente", art: "gravuras anatômicas" },
   tecnologia: { label: "Tecnologia", art: "diagramas e código" }, historia: { label: "História", art: "documentos e mapas antigos" },
@@ -54,7 +56,7 @@ export function sanitizePlan(raw: unknown, sources: Source[]): Plan | null {
     .filter((b) => (b.type === "evidence" || b.type === "research" || b.type === "data" ? b.sourceIds.length > 0 : true)) // dado sem fonte = dado inventado
     .map((b) => (b.type === "diagram" ? { ...b, links: b.links.filter(([a, c]) => a >= 0 && c >= 0 && a < b.nodes.length && c < b.nodes.length) } : b));
   // A IA às vezes escreve "[s2]" no meio do texto: vira citação de verdade (sourceIds) e sai do texto.
-  const tok = /\s?\[((?:[swm]\d+)(?:\s*,\s*[swm]\d+)*)\]/g;
+  const tok = /\s?[\[(]((?:[swm]\d+)(?:\s*[,;]\s*[swm]\d+)*)[\])]/g;
   const fix = (b: Block): Block => {
     if (b.type !== "article") return b;
     const found = new Set(b.sourceIds);

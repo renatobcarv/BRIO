@@ -1,7 +1,7 @@
 "use client";
 import { Fragment, useRef } from "react";
 import { Collage } from "./collage";
-import type { Block, CollageImg, Source } from "@/lib/noema";
+import { FOREIGN, type Block, type CollageImg, type Source } from "@/lib/noema";
 import { Kinetic, Reveal } from "./stage";
 
 const KIND: Record<Source["kind"], string> = { artigo: "Estudo", revisao: "Revisão", preprint: "Preprint", enciclopedia: "Enciclopédia", material: "Seu material" };
@@ -76,7 +76,7 @@ function CodeBlock({ b }: { b: Extract<Block, { type: "code" }> }) {
 
 /** Texto com citações "[s2]" escritas pela IA: viram etiquetas de fonte clicáveis em vez de colchetes soltos. */
 function Inline({ text, sources }: { text: string; sources: Source[] }) {
-  const parts = text.split(/\s?\[((?:[swm]\d+)(?:\s*,\s*[swm]\d+)*)\]/g);
+  const parts = text.split(/\s?[\[(]((?:[swm]\d+)(?:\s*[,;]\s*[swm]\d+)*)[\])]/g);
   return <>{parts.map((x, k) => (k % 2 ? <Cite key={k} ids={x.split(/\s*,\s*/)} sources={sources} /> : x))}</>;
 }
 
@@ -127,7 +127,7 @@ function Diagram({ b }: { b: Extract<Block, { type: "diagram" }> }) {
 export function Editorial({ blocks, sources, intensity, collage = [] }: { blocks: Block[]; sources: Source[]; intensity: "immersive" | "balanced" | "focus"; collage?: CollageImg[] }) {
   const deco = intensity !== "focus", full = intensity === "immersive";
   // Mesa de colagem com as primeiras; as demais (ou as mesmas, se forem poucas) anotam as margens dos artigos.
-  const uniq = collage.filter((im, i, a) => a.findIndex((o) => o.src === im.src || o.caption.slice(0, 40).toLowerCase() === im.caption.slice(0, 40).toLowerCase()) === i);
+  const uniq = collage.filter((im) => !FOREIGN.test(`${im.caption} ${im.page}`)).filter((im, i, a) => a.findIndex((o) => o.src === im.src || o.caption.slice(0, 40).toLowerCase() === im.caption.slice(0, 40).toLowerCase()) === i);
   const board = uniq.slice(0, 6), margin = uniq.length > 6 ? uniq.slice(6) : uniq;
   let art = 0;
   return (
