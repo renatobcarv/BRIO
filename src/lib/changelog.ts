@@ -1,6 +1,11 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-08-consulta-nutri", date: "2026-12-08", title: "Perguntas da nutricionista revistas", items: [
+    "🥗 A Helena agora explica por que pergunta cada coisa: idade, altura, peso (de manhã, em jejum) e treinos por semana.",
+    "Refeições, orçamento e tempo de cozinha vêm com exemplos do que muda no cardápio.",
+    "Gostos, aversões e restrições com perguntas mais claras, incluindo escolhas como ser vegetariano.",
+  ] },
   { id: "2026-12-08-consulta", date: "2026-12-08", title: "Consulta do treinador revista", items: [
     "🐛 Corrigido: tocar de novo enquanto o treinador respondia repetia a pergunta e a resposta no chat.",
     "🐛 Corrigido: o prazo do peso objetivo (dieta) sobrescrevia a duração da campanha de treino.",

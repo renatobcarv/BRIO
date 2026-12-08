@@ -40,21 +40,21 @@ const Qs: Q[] = [
   { who: "treino", key: "stress", ask: "Como está a pressão do dia a dia: trabalho, família, contas?", why: "Estresse também gasta recuperação. Não é fraqueza, é fisiologia.", opts: [{ v: "baixo", l: "Tranquilo" }, { v: "medio", l: "Normal, com picos" }, { v: "alto", l: "Pesado quase todo dia" }] },
   { who: "treino", key: "injuries", ask: "Alguma dor ou lesão? Diga onde e em qual movimento dói.", why: "Ex.: “ombro direito no supino” me ajuda mais que “ombro”. Sem nada? É só pular.", input: "text", skip: true },
   { who: "treino", key: "weeks", ask: "Quanto tempo de campanha até a próxima reavaliação?", why: "Ao fim dela a gente refaz a consulta com seus números novos.", opts: [{ v: 8, l: "8 semanas", d: "1 ciclo e deload" }, { v: 12, l: "12 semanas", d: "2 ciclos: o padrão para ver diferença" }, { v: 16, l: "16 semanas", d: "3 ciclos com rodízio de exercícios" }] },
-  { who: "dieta", key: "dietGoal", ask: "Qual seu objetivo com a alimentação?", opts: [
+  { who: "dieta", key: "dietGoal", ask: "Se a dieta der certo, o que muda no espelho e na balança?", why: "Isso decide se você come abaixo, acima ou no seu gasto. Um objetivo por vez rende mais.", opts: [
     { v: "perder", l: "Emagrecer", d: "Perder gordura com déficit moderado e proteína alta" }, { v: "ganhar", l: "Ganhar músculo", d: "Superávit pequeno para crescer com pouca gordura" },
     { v: "recomp", l: "Shape estético", d: "Secar e definir mantendo (ou ganhando) músculo" }, { v: "manter", l: "Manter", d: "Comer para render e recuperar" }] },
-  { who: "dieta", key: "sex", ask: "Sexo biológico?", why: "Entra na fórmula do gasto calórico (Mifflin–St Jeor).", opts: [{ v: "m", l: "Masculino" }, { v: "f", l: "Feminino" }] },
-  { who: "dieta", key: "age", ask: "Idade?", input: "number", unit: "anos" },
-  { who: "dieta", key: "cm", ask: "Altura?", input: "number", unit: "cm" },
-  { who: "dieta", key: "kg", ask: "Peso atual?", input: "number", unit: "kg" },
-  { who: "dieta", key: "targetKg", skip: true, input: "number", unit: "kg", ask: "Qual o seu peso objetivo?", why: "Com ele eu calculo o déficit (ou superávit) pelo ritmo seguro: perder 0,5–1% do peso por semana, ganhar 0,25–0,5%." },
-  { who: "dieta", key: "dietWeeks", skip: true, input: "number", unit: "semanas", when: (a) => Number(a.targetKg) > 0, ask: "Em quantas semanas você quer chegar lá?", why: "Opcional. Se for rápido demais, eu seguro no ritmo seguro e te mostro o prazo real." },
-  { who: "dieta", key: "meals", ask: "Quantas refeições por dia combinam com sua rotina?", opts: [3, 4, 5, 6].map((n) => ({ v: n, l: `${n}` })) },
-  { who: "dieta", key: "likes", ask: "O que você gosta de comer?", input: "text", skip: true },
-  { who: "dieta", key: "dislikes", ask: "E o que não come de jeito nenhum?", input: "text", skip: true },
-  { who: "dieta", key: "restrictions", ask: "Alergia, intolerância ou restrição?", input: "text", skip: true },
-  { who: "dieta", key: "budget", ask: "Orçamento para comida?", opts: [{ v: "economico", l: "Econômico" }, { v: "normal", l: "Normal" }, { v: "livre", l: "Sem aperto" }] },
-  { who: "dieta", key: "cook", ask: "Quanto tempo para cozinhar?", opts: [{ v: "pouco", l: "Pouco" }, { v: "medio", l: "Médio" }, { v: "muito", l: "Bastante" }] },
+  { who: "dieta", key: "sex", ask: "Sexo biológico?", why: "Só entra na fórmula do gasto calórico (Mifflin–St Jeor): o corpo masculino e o feminino gastam diferente em repouso.", opts: [{ v: "m", l: "Masculino" }, { v: "f", l: "Feminino" }] },
+  { who: "dieta", key: "age", ask: "Quantos anos você tem?", why: "O gasto em repouso cai um pouco a cada década.", input: "number", unit: "anos" },
+  { who: "dieta", key: "cm", ask: "Qual a sua altura?", why: "Em centímetros. Ex.: 1,75 m = 175.", input: "number", unit: "cm" },
+  { who: "dieta", key: "kg", ask: "Quanto você pesa hoje?", why: "De preferência de manhã, em jejum, depois do banheiro. É o número mais estável do dia.", input: "number", unit: "kg" },
+  { who: "dieta", key: "targetKg", skip: true, input: "number", unit: "kg", ask: "Qual peso faria você se sentir bem?", why: "Opcional. Com ele eu calculo o déficit (ou superávit) pelo ritmo seguro: perder 0,5–1% do peso por semana, ganhar 0,25–0,5%." },
+  { who: "dieta", key: "dietWeeks", skip: true, input: "number", unit: "semanas", when: (a) => Number(a.targetKg) > 0, ask: "Tem uma data em mente? Em quantas semanas?", why: "Opcional. Se for rápido demais, eu seguro no ritmo seguro e te mostro o prazo real." },
+  { who: "dieta", key: "meals", ask: "Num dia normal, quantas vezes você consegue parar pra comer?", why: "O número de refeições quase não muda o resultado. O que importa é o total do dia e a proteína dividida entre elas, então escolha o que cabe na sua rotina.", opts: [{ v: 3, l: "3", d: "Café, almoço e jantar" }, { v: 4, l: "4", d: "Mais um lanche" }, { v: 5, l: "5", d: "Dois lanches" }, { v: 6, l: "6", d: "Comer de 3 em 3 horas" }] },
+  { who: "dieta", key: "likes", ask: "Quais comidas você comeria toda semana sem enjoar?", why: "Dieta boa é a que você aguenta seguir. Vou montar o cardápio em volta delas.", input: "text", skip: true },
+  { who: "dieta", key: "dislikes", ask: "E o que não desce de jeito nenhum?", why: "Fica fora do cardápio, sem discussão.", input: "text", skip: true },
+  { who: "dieta", key: "restrictions", ask: "Tem alergia, intolerância ou alguma comida que você não come por escolha?", why: "Ex.: lactose, glúten, frutos do mar, vegetariano. Respeito tudo e troco a fonte de proteína se precisar.", input: "text", skip: true },
+  { who: "dieta", key: "budget", ask: "Como está o orçamento pra comida no mês?", why: "Dá pra bater a meta de proteína em qualquer faixa. Muda só a fonte.", opts: [{ v: "economico", l: "Apertado", d: "Ovo, frango, feijão, arroz, aveia" }, { v: "normal", l: "Normal", d: "Inclui carne vermelha, iogurte, frutas variadas" }, { v: "livre", l: "Sem aperto", d: "Peixe, whey, castanhas e mais variedade" }] },
+  { who: "dieta", key: "cook", ask: "Quanto tempo você tem pra cozinhar?", why: "Se for pouco, monto receitas de marmita pra fazer uma vez e comer a semana toda.", opts: [{ v: "pouco", l: "Quase nenhum", d: "Marmita do domingo e coisas prontas" }, { v: "medio", l: "Uns 30 min por dia", d: "Receitas simples" }, { v: "muito", l: "Gosto de cozinhar", d: "Pode variar à vontade" }] },
 ];
 const WHO = {
   treino: { name: MESTRE.short, role: MESTRE.role, art: "/cards/mestre.webp", avatar: "/cards/mestre-avatar.webp", pos: "78% 20%", color: "#ffc369" },
@@ -63,7 +63,7 @@ const WHO = {
 const FIRST_DIET_STEP = Qs.findIndex((q) => q.who === "dieta");
 /** Conversa só da dieta (página Dieta): a Helena pergunta tudo, inclusive a rotina de treino. */
 const DIET_QS: Q[] = [
-  { who: "dieta", key: "trainDays", ask: "Quantos dias por semana você treina ou faz atividade física?", why: "Entra no seu gasto calórico.", opts: [0, 1, 2, 3, 4, 5, 6].map((n) => ({ v: n, l: n ? `${n} dia${n > 1 ? "s" : ""}` : "Nenhum" })) },
+  { who: "dieta", key: "trainDays", ask: "Quantos dias por semana você treina ou pratica esporte?", why: "Entra no seu gasto calórico. Conte só os dias com pelo menos 30 minutos de esforço.", opts: [0, 1, 2, 3, 4, 5, 6].map((n) => ({ v: n, l: n ? `${n} dia${n > 1 ? "s" : ""}` : "Nenhum" })) },
   ...Qs.filter((q) => q.who === "dieta"),
 ];
 type Msg = { id: number; from: "treino" | "dieta" | "me"; text: string };
