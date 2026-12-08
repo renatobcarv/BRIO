@@ -41,7 +41,7 @@ export type Concept = z.infer<typeof Concept>;
 /** Imagem do board de colagem: só de acervos abertos (Wikimedia), sempre com crédito e licença. */
 export const CollageImg = z.object({ src: z.string().url().regex(/^https:\/\/upload\.wikimedia\.org\//), caption: z.string().max(200), credit: z.string().max(120), license: z.string().max(60), page: z.string().url(), w: z.number().optional(), h: z.number().optional() });
 export type CollageImg = z.infer<typeof CollageImg>;
-export const Plan = z.object({ objectives: z.array(z.string().max(240)).min(2).max(6), concepts: z.array(Concept).min(3).max(8), blocks: z.array(Block).min(4).max(24), theme: z.enum(Object.keys(THEMES) as [Theme, ...Theme[]]).catch("geral").default("geral"), collage: z.array(CollageImg).max(12).default([]) });
+export const Plan = z.object({ objectives: z.array(z.string().max(240)).min(2).max(6), concepts: z.array(Concept).min(3).max(8), blocks: z.array(Block).min(4).max(24), theme: z.enum(Object.keys(THEMES) as [Theme, ...Theme[]]).catch("geral").default("geral"), imageQuery: z.string().max(80).optional().catch(undefined), collage: z.array(CollageImg).max(12).default([]) });
 export type Plan = z.infer<typeof Plan>;
 
 /** Remove citações a fontes inexistentes e blocos que ficaram sem fonte quando ela é obrigatória (RB02). */
@@ -53,7 +53,15 @@ export function sanitizePlan(raw: unknown, sources: Source[]): Plan | null {
     .map((b) => ("sourceIds" in b ? { ...b, sourceIds: b.sourceIds.filter((i) => ids.has(i)) } : b) as Block)
     .filter((b) => (b.type === "evidence" || b.type === "research" || b.type === "data" ? b.sourceIds.length > 0 : true)) // dado sem fonte = dado inventado
     .map((b) => (b.type === "diagram" ? { ...b, links: b.links.filter(([a, c]) => a >= 0 && c >= 0 && a < b.nodes.length && c < b.nodes.length) } : b));
-  const p = Plan.safeParse({ ...r, blocks });
+  // A IA às vezes escreve "[s2]" no meio do texto: vira citação de verdade (sourceIds) e sai do texto.
+  const tok = /\s?\[((?:[swm]\d+)(?:\s*,\s*[swm]\d+)*)\]/g;
+  const fix = (b: Block): Block => {
+    if (b.type !== "article") return b;
+    const found = new Set(b.sourceIds);
+    const paragraphs = b.paragraphs.map((p) => p.replace(tok, (_, ids: string) => { ids.split(/\s*,\s*/).forEach((i) => ids && found.add(i)); return ""; }));
+    return { ...b, paragraphs, sourceIds: [...found].filter((i) => ids.has(i)).slice(0, 6) };
+  };
+  const p = Plan.safeParse({ ...r, blocks: blocks.map(fix) });
   return p.success ? p.data : null;
 }
 

@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { assessRecall, contestCorrection, saveCheckpoint, submitAnswers, type Report } from "@/app/(app)/estudos/noema/actions";
+import { assessRecall, contestCorrection, fillCollage, saveCheckpoint, submitAnswers, type Report } from "@/app/(app)/estudos/noema/actions";
 import { clockNow, clockPause, clockResume, grade, LEVELS, RUBRIC, RUBRIC_LABEL, STATUS_LABEL, toMarkdown, type Assessment, type Clock, type Plan, type Source, type Stage, type Status } from "@/lib/noema";
 import { Cite, Editorial } from "./editorial";
 import { useSpeech, useTTS } from "./speech";
@@ -34,6 +34,9 @@ export function NoemaSession({ row }: { row: NoemaRow }) {
   const [draft, setDraft] = useState(row.checkpoint.draft ?? row.transcript ?? ""), [hideTimer, setHideTimer] = useState(false), [typing, setTyping] = useState(false);
   const [qi, setQi] = useState(0), [answers, setAnswers] = useState<string[]>([]);
   const host = useRef<HTMLDivElement>(null);
+  // Sessões sem imagens (antigas, ou tema sem artigo na Wikipédia) buscam a colagem ao abrir.
+  const [images, setImages] = useState(row.plan.collage ?? []);
+  useEffect(() => { if (row.intensity !== "focus" && images.length < 4) fillCollage(row.id).then((r) => r.collage?.length && setImages(r.collage)); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [row.id]);
   const go = (s: Stage, extra: { draft?: string } = {}) => { setStage(s); setErr(""); saveCheckpoint(row.id, { stage: s, elapsedMs: study.ms, recallMs: recallClock.ms, ...extra }); document.querySelector("[data-noema-scroll]")?.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" }); };
 
   // Salva o progresso a cada 20 s e ao sair da página.
@@ -53,7 +56,7 @@ export function NoemaSession({ row }: { row: NoemaRow }) {
     <>
     <div ref={host} className="relative min-h-[100dvh]">
       {/* Barra superior discreta */}
-      <div className="sticky top-0 z-30 flex items-center gap-3 border-b border-[var(--nv-moon)]/10 bg-[var(--nv-void)]/70 py-2.5 pl-4 pr-28 backdrop-blur-xl">
+      <div className="sticky top-0 z-30 flex min-h-[68px] items-center gap-3 border-b border-[var(--nv-moon)]/10 bg-[var(--nv-void)]/85 py-2.5 pl-4 pr-32 backdrop-blur-xl">
         <Link href="/estudos/noema" className="font-[family-name:var(--nf-display)] text-[15px] font-bold tracking-tight">NOEMA<span className="text-[var(--nv-violet)]">.</span></Link>
         <ol className="hidden flex-1 items-center justify-center gap-1 md:flex" aria-label="Etapas">{STEPS.map(([k, l], i) => { const on = k === stage, done = STEPS.findIndex((s) => s[0] === stage) > i; return <li key={k} aria-current={on ? "step" : undefined} className={`rounded-full px-3 py-1 font-[family-name:var(--nf-mono)] text-[10.5px] uppercase tracking-[.12em] ${on ? "bg-[var(--nv-violet)] text-white" : done ? "text-[var(--nv-lav)]" : "text-[var(--nv-ivory)]/35"}`}>{l}</li>; })}</ol>
         <span className="flex-1 md:hidden" />
@@ -76,8 +79,8 @@ export function NoemaSession({ row }: { row: NoemaRow }) {
 
           {stage === "immersion" && (
             <>
-              <Editorial blocks={row.plan.blocks} sources={row.sources} intensity={row.intensity} collage={row.plan.collage ?? []} />
-              <div className="nv-glass nv-refract sticky bottom-4 z-20 mt-16 flex flex-wrap items-center justify-center gap-3 rounded-full p-2 md:mx-auto md:w-fit">
+              <Editorial blocks={row.plan.blocks} sources={row.sources} intensity={row.intensity} collage={images} />
+              <div className="sticky bottom-4 z-20 mt-16 flex flex-wrap items-center justify-center gap-3 rounded-full border border-[var(--nv-moon)]/15 bg-[#1a1326]/95 p-2 shadow-[0_20px_60px_-10px_rgba(0,0,0,.9),0_0_40px_-12px_#8B5CF6] backdrop-blur-xl md:mx-auto md:w-fit">
                 <Btn kind="ghost" onClick={() => (study.running ? study.pause() : study.start())}>{study.running ? "Pausar" : "Retomar"}</Btn>
                 <Btn onClick={() => go("recall")}>Estou pronto para explicar →</Btn>
               </div>

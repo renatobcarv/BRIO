@@ -68,7 +68,7 @@ const LATIN = /^[\p{Script=Latin}\p{N}\p{P}\p{S}\s]+$/u;
 const toImg = (title: string, ii?: II, caption?: string): CollageImg | null => {
   const m = ii?.extmetadata ?? {}, lic = strip(m.LicenseShortName?.value), desc = strip(m.ImageDescription?.value);
   const cap = (caption || desc).trim();
-  if (!ii?.thumburl || !/jpe?g|png|webp/.test(ii.mime ?? "") || !lic || (cap && !LATIN.test(cap)) || BLOCKED.test(`${title} ${desc} ${caption ?? ""} ${strip(m.Categories?.value)}`)) return null;
+  if (!ii?.thumburl || !/jpe?g|png|webp|gif/.test(ii.mime ?? "") || !lic || (cap && !LATIN.test(cap)) || BLOCKED.test(`${title} ${desc} ${caption ?? ""} ${strip(m.Categories?.value)}`)) return null;
   const c = CollageImg.safeParse({ src: ii.thumburl, caption: (caption || desc).slice(0, 200) || title.replace(/^(File|Arquivo):|\.[a-z]+$/gi, "").replace(/_/g, " "), credit: strip(m.Artist?.value).slice(0, 120) || "Wikimedia Commons", license: lic.slice(0, 60), page: ii.descriptionurl ?? "https://commons.wikimedia.org", w: ii.thumbwidth, h: ii.thumbheight });
   return c.success ? c.data : null;
 };
@@ -77,12 +77,21 @@ const toImg = (title: string, ii?: II, caption?: string): CollageImg | null => {
  * Board de colagem: primeiro as imagens dos próprios artigos da Wikipédia (en e pt), que são as mais relevantes;
  * depois completa com busca no Commons pelo título em inglês. Só imagens com licença e crédito.
  */
-async function collage(pt?: string, en?: string): Promise<CollageImg[]> {
+/** Acha o artigo da Wikipédia em inglês que melhor cobre um termo (ex.: "retrieval practice" → "Testing effect"). */
+async function enArticles(q: string) {
+  const r = await getJSON<{ query?: { search?: { title: string }[] } }>(`https://en.wikipedia.org/w/api.php?action=query&format=json&list=search&srlimit=3&srsearch=${encodeURIComponent(q)}`);
+  return (r?.query?.search ?? []).map((x) => x.title);
+}
+
+async function collage(pt?: string, en?: string, query?: string): Promise<CollageImg[]> {
+  // Sem artigo próprio: junta as imagens dos 3 artigos em inglês mais próximos do termo.
+  const extra = !pt && !en && query ? await enArticles(query) : [];
+  if (extra.length) en = extra[0];
   type ML = { items?: { title: string; type: string; caption?: { text?: string } }[] };
   // Português primeiro (legendas no nosso idioma), depois inglês.
   const lists = await Promise.all([
     pt ? getJSON<ML>(`https://pt.wikipedia.org/api/rest_v1/page/media-list/${encodeURIComponent(pt.replace(/ /g, "_"))}`) : null,
-    en ? getJSON<ML>(`https://en.wikipedia.org/api/rest_v1/page/media-list/${encodeURIComponent(en.replace(/ /g, "_"))}`) : null,
+    ...[en, ...extra.slice(1)].filter(Boolean).map((t) => getJSON<ML>(`https://en.wikipedia.org/api/rest_v1/page/media-list/${encodeURIComponent(t!.replace(/ /g, "_"))}`)),
   ]);
   const files = new Map<string, string | undefined>();
   for (const l of lists) for (const it of l?.items ?? []) if (it.type === "image" && it.caption?.text && !/\.svg$/i.test(it.title)) {
@@ -91,7 +100,7 @@ async function collage(pt?: string, en?: string): Promise<CollageImg[]> {
     if (!files.has(key)) files.set(key, it.caption.text);
   }
   const out: CollageImg[] = [], seen = new Set<string>();
-  const push = (x: CollageImg | null) => { if (x && !seen.has(x.src) && out.length < 9) { seen.add(x.src); out.push(x); } };
+  const push = (x: CollageImg | null) => { if (x && !seen.has(x.src) && out.length < 12) { seen.add(x.src); out.push(x); } };
   const titles = [...files.keys()].slice(0, 20);
   if (titles.length) {
     const r = await getJSON<CQ>(`https://commons.wikimedia.org/w/api.php?action=query&format=json&titles=${encodeURIComponent(titles.join("|"))}&${II_PROPS}`);
@@ -99,9 +108,10 @@ async function collage(pt?: string, en?: string): Promise<CollageImg[]> {
     for (const t of titles) push(toImg(t, byTitle.get(t), files.get(t)));
   }
   // Reserva: busca no Commons só com o título em inglês (busca em português traz muito ruído).
-  const q = en;
-  if (out.length < 4 && q) {
-    const r = await getJSON<CQ>(`https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=20&gsrsearch=${encodeURIComponent(`"${q}" filetype:bitmap`)}&${II_PROPS}`);
+  const q = en ?? query;
+  if (out.length < 6 && q) {
+    const find = (term: string) => getJSON<CQ>(`https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=20&gsrsearch=${encodeURIComponent(`${term} filetype:bitmap`)}&${II_PROPS}`);
+    const r = await find(`"${q}"`); // só frase exata: busca solta no acervo traz muito ruído
     // Commons é multilíngue: na reserva, só legendas que parecem português ou inglês.
     const PTEN = /\b(the|of|and|with|for|from|is|are|o|os|as|de|do|da|dos|das|em|um|uma|com|para|que)\b/i, OTHER = /\b(der|die|das|und|van|het|een|się|és|est|et|del|los|las|el|il|della)\b/i;
     for (const p of Object.values(r?.query?.pages ?? {}).sort((a, b) => (a.index ?? 0) - (b.index ?? 0))) {
@@ -112,11 +122,33 @@ async function collage(pt?: string, en?: string): Promise<CollageImg[]> {
   return out;
 }
 
+const dedupe = (l: CollageImg[]) => l.filter((x, i) => l.findIndex((y) => y.src === x.src) === i).slice(0, 12);
+
+/** Sessões sem colagem (antigas ou sem artigo na Wikipédia): busca as imagens ao abrir e salva no plano. */
+export async function fillCollage(id: string): Promise<{ collage?: CollageImg[] }> {
+  const sb = await createClient();
+  const { data: s } = await sb.from("noema_sessions").select("topic,plan,intensity").eq("id", id).maybeSingle();
+  if (!s || s.intensity === "focus") return {};
+  const plan = s.plan as Plan;
+  if ((plan.collage ?? []).length >= 4) return { collage: plan.collage };
+  const t = await research(s.topic).catch(() => null);
+  let images = await collage(t?.pt, t?.en);
+  if (images.length < 6) {
+    // Sessão antiga sem termo em inglês: pede à IA só o termo de busca (chamada curta).
+    let q = plan.imageQuery || t?.en;
+    if (!q) { const o = await aiJSON<{ q: string }>(null, "Traduza o tema para 2–4 palavras em inglês que achariam diagramas didáticos dele no Wikimedia Commons. Só o termo.", s.topic, { type: "object", required: ["q"], properties: { q: { type: "string" } } }); q = "error" in (o as object) ? undefined : String((o as { q: string }).q).slice(0, 80); }
+    if (q) images = dedupe([...images, ...(await collage(undefined, undefined, q))]);
+  }
+  if (images.length) await sb.from("noema_sessions").update({ plan: { ...plan, collage: images } }).eq("id", id);
+  return { collage: images };
+}
+
 const PLAN_SCHEMA = {
   type: "object", required: ["objectives", "concepts", "blocks"],
   properties: {
     objectives: { type: "array", items: { type: "string" } },
     theme: { type: "string", enum: Object.keys(THEMES) },
+    imageQuery: { type: "string", description: "2–4 palavras EM INGLÊS para buscar imagens didáticas do tema no Wikimedia Commons (ex.: \"retrieval practice memory\", \"photosynthesis diagram\")" },
     concepts: { type: "array", items: { type: "object", required: ["id", "name", "objective", "weight"], properties: { id: { type: "string" }, name: { type: "string" }, objective: { type: "string" }, weight: { type: "number" } } } },
     blocks: { type: "array", items: { type: "object", required: ["type"], properties: {
       type: { type: "string", enum: ["hero", "article", "concept", "evidence", "research", "timeline", "comparison", "diagram", "reflection", "code", "data"] },
@@ -147,6 +179,8 @@ Escreva em português claro, com mecanismos, causas e exemplos. Sem HTML, sem ma
 Estrutura: 1 hero, 3–6 article, 2–4 concept, 1–3 evidence, 1 research (com todos os ids relevantes), opcionalmente timeline/comparison/diagram, e 1 reflection final.
 Tema de programação ou tecnologia: inclua 1–2 blocos "code" (title, language, code curto e correto, explanation). Só use "data" (title, unit, items com label e value numérico, note, sourceIds) quando houver números REAIS nas fontes; nunca invente dados.
 Se houver fonte "m1" (material do estudante), priorize-a e cite-a.
+Dê "imageQuery": 2–4 palavras em inglês que achariam diagramas ou ilustrações didáticas do tema.
+Nunca escreva ids de fonte como "[s2]" dentro do texto; use apenas o campo sourceIds.
 Classifique "theme" em: ${Object.keys(THEMES).join(", ")}.
 Conceitos: 3–8, ids curtos ("c1"...), peso 1–5 pela importância; objetivos verificáveis. Diagrama: links como [índiceOrigem, índiceDestino, "rótulo"].`;
   const user = `Tema: ${d.topic}\nObjetivo do estudante: ${d.goal || "compreender o essencial e saber explicar"}\nFontes:\n${sources.map((s) => `[${s.id}] ${s.title} (${s.authors}, ${s.year ?? "s/d"}; ${s.kind}${s.venue ? `; ${s.venue}` : ""})\nResumo: ${s.excerpt ?? "(sem resumo)"}`).join("\n\n")}`;
@@ -154,7 +188,10 @@ Conceitos: 3–8, ids curtos ("c1"...), peso 1–5 pela importância; objetivos 
   if (raw && typeof raw === "object" && "error" in (raw as object)) return { error: (raw as { error: string }).error };
   const base = sanitizePlan(raw, sources);
   if (!base) return { error: "A IA devolveu um plano inválido. Tente de novo." };
-  const plan = { ...base, collage: await imagesP };
+  let images = await imagesP;
+  // Sem artigo na Wikipédia (ou com poucas imagens): busca pelo termo em inglês que a IA sugeriu.
+  if (d.intensity !== "focus" && images.length < 6 && base.imageQuery) images = dedupe([...images, ...(await collage(undefined, undefined, base.imageQuery))]);
+  const plan = { ...base, collage: images };
   const sb = await createClient();
   const { data, error } = await sb.from("noema_sessions").insert({ topic: d.topic, level: d.level, goal: d.goal || null, minutes: d.minutes, intensity: d.intensity, sources, plan, state: "ready", checkpoint: { stage: "briefing" } }).select("id").single();
   revalidatePath("/estudos/noema");
