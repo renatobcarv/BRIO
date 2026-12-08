@@ -1,5 +1,6 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { fx } from "./fx";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -31,6 +32,7 @@ const MENU: { k: string; icon: string; label: string; sub: string; bg: string; h
 const PREP = ["Buscando fontes verificáveis…", "Lendo resumos de estudos…", "Extraindo conceitos…", "Compondo a sua revista…"];
 
 export function NoemaHome({ sessions, due, mastery, favReady, ready }: { sessions: SessionCard[]; due: Due[]; mastery: MasteryRow[]; favReady: boolean; ready: boolean }) {
+  useEffect(() => { fx("theme", 0, 0, "orbita"); }, []);
   const [onlyFav, setOnlyFav] = useState(false), [material, setMaterial] = useState<{ name: string; text: string; pages: number } | null>(null), [reading, setReading] = useState(false);
   const xp = sessions.reduce((t, x) => t + (x.xp || 0), 0);
   const router = useRouter(), reduce = useReducedMotion();

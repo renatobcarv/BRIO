@@ -1,6 +1,12 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-08-noema-efeitos", date: "2026-12-08", title: "NOEMA: mais vivo, com sons e transições", items: [
+    "Fundo em camadas: aurora de luz que deriva devagar, estrelas em três profundidades que reagem ao scroll e estrelas cadentes de vez em quando.",
+    "Faíscas em cada toque, e as etapas da sessão agora trocam com uma dobra de luz e uma transição em profundidade.",
+    "Sons próprios: toque nos botões, sopro nas transições e um acorde de vitória no resultado. 🔊 desliga tudo; ♫ liga uma trilha ambiente suave.",
+    "Cada tema de estudo pode ter a sua arte de fundo, com zoom lento.",
+  ] },
   { id: "2026-12-08-noema-denso", date: "2026-12-08", title: "NOEMA: pesquisa mais densa e colagem mais rica", items: [
     "Até 18 fontes por sessão: revisões de literatura, estudos abertos com PDF, os mais citados e os verbetes da Wikipédia em português e inglês.",
     "Sessões mais profundas: 5 a 8 artigos com mecanismo, exemplo concreto e erro comum, e evidências que comparam o que cada estudo mostra.",

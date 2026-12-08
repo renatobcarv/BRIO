@@ -63,5 +63,14 @@
 .noema-skin [class*="backdrop-blur-xl"] { box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 18px 50px -24px rgba(0,0,0,.7); }
 .noema-skin [class*="backdrop-blur-xl"]:hover { box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 22px 60px -22px rgba(139,92,246,.35); }
 
+/* Aurora: três véus de luz que derivam devagar atrás de tudo. */
+.nv-aurora span { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .55; mix-blend-mode: screen; animation: nv-drift 38s ease-in-out infinite alternate; }
+.nv-aurora span:nth-child(1) { width: 55%; height: 45%; left: 5%; top: 8%; background: radial-gradient(circle, #6d28d9 0%, transparent 70%); }
+.nv-aurora span:nth-child(2) { width: 50%; height: 50%; right: 0; top: 30%; background: radial-gradient(circle, #a21caf 0%, transparent 70%); opacity: .3; animation-duration: 46s; animation-delay: -12s; }
+.nv-aurora span:nth-child(3) { width: 60%; height: 40%; left: 20%; bottom: 0; background: radial-gradient(circle, #312e81 0%, transparent 70%); animation-duration: 52s; animation-delay: -25s; }
+@keyframes nv-drift { 0% { transform: translate(0,0) scale(1) rotate(0deg); } 50% { transform: translate(8%, -6%) scale(1.15) rotate(20deg); } 100% { transform: translate(-6%, 5%) scale(.95) rotate(-10deg); } }
+/* Arte de fundo: zoom lento estilo documentário. */
+.nv-kenburns { animation: nv-kb 60s ease-in-out infinite alternate; transform-origin: 60% 40%; }
+@keyframes nv-kb { from { transform: scale(1.05) translate(0,0); } to { transform: scale(1.22) translate(-2%, 2%); } }
 /* Movimento reduzido: nada gira, pulsa ou brilha em loop (WCAG 2.3.3). */
 @media (prefers-reduced-motion: reduce) { .noema-root *, .noema-root *::before, .noema-root *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }

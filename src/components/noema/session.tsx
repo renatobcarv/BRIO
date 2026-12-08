@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { fx, sfx } from "./fx";
 import { assessRecall, contestCorrection, fillCollage, saveCheckpoint, submitAnswers, type Report } from "@/app/(app)/estudos/noema/actions";
 import { clockNow, clockPause, clockResume, grade, LEVELS, RUBRIC, RUBRIC_LABEL, STATUS_LABEL, toMarkdown, type Assessment, type Clock, type Plan, type Source, type Stage, type Status } from "@/lib/noema";
 import { Cite, Editorial } from "./editorial";
@@ -37,6 +38,11 @@ export function NoemaSession({ row }: { row: NoemaRow }) {
   // Sessões sem imagens (antigas, ou tema sem artigo na Wikipédia) buscam a colagem ao abrir.
   const [images, setImages] = useState(row.plan.collage ?? []);
   useEffect(() => { if (row.intensity !== "focus" && images.length < 8) fillCollage(row.id).then((r) => r.collage?.length && setImages(r.collage)); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [row.id]);
+  // Tema da sessão vira a arte de fundo; cada troca de etapa dobra a luz e soa; o resultado é celebrado.
+  useEffect(() => { fx("theme", 0, 0, row.plan.theme ?? "geral"); return () => fx("theme", 0, 0, "orbita"); }, [row.plan.theme]);
+  const first = useRef(true);
+  useEffect(() => { if (first.current) { first.current = false; return; } fx("warp"); sfx.step(); if (stage === "debrief") setTimeout(() => { sfx.success(); fx("success"); }, 700); }, [stage]);
+  useEffect(() => { if (err) sfx.error(); }, [err]);
   const go = (s: Stage, extra: { draft?: string } = {}) => { setStage(s); setErr(""); saveCheckpoint(row.id, { stage: s, elapsedMs: study.ms, recallMs: recallClock.ms, ...extra }); document.querySelector("[data-noema-scroll]")?.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" }); };
 
   // Salva o progresso a cada 20 s e ao sair da página.
@@ -56,7 +62,7 @@ export function NoemaSession({ row }: { row: NoemaRow }) {
     <>
     <div ref={host} className="relative min-h-[100dvh]">
       {/* Barra superior discreta */}
-      <div className="sticky top-0 z-30 flex min-h-[68px] items-center gap-3 border-b border-[var(--nv-moon)]/10 bg-[var(--nv-void)]/85 py-2.5 pl-4 pr-32 backdrop-blur-xl">
+      <div className="sticky top-0 z-30 flex min-h-[68px] items-center gap-3 border-b border-[var(--nv-moon)]/10 bg-[var(--nv-void)]/85 py-2.5 pl-4 pr-40 backdrop-blur-xl sm:pr-56">
         <Link href="/estudos/noema" className="font-[family-name:var(--nf-display)] text-[15px] font-bold tracking-tight">NOEMA<span className="text-[var(--nv-violet)]">.</span></Link>
         <ol className="hidden flex-1 items-center justify-center gap-1 md:flex" aria-label="Etapas">{STEPS.map(([k, l], i) => { const on = k === stage, done = STEPS.findIndex((s) => s[0] === stage) > i; return <li key={k} aria-current={on ? "step" : undefined} className={`rounded-full px-3 py-1 font-[family-name:var(--nf-mono)] text-[10.5px] uppercase tracking-[.12em] ${on ? "bg-[var(--nv-violet)] text-white" : done ? "text-[var(--nv-lav)]" : "text-[var(--nv-ivory)]/35"}`}>{l}</li>; })}</ol>
         <span className="flex-1 md:hidden" />
@@ -65,7 +71,7 @@ export function NoemaSession({ row }: { row: NoemaRow }) {
       {err && <p role="alert" className="mx-auto mt-4 max-w-3xl rounded-2xl border border-[#ff6b8a]/50 bg-[#ff6b8a]/10 px-4 py-3 text-[14px]">{err}</p>}
 
       <AnimatePresence mode="wait">
-        <motion.main key={stage} initial={reduce ? false : { opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? undefined : { opacity: 0, y: -10 }} transition={{ duration: 0.3 }} className="mx-auto max-w-6xl px-4 pb-24 pt-8 md:px-8">
+        <motion.main key={stage} initial={reduce ? false : { opacity: 0, y: 60, scale: 0.94, rotateX: 8, filter: "blur(14px)" }} animate={{ opacity: 1, y: 0, scale: 1, rotateX: 0, filter: "blur(0px)" }} exit={reduce ? undefined : { opacity: 0, y: -40, scale: 1.04, filter: "blur(10px)" }} transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }} style={{ transformPerspective: 1200 }} className="mx-auto max-w-6xl px-4 pb-24 pt-8 md:px-8">
           {stage === "briefing" && (
             <section className="grid min-h-[70vh] place-items-center text-center">
               <div className="max-w-3xl">
