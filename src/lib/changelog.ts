@@ -1,6 +1,11 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-08-treino-rodizio", date: "2026-12-08", title: "Rodízio de exercícios a cada bloco", items: [
+    "🔁 Depois de cada deload, os exercícios trocam de variação dentro do mesmo padrão: puxada vira barra fixa, remada curvada vira remada baixa, agachamento alterna com hack e leg press.",
+    "O básico de força (supino, agachamento, terra) fica fixo nos programas de força, para você medir a evolução.",
+    "Vale para programas gerados a partir de agora.",
+  ] },
   { id: "2026-12-08-treino-padroes", date: "2026-12-08", title: "Treinos montados por padrão de movimento", items: [
     "🏋️ Costas agora alterna puxada vertical (puxada/barra fixa) e remada na semana, em vez de duas remadas no mesmo dia.",
     "Compostos sempre antes dos isolados, e o 2º exercício do grupo cobre o outro padrão (ex.: supino + crucifixo).",

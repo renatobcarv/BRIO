@@ -193,7 +193,7 @@ export const exerciseCap = (minutes: number) => (minutes <= 35 ? 4 : minutes <= 
  * no máximo 5–8 exercícios, corta EXERCÍCIO (não série) quando não cabe, biset nos pequenos antagonistas
  * e drop set só na última série do último isolado.
  */
-function buildSession(a: TrainAnswers, b: Block, d: { name: string; muscles: Muscle[] }, di: number, sp: { muscles: Muscle[] }[], pool: Pool, focus: Focus, lifts: Slot[], strength: boolean, maxSets: number): PlannedEx[] {
+function buildSession(a: TrainAnswers, b: Block, d: { name: string; muscles: Muscle[] }, di: number, sp: { muscles: Muscle[] }[], pool: Pool, focus: Focus, lifts: Slot[], strength: boolean, maxSets: number, meso = 0): PlannedEx[] {
   const hits = (m: Muscle) => sp.filter((x) => x.muscles.includes(m)).length;
   const occ = (m: Muscle) => sp.slice(0, di).filter((x) => x.muscles.includes(m)).length;
   const iso = (n: string) => ISOLATION.test(n);
@@ -215,13 +215,15 @@ function buildSession(a: TrainAnswers, b: Block, d: { name: string; muscles: Mus
   for (const m of d.muscles) {
     const t = Math.round((weeklySets(a, m) / Math.max(1, hits(m))) * b.mult) - (covered.has(m) ? 4 : 0);
     if (t < 2 && covered.has(m)) continue;
-    const big = BIGM.includes(m), o = occ(m);
-    const lead = !covered.has(m) && strength && a.equipment === "academia" && BIG3[m] && o === 0 && focus === "geral" ? BIG3[m]! : pick(pool, m, o);
+    // Rodízio por mesociclo: mesmo padrão, outra variação a cada bloco (o básico de força fica fixo para medir progresso).
+    const big = BIGM.includes(m), o0 = occ(m), o = o0 + meso * Math.max(1, hits(m));
+    const lead = !covered.has(m) && strength && a.equipment === "academia" && BIG3[m] && o0 === 0 && focus === "geral" ? BIG3[m]! : pick(pool, m, o);
     if (!lead) continue;
     const used = new Set(out.map((e) => e.name));
     // Composto sempre na frente; o 2º exercício cobre o OUTRO padrão (costas: vertical + horizontal; peito/pernas: composto + isolado).
     const comps = (pool[m] ?? []).filter((n) => !iso(n) && !used.has(n));
-    const lead2 = iso(lead) && comps.length ? comps[o % comps.length] : lead;
+    const fixed = lead === BIG3[m] && o0 === 0 && strength;
+    const lead2 = !fixed && comps.length ? comps[o % comps.length] : lead;
     const first = used.has(lead2) ? comps.find((n) => n !== lead2) ?? pick(pool, m, o + 1) ?? lead2 : lead2;
     if (big && t >= 6) {
       const vertical = (n: string) => VERTICAL.test(n);
@@ -345,11 +347,13 @@ export function buildProgram(a: TrainAnswers) {
   const focus: Focus = a.focus ?? "geral";
   const fits = (l: Lift, di: number) => sp[di].muscles.includes(LIFT[l].muscle) || (l === "agachamento" && sp[di].muscles.includes("quadriceps"));
   const sched = liftSchedule(focus, sp.length, fits);
-  const phases: Phase[] = bl.map((b) => {
+  let meso = 0;
+  const phases: Phase[] = bl.map((b, bi) => {
+    if (bi > 0 && bl[bi - 1].kind === "deload") meso++;
     const days: Record<string, PlannedEx[]> = {}, dayNames: Record<string, string> = {};
     const bb = a.goal === "hibrido" ? { ...b, mult: b.mult * 0.85 } : b; // híbrido: um pouco menos de volume de força para caber a corrida
     sp.forEach((d, di) => {
-      let l = buildSession(a, bb, d, di, sp, pool, focus, sched[di] ?? [], strength, maxSets);
+      let l = buildSession(a, bb, d, di, sp, pool, focus, sched[di] ?? [], strength, maxSets, meso);
       if (old) l = oldSchool(l, b, exerciseCap(a.minutes) - 1);
       days[keys[di]] = l;
       dayNames[keys[di]] = d.name;
@@ -364,6 +368,7 @@ export function buildProgram(a: TrainAnswers) {
     { text: `${totalWeeks} semanas em blocos: ${bl.map((b) => `${b.name} (${b.weeks})`).join(" → ")}.`, ref: "period" },
     { text: "Carga guiada por RPE/RIR: o peso se ajusta ao seu dia, sem chute.", ref: "rpe" },
     { text: "Deload a cada 4–6 semanas para recuperar e continuar progredindo.", ref: "deload" },
+    { text: "Depois de cada deload os acessórios trocam de variação no mesmo padrão de movimento; os básicos ficam para você medir a evolução.", ref: "period" },
   ];
   if (a.goal === "hibrido") why.push({ text: `${a.runs ?? 3} corridas por semana, maioria leve e uma forte: força e corrida convivem bem.`, ref: "concurrent" }, { text: "Corrida separada dos dias de perna; intervalado nunca na véspera de perna.", ref: "running" }, { text: "Distribuição polarizada: muita corrida leve, pouca e boa corrida forte.", ref: "polarized" });
   if (old) why.push({ text: "Old school: barra, básicos pesados, poucos exercícios e séries retas.", ref: "oldschool" });
