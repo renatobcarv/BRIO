@@ -47,7 +47,7 @@ export function OrbitMenu({ areas, onAction, onClose }: { areas: Area[]; onActio
           <span aria-hidden className="pointer-events-none absolute -top-24 left-1/2 h-64 w-64 -translate-x-1/2 rounded-full blur-3xl" style={{ background: `${a.color}66` }} />
           <div className="absolute -top-20 left-1/2 h-48 w-48 -translate-x-1/2">
             <motion.div animate={reduce ? {} : { y: [0, -10, 0] }} transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }} className="h-full w-full">
-              <Art src={`/noema/areas/${a.k}.webp`} className="h-full w-full object-contain drop-shadow-[0_20px_30px_#000a]" fallback={<span className="grid h-full w-full place-items-center rounded-full text-[96px]" style={{ textShadow: `0 0 40px ${a.color}` }}>{a.icon}</span>} />
+              <Art src={`/cards/noema/${a.k}.webp`} className="h-full w-full object-contain drop-shadow-[0_20px_30px_#000a]" fallback={<span className="grid h-full w-full place-items-center rounded-full text-[96px]" style={{ textShadow: `0 0 40px ${a.color}` }}>{a.icon}</span>} />
             </motion.div>
           </div>
           <p className="text-center font-[family-name:var(--nf-mono)] text-[11px] tracking-[.3em] text-white/50">#{String(sel + 1).padStart(3, "0")}</p>

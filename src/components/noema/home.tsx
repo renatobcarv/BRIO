@@ -7,6 +7,7 @@ import { createNoema, deleteNoema, reviewConcept } from "@/app/(app)/estudos/noe
 import { grade, INTENSITY, LEVELS, STATUS_LABEL, type Intensity, type Level, type Status } from "@/lib/noema";
 import { useSpeech } from "./speech";
 import { Kinetic, Reveal } from "./stage";
+import { Art } from "@/components/pet/art";
 import { OrbitMenu, type Area } from "./orbit-menu";
 
 export type SessionCard = { id: string; topic: string; level: Level; created_at: string; state: string; score: number | null };
@@ -72,7 +73,7 @@ export function NoemaHome({ sessions, due, ready }: { sessions: SessionCard[]; d
             <motion.nav id="nv-menu" aria-label="Menu de estudos" className="relative z-0 flex lg:hidden w-full max-w-md flex-col gap-2.5 md:-ml-10 md:pl-0" initial="h" animate="v" exit="h" variants={{ v: { transition: { staggerChildren: 0.06 } }, h: { transition: { staggerChildren: 0.03, staggerDirection: -1 } } }}>
               {MENU.map((m) => { const count = m.k === "revisar" ? due.length : undefined; const inner = (
                 <span className="relative flex items-center gap-4 overflow-hidden px-6 py-3.5 [transform:skewX(12deg)] md:pl-16"><span aria-hidden className="nv-shine pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 bg-gradient-to-r from-transparent via-white/35 to-transparent" />
-                  <span className="text-2xl">{m.icon}</span>
+                  <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center text-2xl"><Art src={`/cards/noema/${m.k}.webp`} className="size-full object-contain" fallback={m.icon} /></span>
                   <span className="min-w-0 flex-1 text-left"><span className="block font-[family-name:var(--nf-display)] text-[20px] font-bold leading-tight">{m.label}{count ? <span className="ml-2 rounded-full bg-white/25 px-2 text-[13px]">{count}</span> : null}</span><span className="block truncate text-[12px] text-white/70">{m.sub}</span></span>
                   <span aria-hidden className="text-xl opacity-0 transition group-hover:translate-x-1 group-hover:opacity-100">›</span>
                 </span>);
