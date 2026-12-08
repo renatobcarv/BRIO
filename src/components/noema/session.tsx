@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { fx, sfx } from "./fx";
-import { assessRecall, contestCorrection, fillCollage, saveCheckpoint, submitAnswers, type Report } from "@/app/(app)/estudos/noema/actions";
+import { assessRecall, contestCorrection, fillCollage, fillVideos, saveCheckpoint, submitAnswers, type Report } from "@/app/(app)/estudos/noema/actions";
 import { clockNow, clockPause, clockResume, grade, LEVELS, RUBRIC, RUBRIC_LABEL, STATUS_LABEL, toMarkdown, type Assessment, type Clock, type Plan, type Source, type Stage, type Status } from "@/lib/noema";
 import { Cite, Editorial } from "./editorial";
 import { useSpeech, useTTS } from "./speech";
@@ -37,6 +37,8 @@ export function NoemaSession({ row }: { row: NoemaRow }) {
   const host = useRef<HTMLDivElement>(null);
   // Sessões sem imagens (antigas, ou tema sem artigo na Wikipédia) buscam a colagem ao abrir.
   const [images, setImages] = useState(row.plan.collage ?? []);
+  const [vids, setVids] = useState(row.plan.videos ?? []);
+  useEffect(() => { if (row.intensity !== "focus" && !row.plan.videos) fillVideos(row.id).then((r) => r.videos && setVids(r.videos)); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [row.id]);
   useEffect(() => { if (row.intensity !== "focus" && images.length < 8) fillCollage(row.id).then((r) => r.collage?.length && setImages(r.collage)); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [row.id]);
   // Tema da sessão vira a arte de fundo; cada troca de etapa dobra a luz e soa; o resultado é celebrado.
   useEffect(() => { fx("theme", 0, 0, row.plan.theme ?? "geral"); return () => fx("theme", 0, 0, "orbita"); }, [row.plan.theme]);
@@ -85,7 +87,7 @@ export function NoemaSession({ row }: { row: NoemaRow }) {
 
           {stage === "immersion" && (
             <>
-              <Editorial blocks={row.plan.blocks} sources={row.sources} intensity={row.intensity} collage={images} />
+              <Editorial blocks={row.plan.blocks} sources={row.sources} intensity={row.intensity} collage={images} videos={vids} />
               <div className="sticky bottom-4 z-20 mt-16 flex flex-wrap items-center justify-center gap-3 rounded-full border border-[var(--nv-moon)]/15 bg-[#1a1326]/95 p-2 shadow-[0_20px_60px_-10px_rgba(0,0,0,.9),0_0_40px_-12px_#8B5CF6] backdrop-blur-xl md:mx-auto md:w-fit">
                 <Btn kind="ghost" onClick={() => (study.running ? study.pause() : study.start())}>{study.running ? "Pausar" : "Retomar"}</Btn>
                 <Btn onClick={() => go("recall")}>Estou pronto para explicar →</Btn>

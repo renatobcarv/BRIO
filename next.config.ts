@@ -6,7 +6,9 @@ const csp = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'", // Next injeta scripts inline de hidratação
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: ${supabase} https://*.supabase.co https://wger.de https://upload.wikimedia.org https://thumb.wikimedia.org`,
+  `img-src 'self' data: blob: ${supabase} https://*.supabase.co https://wger.de https://upload.wikimedia.org https://thumb.wikimedia.org https://i.ytimg.com`,
+  "frame-src https://www.youtube-nocookie.com",
+  "media-src 'self' https://upload.wikimedia.org",
   "font-src 'self' data:",
   `connect-src 'self' ${supabase} https://*.supabase.co wss://*.supabase.co`,
   "frame-ancestors 'none'",

@@ -46,7 +46,10 @@ export type Concept = z.infer<typeof Concept>;
 /** Imagem do board de colagem: só de acervos abertos (Wikimedia), sempre com crédito e licença. */
 export const CollageImg = z.object({ src: z.string().url().regex(/^https:\/\/(upload|thumb)\.wikimedia\.org\//), caption: z.string().max(200), credit: z.string().max(120), license: z.string().max(60), page: z.string().url(), w: z.number().optional(), h: z.number().optional() });
 export type CollageImg = z.infer<typeof CollageImg>;
-export const Plan = z.object({ objectives: z.array(z.string().max(240)).min(2).max(6), concepts: z.array(Concept).min(3).max(8), blocks: z.array(Block).min(4).max(24), theme: z.enum(Object.keys(THEMES) as [Theme, ...Theme[]]).catch("geral").default("geral"), imageQuery: z.string().max(80).optional().catch(undefined), collage: z.array(CollageImg).max(16).default([]) });
+/** Vídeo do tema: YouTube (id verificado pela API oficial, embed sem cookies) ou arquivo aberto do Wikimedia Commons. */
+export const Video = z.object({ kind: z.enum(["youtube", "commons"]), id: z.string().max(400), title: z.string().max(200), channel: z.string().max(120), thumb: z.string().url().optional(), page: z.string().url(), license: z.string().max(60).optional() });
+export type Video = z.infer<typeof Video>;
+export const Plan = z.object({ objectives: z.array(z.string().max(240)).min(2).max(6), concepts: z.array(Concept).min(3).max(8), blocks: z.array(Block).min(4).max(24), theme: z.enum(Object.keys(THEMES) as [Theme, ...Theme[]]).catch("geral").default("geral"), imageQuery: z.string().max(80).optional().catch(undefined), collage: z.array(CollageImg).max(16).default([]), videos: z.array(Video).max(6).optional() });
 export type Plan = z.infer<typeof Plan>;
 
 /** Remove citações a fontes inexistentes e blocos que ficaram sem fonte quando ela é obrigatória (RB02). */

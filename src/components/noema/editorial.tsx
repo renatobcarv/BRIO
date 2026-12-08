@@ -2,7 +2,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { motion, useInView } from "motion/react";
 import { Collage } from "./collage";
-import { FOREIGN, type Block, type CollageImg, type Source } from "@/lib/noema";
+import { FOREIGN, type Block, type CollageImg, type Source, type Video } from "@/lib/noema";
 import { Kinetic, Reveal } from "./stage";
 
 const KIND: Record<Source["kind"], string> = { artigo: "Estudo", revisao: "Revisão", preprint: "Preprint", enciclopedia: "Enciclopédia", material: "Seu material" };
@@ -186,6 +186,37 @@ function Paras({ ps, sources, deco }: { ps: string[]; sources: Source[]; deco: b
   </>;
 }
 
+/** Vídeos do tema: miniatura primeiro (nada do YouTube carrega antes do toque); ao tocar, o player sem cookies entra no lugar. */
+function VideoShelf({ videos }: { videos: Video[] }) {
+  const [play, setPlay] = useState<string | null>(null);
+  return (
+    <section aria-label="Vídeos sobre o tema">
+      <p className="mb-3 font-[family-name:var(--nf-mono)] text-[11px] uppercase tracking-[.25em] text-[var(--nv-lav)]">▶ Assista · {videos.length} {videos.length === 1 ? "vídeo" : "vídeos"}</p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {videos.map((v, k) => (
+          <motion.figure key={v.id} initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: k * 0.08 }}
+            className={`nv-glass overflow-hidden rounded-[24px] ${k === 0 && videos.length % 2 ? "sm:col-span-2" : ""}`}>
+            <div className="relative aspect-video bg-black">
+              {play === v.id ? (v.kind === "youtube"
+                ? <iframe src={`https://www.youtube-nocookie.com/embed/${v.id}?autoplay=1&rel=0&modestbranding=1&hl=pt-BR&cc_lang_pref=pt&cc_load_policy=1`} title={v.title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen className="absolute inset-0 h-full w-full" />
+                : <video src={v.id} poster={v.thumb} controls autoPlay className="absolute inset-0 h-full w-full" />)
+                : <button type="button" onClick={() => setPlay(v.id)} aria-label={`Reproduzir: ${v.title}`} className="group absolute inset-0">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {v.thumb && <img src={v.thumb} alt="" loading="lazy" className="h-full w-full object-cover opacity-80 transition duration-500 group-hover:scale-105 group-hover:opacity-100" />}
+                    <span className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+                    <span className="absolute left-1/2 top-1/2 grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-[var(--nv-violet)] text-2xl text-white shadow-[0_0_40px_#8B5CF6] transition group-hover:scale-110">▶</span>
+                  </button>}
+            </div>
+            <figcaption className="p-4">
+              <p className="line-clamp-2 font-[family-name:var(--nf-display)] text-[16px] font-semibold leading-snug">{v.title}</p>
+              <p className="mt-1 text-[12px] text-[var(--nv-ivory)]/55">{v.channel}{v.license ? ` · ${v.license}` : ""} · <a href={v.page} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-[var(--nv-moon)]">{v.kind === "youtube" ? "abrir no YouTube ↗" : "ver no Commons ↗"}</a></p>
+            </figcaption>
+          </motion.figure>))}
+      </div>
+    </section>
+  );
+}
+
 function Diagram({ b }: { b: Extract<Block, { type: "diagram" }> }) {
   const n = b.nodes.length, R = 110, cx = 180, cy = 150, pos = b.nodes.map((_, i) => ({ x: cx + Math.cos((i / n) * Math.PI * 2 - Math.PI / 2) * R, y: cy + Math.sin((i / n) * Math.PI * 2 - Math.PI / 2) * R }));
   return (
@@ -202,7 +233,7 @@ function Diagram({ b }: { b: Extract<Block, { type: "diagram" }> }) {
 }
 
 /** Renderiza o JSON validado em composição editorial (nunca HTML da IA). Ordem semântica preservada no DOM. */
-export function Editorial({ blocks, sources, intensity, collage = [] }: { blocks: Block[]; sources: Source[]; intensity: "immersive" | "balanced" | "focus"; collage?: CollageImg[] }) {
+export function Editorial({ blocks, sources, intensity, collage = [], videos = [] }: { blocks: Block[]; sources: Source[]; intensity: "immersive" | "balanced" | "focus"; collage?: CollageImg[]; videos?: Video[] }) {
   const deco = intensity !== "focus", full = intensity === "immersive";
   // Mesa de colagem com as primeiras; as demais (ou as mesmas, se forem poucas) anotam as margens dos artigos.
   const uniq = collage.filter((im) => !FOREIGN.test(`${im.caption} ${im.page}`)).filter((im, i, a) => a.findIndex((o) => o.src === im.src || o.caption.slice(0, 40).toLowerCase() === im.caption.slice(0, 40).toLowerCase()) === i);
@@ -258,7 +289,7 @@ export function Editorial({ blocks, sources, intensity, collage = [] }: { blocks
               <p className="mx-auto mt-3 max-w-2xl font-[family-name:var(--nf-serif)] text-[24px] italic leading-snug">{b.prompt}</p>
             </section>);
         }
-      })()}</Reveal>{b.type === "hero" && deco && <Collage images={board} />}{b.type === "article" && deco && art % 2 === 0 && (() => { const m = take(3); return m.length === 3 ? <Mosaic ims={m} /> : null; })()}</Fragment>)}
+      })()}</Reveal>{b.type === "hero" && deco && <Collage images={board} />}{b.type === "article" && art === 1 && videos.length > 0 && <VideoShelf videos={videos} />}{b.type === "article" && deco && art % 2 === 0 && (() => { const m = take(3); return m.length === 3 ? <Mosaic ims={m} /> : null; })()}</Fragment>)}
       <DownloadShelf sources={sources} />
     </div>
   );

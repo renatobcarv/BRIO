@@ -5,7 +5,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { todayISO } from "@/lib/date";
 import { aiJSON } from "@/lib/ai/providers";
-import { FOREIGN, firstStep, dueAfter, knowledgeScore, nextStep, sanitizePlan, xpFor, CollageImg, THEMES, type Assessment, type Plan, type Source, type Status } from "@/lib/noema";
+import { FOREIGN, Video, firstStep, dueAfter, knowledgeScore, nextStep, sanitizePlan, xpFor, CollageImg, THEMES, type Assessment, type Plan, type Source, type Status } from "@/lib/noema";
 
 const err = (e: { message: string } | null) => (e ? (/relation|does not exist|schema cache/i.test(e.message) ? "Rode a migração 20261209000000_noema.sql no Supabase." : e.message) : null);
 // Política da Wikimedia: User-Agent identificável com um contato (URL do app).
@@ -144,6 +144,50 @@ async function collage(pt?: string, en?: string, query?: string): Promise<Collag
 const capKey = (c: string) => c.slice(0, 40).toLowerCase();
 const dedupe = (l: CollageImg[]) => l.filter((x, i) => l.findIndex((y) => y.src === x.src || capKey(y.caption) === capKey(x.caption)) === i).slice(0, 16);
 
+/**
+ * Vídeos do tema. YouTube só pela API oficial (precisa de YOUTUBE_API_KEY na Vercel): ids reais, incorporáveis, busca segura,
+ * em português primeiro. Sem chave, ou como complemento, vídeos abertos do Wikimedia Commons. Nada religioso ou místico.
+ */
+async function videos(topic: string, en?: string): Promise<Video[]> {
+  const out: Video[] = [];
+  const key = process.env.YOUTUBE_API_KEY;
+  if (key) {
+    type YT = { items?: { id?: { videoId?: string }; snippet?: { title?: string; channelTitle?: string; thumbnails?: { high?: { url?: string }; medium?: { url?: string } } } }[] };
+    const yt = (q: string, lang: string) => getJSON<YT>(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=5&safeSearch=strict&videoEmbeddable=true&relevanceLanguage=${lang}&q=${encodeURIComponent(q)}&key=${key}`);
+    const [pt, enr] = await Promise.all([yt(`${topic} explicação`, "pt"), en ? yt(`${en} explained`, "en") : null]);
+    for (const it of [...(pt?.items ?? []).slice(0, 3), ...(enr?.items ?? []).slice(0, 2)]) {
+      const id = it.id?.videoId, sn = it.snippet; if (!id || !sn?.title) continue;
+      const title = sn.title.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+      if (BLOCKED.test(`${title} ${sn.channelTitle}`) || out.some((v) => v.id === id)) continue;
+      const v = Video.safeParse({ kind: "youtube", id, title: title.slice(0, 200), channel: (sn.channelTitle ?? "YouTube").slice(0, 120), thumb: sn.thumbnails?.high?.url ?? sn.thumbnails?.medium?.url, page: `https://www.youtube.com/watch?v=${id}` });
+      if (v.success) out.push(v.data);
+    }
+  }
+  if (out.length < 4 && en) {
+    const r = await getJSON<CQ>(`https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=8&gsrsearch=${encodeURIComponent(`"${en}" filetype:video`)}&prop=imageinfo&iiprop=url|mime|extmetadata&iiurlwidth=640&iiextmetadatalanguage=pt`);
+    for (const p of Object.values(r?.query?.pages ?? {})) {
+      const ii = p.imageinfo?.[0] as (II & { url?: string }) | undefined, m = ii?.extmetadata ?? {}, lic = strip(m.LicenseShortName?.value), desc = strip(m.ImageDescription?.value);
+      if (!ii?.url || !/video\/(webm|ogg|mp4)/.test(ii.mime ?? "") || !lic || BLOCKED.test(`${p.title} ${desc}`) || FOREIGN.test(`${p.title} ${desc}`) || /\b(der|die|das|und|von|het|een|les|des|del|los|las|della|erkl\u00e4r)/i.test(`${p.title} ${desc}`)) continue; // só pt/en
+      const v = Video.safeParse({ kind: "commons", id: ii.url, title: (desc || p.title.replace(/^File:|\.[a-z0-9]+$/gi, "")).slice(0, 200), channel: strip(m.Artist?.value).slice(0, 120) || "Wikimedia Commons", thumb: ii.thumburl, page: ii.descriptionurl ?? "https://commons.wikimedia.org", license: lic.slice(0, 60) });
+      if (v.success && out.length < 6) out.push(v.data);
+    }
+  }
+  return out;
+}
+
+/** Busca vídeos uma vez por sessão (também nas antigas) e guarda no plano; [] marca "já procurei". */
+export async function fillVideos(id: string): Promise<{ videos?: Video[] }> {
+  const sb = await createClient();
+  const { data: s } = await sb.from("noema_sessions").select("topic,plan,intensity").eq("id", id).maybeSingle();
+  if (!s || s.intensity === "focus") return {};
+  const plan = s.plan as Plan;
+  if (plan.videos) return { videos: plan.videos };
+  const t = await research(s.topic).catch(() => null);
+  const list = await videos(s.topic, t?.en ?? plan.imageQuery);
+  await sb.from("noema_sessions").update({ plan: { ...plan, videos: list } }).eq("id", id);
+  return { videos: list };
+}
+
 /** Sessões sem colagem (antigas ou sem artigo na Wikipédia): busca as imagens ao abrir e salva no plano. */
 export async function fillCollage(id: string): Promise<{ collage?: CollageImg[] }> {
   const sb = await createClient();
@@ -190,6 +234,7 @@ export async function createNoema(input: z.input<typeof NewZ>): Promise<{ id?: s
   const mat = d.material?.text.replace(/\s+/g, " ").trim();
   if (mat && mat.length > 200) sources.unshift({ id: "m1", kind: "material", title: d.material!.name.slice(0, 160) || "Seu material", authors: "Enviado por você", year: null, doi: null, url: "https://brio-steel.vercel.app/estudos/noema", venue: null, open: false, excerpt: mat.slice(0, 12000) });
   const imagesP = d.intensity === "focus" ? Promise.resolve([]) : collage(found.pt, found.en);
+  const videosP = d.intensity === "focus" ? Promise.resolve([]) : videos(d.topic, found.en).catch(() => []);
   if (sources.length < 2) return { error: "Não encontrei fontes verificáveis suficientes para esse tema. Tente outro termo (ou em inglês)." };
   const system = `Você é o motor editorial do NOEMA, uma plataforma de aprendizagem ativa em português do Brasil.
 Monte uma sessão de estudo de ${d.minutes} minutos, nível ${d.level}, como uma revista científica interativa.
@@ -213,7 +258,7 @@ Conceitos: 3–8, ids curtos ("c1"...), peso 1–5 pela importância; objetivos 
   let images = await imagesP;
   // Sem artigo na Wikipédia (ou com poucas imagens): busca pelo termo em inglês que a IA sugeriu.
   if (d.intensity !== "focus" && images.length < 12 && base.imageQuery) images = dedupe([...images, ...(await collage(undefined, undefined, base.imageQuery))]);
-  const plan = { ...base, collage: images };
+  const plan = { ...base, collage: images, videos: await videosP };
   const sb = await createClient();
   const { data, error } = await sb.from("noema_sessions").insert({ topic: d.topic, level: d.level, goal: d.goal || null, minutes: d.minutes, intensity: d.intensity, sources, plan, state: "ready", checkpoint: { stage: "briefing" } }).select("id").single();
   revalidatePath("/estudos/noema");

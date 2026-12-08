@@ -1,6 +1,11 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-08-noema-videos", date: "2026-12-08", title: "NOEMA: vídeos sobre o tema", items: [
+    "Cada sessão traz até 6 vídeos: do YouTube (português primeiro, busca segura, só vídeos reais e incorporáveis) e vídeos abertos do Wikimedia Commons.",
+    "O player só carrega quando você toca (sem cookies do YouTube antes disso), com legendas em português quando o vídeo tiver.",
+    "Sessões antigas buscam vídeos sozinhas ao abrir.",
+  ] },
   { id: "2026-12-08-noema-ideias-variadas", date: "2026-12-08", title: "NOEMA: ideias da IA de todas as áreas", items: [
     "Cada pedido de tema sorteia áreas diferentes do saber (filosofia, matemática, português, física, história, artes, economia, música e mais de 30 outras) e as 3 sugestões vêm sempre de áreas distintas.",
     "“Outras ideias” traz um sorteio novo a cada toque.",
