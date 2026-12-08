@@ -89,7 +89,7 @@ export type RefKey = keyof typeof REFS;
 // ── Exercícios por músculo e equipamento (compostos primeiro) ──
 type Pool = Partial<Record<Muscle, string[]>>;
 const GYM: Pool = {
-  peito: ["Supino reto com barra", "Supino inclinado com halteres", "Crucifixo na máquina (peck deck)", "Crossover na polia"],
+  peito: ["Supino reto com barra", "Supino inclinado com halteres", "Supino reto com halteres", "Supino inclinado com barra", "Crucifixo na máquina (peck deck)", "Crossover na polia"],
   costas: ["Puxada frontal na polia", "Remada curvada com barra", "Remada baixa na polia", "Barra fixa"],
   quadriceps: ["Agachamento livre", "Leg press", "Cadeira extensora", "Hack squat"],
   posteriores: ["Stiff com barra", "Mesa flexora", "Cadeira flexora"],
