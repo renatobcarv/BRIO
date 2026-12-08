@@ -1,6 +1,11 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-08-noema-tema-ia", date: "2026-12-08", title: "NOEMA: tema proposto pela IA", items: [
+    "✧ Novo item na órbita, “Tema da IA”: ela lê o que você já estudou e os conceitos que ficaram frágeis e propõe 3 caminhos.",
+    "Um para reforçar um ponto fraco, um para aprofundar ou conectar seus temas e um horizonte novo, cada um dizendo por que agora.",
+    "“Estudar agora” já monta a sessão; “Ajustar antes” preenche o tema e o objetivo para você mexer. Também aparece na tela de nova sessão.",
+  ] },
   { id: "2026-12-08-noema-completo", date: "2026-12-08", title: "NOEMA completo", items: [
     "📄 Estude a partir do seu PDF: apostila, artigo ou resumo vira a fonte principal da sessão. O arquivo é lido no seu aparelho.",
     "🔊 As perguntas do desafio e o resumo final podem ser lidos em voz alta (e você pode deixar a leitura automática).",

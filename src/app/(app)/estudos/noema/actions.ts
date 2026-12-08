@@ -319,3 +319,34 @@ export async function setFavorite(id: string, favorite: boolean) {
   revalidatePath("/estudos/noema");
   return error ? { error: /favorite/.test(error.message) ? "Rode a migração 20261210000000_noema_extras.sql no Supabase para usar favoritos." : error.message } : { ok: true };
 }
+
+export type Suggestion = { topic: string; why: string; level: "iniciante" | "intermediario" | "avancado"; goal: string; kind: "reforco" | "aprofundar" | "conectar" | "novo" };
+/**
+ * Tema proposto pela IA: lê o que você já estudou e os conceitos frágeis do mapa de domínio
+ * e propõe 3 caminhos (reforçar, aprofundar, conectar ou algo novo). Sem histórico, propõe temas de base.
+ */
+export async function suggestTopics(): Promise<{ suggestions?: Suggestion[]; error?: string }> {
+  const sb = await createClient();
+  const [s, r] = await Promise.all([
+    sb.from("noema_sessions").select("topic,level,score:assessment->knowledgeScore").order("created_at", { ascending: false }).limit(15),
+    sb.from("noema_reviews").select("concept,step,last_status,noema_sessions(topic)").in("last_status", ["incorreto", "ausente", "parcial"]).limit(30),
+  ]);
+  const hist = (s.data ?? []) as { topic: string; level: string; score: number | null }[];
+  const weak = (r.data ?? []).map((x) => `${x.concept} (${((x.noema_sessions as unknown as { topic?: string } | null)?.topic) ?? ""}: ${x.last_status})`);
+  const out = await aiJSON<{ suggestions: Suggestion[] }>(null,
+    `Você é o curador do NOEMA, uma plataforma de aprendizagem ativa em português do Brasil.
+Proponha exatamente 3 temas de estudo para a próxima sessão de 15–30 minutos, cada um de um tipo diferente:
+- "reforco": revisita um ponto fraco (conceito frágil) por outro ângulo;
+- "aprofundar" ou "conectar": avança a partir do que a pessoa já estudou, ou liga dois temas dela;
+- "novo": um tema fora do histórico que amplia o repertório e tem boa literatura científica.
+Sem histórico: 3 temas "novo" fundamentais e úteis (ciência da aprendizagem, raciocínio, finanças pessoais, saúde, tecnologia…).
+Temas específicos e pesquisáveis (2–6 palavras, como um verbete de enciclopédia), nunca vagos. Sem temas religiosos, místicos ou esotéricos.
+"why": 1 frase dizendo por que este tema agora, citando o histórico quando houver. "goal": objetivo verificável curto. Nível coerente com as notas anteriores.`,
+    `Histórico (mais recente primeiro):\n${hist.map((h) => `- ${h.topic} (${h.level}${h.score != null ? `, nota ${h.score}` : ""})`).join("\n") || "(nenhum)"}\n\nConceitos frágeis:\n${weak.join("\n") || "(nenhum)"}`,
+    { type: "object", required: ["suggestions"], properties: { suggestions: { type: "array", items: { type: "object", required: ["topic", "why", "level", "goal", "kind"], properties: {
+      topic: { type: "string" }, why: { type: "string" }, goal: { type: "string" }, level: { type: "string", enum: ["iniciante", "intermediario", "avancado"] }, kind: { type: "string", enum: ["reforco", "aprofundar", "conectar", "novo"] } } } } } });
+  if ("error" in (out as object)) return { error: (out as { error: string }).error };
+  const list = ((out as { suggestions: Suggestion[] }).suggestions ?? []).filter((x) => x?.topic?.trim().length >= 2).slice(0, 3)
+    .map((x) => ({ topic: x.topic.trim().slice(0, 160), why: String(x.why ?? "").slice(0, 300), goal: String(x.goal ?? "").slice(0, 300), level: (["iniciante", "intermediario", "avancado"].includes(x.level) ? x.level : "intermediario") as Suggestion["level"], kind: x.kind }));
+  return list.length ? { suggestions: list } : { error: "A IA não conseguiu sugerir agora. Tente de novo." };
+}

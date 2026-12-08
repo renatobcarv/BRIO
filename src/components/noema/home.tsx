@@ -3,7 +3,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { createNoema, deleteNoema, reviewConcept, setFavorite } from "@/app/(app)/estudos/noema/actions";
+import { createNoema, deleteNoema, reviewConcept, setFavorite, suggestTopics, type Suggestion } from "@/app/(app)/estudos/noema/actions";
 import { grade, INTENSITY, LEVELS, MASTERY_LABEL, masteryOf, STATUS_LABEL, type Intensity, type Level, type Mastery, type Status } from "@/lib/noema";
 import { pdfText } from "./pdf";
 import { useSpeech } from "./speech";
@@ -17,6 +17,7 @@ export type Due = { id: string; concept: string; topic: string; due_at: string; 
 
 const MENU: { k: string; icon: string; label: string; sub: string; bg: string; href?: string; color: string; desc: string; tags: string[] }[] = [
   { k: "nova", icon: "✦", label: "Nova sessão", sub: "Explorar, explicar e ser questionado", bg: "linear-gradient(90deg,rgba(139,92,246,.55),rgba(109,63,224,.3))", color: "#8B5CF6", desc: "Escolha um tema. O BRIO busca estudos reais, monta uma revista interativa e depois você explica sem consultar.", tags: ["Imersão", "Voz", "Fontes reais"] },
+  { k: "ia-tema", icon: "✧", label: "Tema da IA", sub: "A IA propõe o que estudar agora", bg: "linear-gradient(90deg,rgba(232,121,249,.45),rgba(139,92,246,.25))", color: "#e879f9", desc: "A IA lê o que você já estudou e os conceitos que ficaram frágeis, e propõe três caminhos: reforçar um ponto fraco, aprofundar ou conectar temas, ou abrir um horizonte novo. Um toque e a sessão é montada.", tags: ["Personalizado", "Pontos fracos", "1 toque"] },
   { k: "revisar", icon: "↻", label: "Revisar", sub: "O que permaneceu depois de alguns dias?", bg: "linear-gradient(90deg,rgba(183,148,246,.45),rgba(139,92,246,.25))", color: "#B794F6", desc: "Conceitos que vencem hoje voltam para um mini recall: explique de novo e o intervalo cresce (1, 3, 7, 14, 30 dias).", tags: ["Revisão espaçada", "Recall"] },
   { k: "historico", icon: "☰", label: "Investigações", sub: "Suas sessões e notas", bg: "linear-gradient(90deg,rgba(76,47,143,.5),rgba(58,36,112,.25))", color: "#7c5cd6", desc: "Todas as suas investigações, com nota, conceitos demonstrados e correções com fonte.", tags: ["Histórico", "Notas"] },
   { k: "dominio", icon: "◈", label: "Domínio", sub: "Mapa do que você já domina", bg: "linear-gradient(90deg,rgba(167,139,250,.45),rgba(91,33,182,.25))", color: "#a78bfa", desc: "Cada conceito que você estudou, colorido pelo quanto ele resistiu às revisões: frágil, aprendendo, consolidando ou dominado. Mais o seu XP de aprendizagem.", tags: ["Mapa", "XP", "Revisões"] },
@@ -35,9 +36,11 @@ export function NoemaHome({ sessions, due, mastery, favReady, ready }: { session
   const router = useRouter(), reduce = useReducedMotion();
   const [menu, setMenu] = useState(false), [open, setOpen] = useState(false), [topic, setTopic] = useState(""), [goal, setGoal] = useState(""), [level, setLevel] = useState<Level>("intermediario"), [minutes, setMinutes] = useState(20), [intensity, setIntensity] = useState<Intensity>("balanced");
   const [err, setErr] = useState(""), [pending, start] = useTransition(), [prep, setPrep] = useState(0);
-  const create = () => start(async () => {
+  const [sugs, setSugs] = useState<Suggestion[] | null>(null), [sugBusy, setSugBusy] = useState(false);
+  const suggest = async () => { setSugBusy(true); setErr(""); const r = await suggestTopics(); setSugBusy(false); if (r.error) setErr(r.error); else setSugs(r.suggestions!); };
+  const create = (o?: { topic: string; goal: string; level: Level }) => start(async () => {
     setErr(""); const t = setInterval(() => setPrep((p) => Math.min(PREP.length - 1, p + 1)), 3500);
-    const r = await createNoema({ topic, goal, level, minutes, intensity, material: material ? { name: material.name, text: material.text } : undefined }); clearInterval(t); setPrep(0);
+    const r = await createNoema({ topic: o?.topic ?? topic, goal: o?.goal ?? goal, level: o?.level ?? level, minutes, intensity, material: material ? { name: material.name, text: material.text } : undefined }); clearInterval(t); setPrep(0);
     if (r.error) return setErr(r.error); router.push(`/estudos/noema/${r.id}`);
   });
   const done = sessions.filter((s) => s.score !== null), avg = done.length ? Math.round(done.reduce((a, s) => a + (s.score ?? 0), 0) / done.length) : null;
@@ -86,11 +89,11 @@ export function NoemaHome({ sessions, due, mastery, favReady, ready }: { session
                 return (
                   <motion.div key={m.k} variants={{ h: { x: -80, opacity: 0 }, v: { x: 0, opacity: 1 } }} transition={{ type: "spring", stiffness: 260, damping: 24 }}>
                     {m.href ? <Link href={m.href} className={cls} style={{ ["--tint" as string]: m.bg }}>{inner}</Link>
-                      : <button className={cls} style={{ ["--tint" as string]: m.bg }} onClick={() => (m.k === "nova" ? setOpen(true) : document.getElementById(m.k === "revisar" ? "nv-reviews" : m.k === "dominio" ? "nv-mastery" : "nv-sessions")?.scrollIntoView({ behavior: "smooth" }))}>{inner}</button>}
+                      : <button className={cls} style={{ ["--tint" as string]: m.bg }} onClick={() => (m.k === "nova" ? setOpen(true) : m.k === "ia-tema" ? (setOpen(true), suggest()) : document.getElementById(m.k === "revisar" ? "nv-reviews" : m.k === "dominio" ? "nv-mastery" : "nv-sessions")?.scrollIntoView({ behavior: "smooth" }))}>{inner}</button>}
                   </motion.div>); })}
             </motion.nav>)}</AnimatePresence>
           {menu && <div className="hidden w-full lg:block"><OrbitMenu onClose={() => setMenu(false)}
-            onAction={(k) => (k === "nova" ? setOpen(true) : document.getElementById(k === "revisar" ? "nv-reviews" : k === "dominio" ? "nv-mastery" : "nv-sessions")?.scrollIntoView({ behavior: "smooth" }))}
+            onAction={(k) => (k === "nova" ? setOpen(true) : k === "ia-tema" ? (setOpen(true), suggest()) : document.getElementById(k === "revisar" ? "nv-reviews" : k === "dominio" ? "nv-mastery" : "nv-sessions")?.scrollIntoView({ behavior: "smooth" }))}
             areas={MENU.map((m): Area => ({ ...m, count: m.k === "revisar" ? due.length : undefined,
               stats: m.k === "nova" ? [["Média", avg ?? 0, 100], ["Sessões", done.length, 20]] : m.k === "revisar" ? [["Para hoje", due.length, 12]] : m.k === "historico" ? [["Concluídas", done.length, 20]] : m.k === "dominio" ? [["Conceitos", mastery.length, 60], ["XP", xp, 2000]] : undefined }))} /></div>}
         </div>
@@ -129,6 +132,31 @@ export function NoemaHome({ sessions, due, mastery, favReady, ready }: { session
               </div>
             ) : (<>
               <label htmlFor="nt" className="font-[family-name:var(--nf-display)] text-2xl font-semibold">O que você quer compreender hoje?</label>
+              {/* Tema proposto pela IA a partir do seu histórico e dos conceitos frágeis. */}
+              <div className="mt-3">
+                {!sugs ? (
+                  <button type="button" onClick={suggest} disabled={sugBusy} className="nv-glass flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl px-4 text-[14px] font-semibold text-[var(--nv-moon)] disabled:opacity-60" style={{ ["--tint" as string]: "rgba(139,92,246,.25)" }}>
+                    {sugBusy ? <><motion.span aria-hidden className="inline-block h-4 w-4 rounded-full border-2 border-[var(--nv-lav)] border-t-transparent" animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 0.8, ease: "linear" }} />Lendo o seu histórico…</> : <>✦ Deixe a IA propor um tema</>}
+                  </button>
+                ) : (
+                  <div>
+                    <div className="flex items-center justify-between"><p className="font-[family-name:var(--nf-mono)] text-[10.5px] uppercase tracking-[.2em] text-[var(--nv-lav)]">Propostas para você</p>
+                      <button type="button" onClick={suggest} disabled={sugBusy} className="text-[12px] text-[var(--nv-ivory)]/55 underline underline-offset-4">{sugBusy ? "Pensando…" : "Outras ideias"}</button></div>
+                    <ul className="mt-2 grid gap-2">{sugs.map((g, k) => (
+                      <motion.li key={g.topic} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: k * 0.08 }}>
+                        <div className="rounded-2xl border border-[var(--nv-moon)]/12 bg-[var(--nv-amethyst)]/60 p-3">
+                          <p className="font-[family-name:var(--nf-mono)] text-[10px] uppercase tracking-[.2em] text-[var(--nv-lav)]">{({ reforco: "Reforçar", aprofundar: "Aprofundar", conectar: "Conectar", novo: "Novo horizonte" } as const)[g.kind] ?? "Sugestão"} · {LEVELS[g.level]}</p>
+                          <p className="mt-0.5 font-[family-name:var(--nf-display)] text-[18px] font-semibold leading-tight">{g.topic}</p>
+                          <p className="mt-1 text-[12.5px] leading-snug text-[var(--nv-ivory)]/65">{g.why}</p>
+                          <div className="mt-2 flex gap-2">
+                            <button type="button" onClick={() => create({ topic: g.topic, goal: g.goal, level: g.level })} className="min-h-10 rounded-full bg-[var(--nv-violet)] px-4 text-[13px] font-semibold text-white">Estudar agora →</button>
+                            <button type="button" onClick={() => { setTopic(g.topic); setGoal(g.goal); setLevel(g.level); setSugs(null); }} className="min-h-10 rounded-full px-3 text-[13px] text-[var(--nv-ivory)]/60 hover:text-white">Ajustar antes</button>
+                          </div>
+                        </div>
+                      </motion.li>))}</ul>
+                    <p className="mt-3 text-center text-[11px] text-[var(--nv-ivory)]/40">ou escreva o seu tema abaixo</p>
+                  </div>)}
+              </div>
               <input id="nt" autoFocus value={topic} onChange={(e) => setTopic(e.target.value)} onKeyDown={(e) => e.key === "Enter" && topic.trim().length > 1 && create()} placeholder="ex.: memória de trabalho, juros compostos, fotossíntese" className="mt-4 w-full rounded-2xl border border-[var(--nv-moon)]/15 bg-[var(--nv-void)] px-4 py-3.5 text-[17px] outline-none focus:border-[var(--nv-violet)]" />
               <input value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="Objetivo (opcional): ex.: entender para a prova de sexta" className="mt-3 w-full rounded-2xl border border-[var(--nv-moon)]/15 bg-[var(--nv-void)] px-4 py-3 text-[14px] outline-none focus:border-[var(--nv-violet)]" />
               <fieldset className="mt-5"><legend className="font-[family-name:var(--nf-mono)] text-[10.5px] uppercase tracking-[.2em] text-[var(--nv-lav)]">Nível</legend>
@@ -156,7 +184,7 @@ export function NoemaHome({ sessions, due, mastery, favReady, ready }: { session
               </div>
               {err && <p role="alert" className="mt-4 text-[13px] text-[#ffb3c1]">{err}</p>}
               <div className="mt-6 flex justify-between gap-3"><button onClick={() => setOpen(false)} className="min-h-12 rounded-full px-5 text-[14px] text-[var(--nv-ivory)]/60">Cancelar</button>
-                <button onClick={create} disabled={topic.trim().length < 2} className="min-h-12 rounded-full bg-[var(--nv-violet)] px-6 font-[family-name:var(--nf-display)] font-semibold text-white shadow-[0_0_40px_-8px_#8B5CF6] disabled:opacity-40">Preparar investigação</button></div>
+                <button onClick={() => create()} disabled={topic.trim().length < 2} className="min-h-12 rounded-full bg-[var(--nv-violet)] px-6 font-[family-name:var(--nf-display)] font-semibold text-white shadow-[0_0_40px_-8px_#8B5CF6] disabled:opacity-40">Preparar investigação</button></div>
               <p className="mt-4 text-[11px] text-[var(--nv-ivory)]/40">Fontes reais via OpenAlex e Wikipédia. A IA só cita o que encontrou; sem fontes suficientes, a sessão não é criada.</p>
             </>)}
           </motion.div>
