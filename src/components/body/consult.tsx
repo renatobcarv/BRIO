@@ -144,7 +144,7 @@ export function Consult({ kind = "completo" }: { kind?: "completo" | "dieta" }) 
     const a = { ...ans, [q.key]: val }; setAns(a); setTxt(String(a[QS[i + 1]?.key] ?? ""));
     say("me", said(q, val));
     let ni = i + 1; while (QS[ni]?.when && !QS[ni].when!(a)) ni++;
-    const nq = QS[ni], r = reactTo(q.key, val);
+    const nq = QS[ni], r = reactTo(q.key, val, a);
     setTyping(q.who); await wait(r ? 650 + Math.min(900, r.length * 12) : 450); setTyping(null);
     if (r) say(q.who, r);
     if (nq && nq.who !== q.who) {
