@@ -4,6 +4,7 @@ import { todayISO } from "@/lib/date";
 import { createClient } from "@/lib/supabase/server";
 import { getSettings } from "@/lib/settings";
 import { accessToken, googleReady, list, type GEvent } from "@/lib/google";
+import { reconcile } from "./sync";
 import { loadGame } from "@/lib/game-data";
 
 export const dynamic = "force-dynamic";
@@ -16,15 +17,20 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
   const from = new Date(Date.parse(month + "T12:00:00Z") - 7 * 864e5).toISOString().slice(0, 10);
   const to = new Date(Date.parse(month + "T12:00:00Z") + 45 * 864e5).toISOString().slice(0, 10);
   const evQ = (cols: string) => sb.from("calendar_events").select(cols).gte("date", from).lte("date", to).order("date").order("start_time", { nullsFirst: true });
+  // Google primeiro: o que foi mudado no celular entra no BRIO antes de montar a tela.
+  const gc = await sb.from("google_calendar").select("refresh_token,calendar_id,email").maybeSingle();
+  let gEvents: GEvent[] = [], gErr = false;
+  if (gc.data && googleReady()) {
+    try {
+      const tok = await accessToken(gc.data.refresh_token), all = await list(tok, gc.data.calendar_id, from, to);
+      await reconcile(sb, tok, gc.data.calendar_id, all, from, to).catch(() => null);
+      gEvents = all.filter((e) => !e.fromBrio && !e.cancelled);
+    } catch { gErr = true; }
+  }
   const [ev0, st] = await Promise.all([
     evQ("id,title,date,start_time,end_time,category,location,notes,remind_min,done"),
     sb.from("settings").select("calendar_token").maybeSingle(),
   ]);
-  const gc = await sb.from("google_calendar").select("refresh_token,calendar_id,email").maybeSingle();
-  let gEvents: GEvent[] = [], gErr = false;
-  if (gc.data && googleReady()) {
-    try { gEvents = (await list(await accessToken(gc.data.refresh_token), gc.data.calendar_id, from, to)).filter((e) => !e.fromBrio); } catch { gErr = true; }
-  }
   // Sem a coluna "done" (migração antiga), busca sem ela.
   const ev = ev0.error ? await evQ("id,title,date,start_time,end_time,category,location,notes,remind_min") : ev0;
   const st2 = await getSettings(sb);

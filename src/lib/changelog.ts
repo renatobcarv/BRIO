@@ -1,6 +1,11 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-08-agenda-sync", date: "2026-12-08", title: "Agenda sincroniza nos dois sentidos", items: [
+    "Mudou um compromisso no Google Agenda do celular? Ao abrir a Agenda do BRIO, ele atualiza aqui também. Apagou lá, some aqui.",
+    "Se um envio para o Google tinha falhado, o BRIO reenvia sozinho a versão mais nova.",
+    "Falha de conexão com o Google agora aparece na tela em vez de passar em silêncio.",
+  ] },
   { id: "2026-12-08-recanto", date: "2026-12-08", title: "Espiritual: o Recanto", items: [
     "O Espiritual virou um refúgio na criação: lago entre pinheiros com a água ondulando, nuvens passando, raios de sol e a luz mudando com a hora do dia (amanhecer, dia, entardecer e noite estrelada com vaga-lumes).",
     "Nova tela Hoje: saudação, pergunta do dia e o anel “Dia com Jeová” (leitura, estudo, oração, gratidão) que se acende a cada passo.",

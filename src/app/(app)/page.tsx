@@ -85,7 +85,7 @@ export default async function Hoje() {
     try {
       const gc = await sb.from("google_calendar").select("refresh_token,calendar_id").maybeSingle();
       const gdone = new Set(((s.prefs?.gdone ?? {}) as Record<string, string[]>)[today] ?? []);
-      if (gc.data) gToday = (await listGoogle(await accessToken(gc.data.refresh_token), gc.data.calendar_id, today, today)).filter((e) => !e.fromBrio && e.date === today)
+      if (gc.data) gToday = (await listGoogle(await accessToken(gc.data.refresh_token), gc.data.calendar_id, today, today)).filter((e) => !e.fromBrio && !e.cancelled && e.date === today)
         .map((e) => ({ id: `g:${e.id}`, title: e.title, start_time: e.start_time, end_time: e.end_time, done: gdone.has(e.id), kind: "evento", google: true, source: "google" as const }));
     } catch { /* Google fora do ar: segue sem */ }
   }

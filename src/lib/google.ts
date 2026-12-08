@@ -51,14 +51,24 @@ export async function upsert(token: string, cal: string, e: Ev, googleId?: strin
 export async function remove(token: string, cal: string, googleId: string) {
   await fetch(`${base(cal)}/${googleId}`, { method: "DELETE", headers: { authorization: `Bearer ${token}` } });
 }
-export type GEvent = { id: string; title: string; date: string; start_time: string | null; end_time: string | null; location: string | null; fromBrio: boolean; link: string | null };
-/** Eventos do Google num intervalo (para mostrar na agenda do BRIO). */
+export type GEvent = { id: string; title: string; date: string; start_time: string | null; end_time: string | null; location: string | null; fromBrio: boolean; link: string | null; updated: string | null; cancelled: boolean; notes: string | null };
+/**
+ * Eventos do Google num intervalo, incluindo os apagados (status "cancelled"), para a sincronia nos dois sentidos.
+ * Falha de rede ou de permissão LANÇA erro (nunca devolve lista vazia), para não confundir "falhou" com "apagaram tudo".
+ */
 export async function list(token: string, cal: string, from: string, to: string): Promise<GEvent[]> {
-  const p = new URLSearchParams({ timeMin: `${from}T00:00:00-03:00`, timeMax: `${to}T23:59:59-03:00`, singleEvents: "true", orderBy: "startTime", maxResults: "500" });
-  const r = await fetch(`${base(cal)}?${p}`, { headers: { authorization: `Bearer ${token}` }, cache: "no-store" });
-  if (!r.ok) return [];
-  const j = (await r.json()) as { items?: { id: string; summary?: string; location?: string; htmlLink?: string; start: { date?: string; dateTime?: string }; end: { date?: string; dateTime?: string }; extendedProperties?: { private?: { brio?: string } } }[] };
+  const out: GEvent[] = []; let page: string | undefined;
   const hm = (dt?: string) => (dt ? new Date(new Date(dt).getTime() - 3 * 36e5).toISOString().slice(11, 16) : null);
-  const day = (s: { date?: string; dateTime?: string }) => s.date ?? new Date(new Date(s.dateTime!).getTime() - 3 * 36e5).toISOString().slice(0, 10);
-  return (j.items ?? []).map((i) => ({ id: i.id, title: i.summary ?? "(sem título)", date: day(i.start), start_time: hm(i.start.dateTime), end_time: hm(i.end.dateTime), location: i.location ?? null, fromBrio: i.extendedProperties?.private?.brio === "1", link: i.htmlLink ?? null }));
+  const day = (s?: { date?: string; dateTime?: string }) => (s ? s.date ?? new Date(new Date(s.dateTime!).getTime() - 3 * 36e5).toISOString().slice(0, 10) : "");
+  for (let guard = 0; guard < 6; guard++) {
+    const p = new URLSearchParams({ timeMin: `${from}T00:00:00-03:00`, timeMax: `${to}T23:59:59-03:00`, singleEvents: "true", showDeleted: "true", maxResults: "500" });
+    if (page) p.set("pageToken", page);
+    const r = await fetch(`${base(cal)}?${p}`, { headers: { authorization: `Bearer ${token}` }, cache: "no-store" });
+    if (!r.ok) throw new Error(`Google respondeu ${r.status}`);
+    const j = (await r.json()) as { nextPageToken?: string; items?: { id: string; status?: string; updated?: string; summary?: string; description?: string; location?: string; htmlLink?: string; start?: { date?: string; dateTime?: string }; end?: { date?: string; dateTime?: string }; extendedProperties?: { private?: { brio?: string } } }[] };
+    for (const i of j.items ?? []) out.push({ id: i.id, title: i.summary ?? "(sem título)", date: day(i.start), start_time: hm(i.start?.dateTime), end_time: hm(i.end?.dateTime), location: i.location ?? null, notes: i.description ?? null,
+      fromBrio: i.extendedProperties?.private?.brio === "1", link: i.htmlLink ?? null, updated: i.updated ?? null, cancelled: i.status === "cancelled" });
+    page = j.nextPageToken; if (!page) break;
+  }
+  return out.sort((a, b) => (a.date + (a.start_time ?? "")).localeCompare(b.date + (b.start_time ?? "")));
 }
