@@ -92,8 +92,8 @@ export function NoemaStage({ children, exit = "/estudos" }: { children: React.Re
         <AnimatePresence>
           {bgOk && (
             // eslint-disable-next-line @next/next/no-img-element
-            <motion.img key={theme} src={`/noema/bg/${theme}.webp`} alt="" onError={() => setBgOk(false)} className="nv-kenburns absolute inset-0 h-full w-full object-cover mix-blend-screen"
-              initial={{ opacity: 0 }} animate={{ opacity: 0.32 }} exit={{ opacity: 0 }} transition={{ duration: 1.6 }} />)}
+            <motion.img key={theme} src={`/noema/bg/${theme}.webp`} alt="" onError={() => setBgOk(false)} className="nv-kenburns absolute inset-0 h-full w-full object-cover object-[8%_center] mix-blend-screen md:object-center"
+              initial={{ opacity: 0 }} animate={{ opacity: 0.5 }} exit={{ opacity: 0 }} transition={{ duration: 1.6 }} />)}
         </AnimatePresence>
         <div className="nv-aurora absolute inset-[-20%]"><span /><span /><span /></div>
         <canvas ref={cv} className="absolute inset-0 h-full w-full" />

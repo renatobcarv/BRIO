@@ -1,6 +1,9 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-08-noema-fundos", date: "2026-12-08", title: "NOEMA: arte de fundo para cada tema", items: [
+    "Nove fundos novos (órbita, ciências, saúde, tecnologia, história, economia, filosofia, astronomia e geral) aparecem conforme o tema da sessão, com zoom lento.",
+  ] },
   { id: "2026-12-08-noema-visual", date: "2026-12-08", title: "NOEMA: menos paredão de texto, mais gráfico", items: [
     "Imagens voltaram a vir em quantidade: a Wikimedia mudou o endereço das miniaturas e o NOEMA descartava boa parte delas.",
     "Sessões novas no estilo revista: artigos curtos e, depois de cada um, um bloco visual (processo em etapas, diagrama, comparação, números grandes, linha do tempo, gráfico ou frase de destaque).",
