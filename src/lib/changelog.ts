@@ -1,6 +1,10 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-08-noema-ideias-variadas", date: "2026-12-08", title: "NOEMA: ideias da IA de todas as áreas", items: [
+    "Cada pedido de tema sorteia áreas diferentes do saber (filosofia, matemática, português, física, história, artes, economia, música e mais de 30 outras) e as 3 sugestões vêm sempre de áreas distintas.",
+    "“Outras ideias” traz um sorteio novo a cada toque.",
+  ] },
   { id: "2026-12-08-noema-fundos", date: "2026-12-08", title: "NOEMA: arte de fundo para cada tema", items: [
     "Nove fundos novos (órbita, ciências, saúde, tecnologia, história, economia, filosofia, astronomia e geral) aparecem conforme o tema da sessão, com zoom lento.",
   ] },

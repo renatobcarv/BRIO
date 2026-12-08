@@ -392,13 +392,17 @@ export async function suggestTopics(): Promise<{ suggestions?: Suggestion[]; err
   ]);
   const hist = (s.data ?? []) as { topic: string; level: string; score: number | null }[];
   const weak = (r.data ?? []).map((x) => `${x.concept} (${((x.noema_sessions as unknown as { topic?: string } | null)?.topic) ?? ""}: ${x.last_status})`);
+  // Variedade de verdade: a cada pedido sorteia áreas diferentes do saber, para a IA não ficar presa em um nicho.
+  const AREAS_SABER = ["filosofia", "lógica", "matemática", "estatística", "física", "química", "biologia", "neurociência", "medicina e saúde", "nutrição", "psicologia", "história", "geografia", "sociologia", "economia", "finanças pessoais", "direito", "política e cidadania", "língua portuguesa (gramática)", "redação e escrita", "literatura", "inglês", "artes visuais", "música", "arquitetura", "computação", "inteligência artificial", "engenharia", "astronomia", "ecologia e clima", "administração e gestão", "oratória e comunicação", "ciência da aprendizagem"];
+  const picks = [...AREAS_SABER].sort(() => Math.random() - 0.5).slice(0, 3);
   const out = await aiJSON<{ suggestions: Suggestion[] }>(null,
     `Você é o curador do NOEMA, uma plataforma de aprendizagem ativa em português do Brasil.
 Proponha exatamente 3 temas de estudo para a próxima sessão de 15–30 minutos, cada um de um tipo diferente:
 - "reforco": revisita um ponto fraco (conceito frágil) por outro ângulo;
 - "aprofundar" ou "conectar": avança a partir do que a pessoa já estudou, ou liga dois temas dela;
 - "novo": um tema fora do histórico que amplia o repertório e tem boa literatura científica.
-Sem histórico: 3 temas "novo" fundamentais e úteis (ciência da aprendizagem, raciocínio, finanças pessoais, saúde, tecnologia…).
+VARIEDADE OBRIGATÓRIA: as 3 sugestões são de áreas do saber DIFERENTES entre si. Para "aprofundar/conectar" e "novo", use estas áreas sorteadas agora: ${picks.join(", ")} (o "reforco" fica na área do ponto fraco). Vale tudo: filosofia, ciências, matemática, português, história, artes, economia…
+Sem histórico: 3 temas "novo", um de cada área sorteada.
 Temas específicos e pesquisáveis (2–6 palavras, como um verbete de enciclopédia), nunca vagos. Sem temas religiosos, místicos ou esotéricos.
 "why": 1 frase dizendo por que este tema agora, citando o histórico quando houver. "goal": objetivo verificável curto. Nível coerente com as notas anteriores.`,
     `Histórico (mais recente primeiro):\n${hist.map((h) => `- ${h.topic} (${h.level}${h.score != null ? `, nota ${h.score}` : ""})`).join("\n") || "(nenhum)"}\n\nConceitos frágeis:\n${weak.join("\n") || "(nenhum)"}`,
