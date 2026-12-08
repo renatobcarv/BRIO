@@ -1,6 +1,11 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-08-noema-fontes", date: "2026-12-08", title: "NOEMA: fontes e imagens muito melhores", items: [
+    "🔎 Além dos estudos em português, o NOEMA agora busca os estudos mais citados da literatura internacional sobre o tema (pelo título do artigo em inglês da Wikipédia).",
+    "🖼️ A mesa de colagem usa as imagens dos próprios artigos da Wikipédia, com a legenda em português, em vez de uma busca solta que trazia imagens fora do assunto.",
+    "Imagens com símbolos religiosos, ocultos ou de culto ficam de fora, assim como legendas em idiomas que você não lê.",
+  ] },
   { id: "2026-12-08-noema-colagem", date: "2026-12-08", title: "NOEMA: mesa de pesquisa com colagem", items: [
     "🖼️ Toda sessão nova do NOEMA abre com uma mesa de colagem: imagens reais do acervo aberto da Wikimedia sobre o tema, espalhadas como fotos numa mesa.",
     "Arraste para reorganizar. Toque numa imagem para ver legenda, autor, licença e a página de origem.",

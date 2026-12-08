@@ -8,7 +8,8 @@ import { aiJSON } from "@/lib/ai/providers";
 import { firstStep, dueAfter, knowledgeScore, nextStep, sanitizePlan, xpFor, CollageImg, type Assessment, type Plan, type Source, type Status } from "@/lib/noema";
 
 const err = (e: { message: string } | null) => (e ? (/relation|does not exist|schema cache/i.test(e.message) ? "Rode a migração 20261209000000_noema.sql no Supabase." : e.message) : null);
-const UA = { "User-Agent": "BRIO-Estudos/1.0 (aprendizagem ativa)" };
+// Política da Wikimedia: User-Agent identificável com um contato (URL do app).
+const UA = { "User-Agent": "BRIO-Estudos/1.0 (https://brio-steel.vercel.app; aprendizagem ativa)", "Api-User-Agent": "BRIO-Estudos/1.0 (https://brio-steel.vercel.app)" };
 
 async function getJSON<T>(url: string, ms = 7000): Promise<T | null> {
   try { const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(ms), next: { revalidate: 86400 } }); return r.ok ? ((await r.json()) as T) : null; } catch { return null; }
@@ -19,41 +20,94 @@ const abstractOf = (inv: Record<string, number[]> | null | undefined) => {
   const s = w.filter(Boolean).join(" "); return s ? s.slice(0, 900) : null;
 };
 
-/** Busca fontes reais e rastreáveis. Sem fonte, não há sessão (RB02). */
-async function research(topic: string): Promise<Source[]> {
+type OA = { results?: { id: string; display_name?: string; publication_year?: number; doi?: string | null; type?: string; open_access?: { is_oa?: boolean; oa_url?: string | null }; primary_location?: { source?: { display_name?: string } | null; landing_page_url?: string | null } | null; authorships?: { author?: { display_name?: string } }[]; abstract_inverted_index?: Record<string, number[]> | null }[] };
+const OA_SELECT = "id,display_name,publication_year,doi,type,open_access,primary_location,authorships,abstract_inverted_index";
+const oaSearch = (q: string, extra = "", n = 6) => getJSON<OA>(`https://api.openalex.org/works?search=${encodeURIComponent(q)}&filter=has_abstract:true${extra}&sort=relevance_score:desc&per-page=${n}&select=${OA_SELECT}`);
+
+/** Busca fontes reais e rastreáveis. Sem fonte, não há sessão (RB02). Devolve também os títulos da Wikipédia (pt e en) para achar imagens. */
+async function research(topic: string): Promise<{ sources: Source[]; pt?: string; en?: string }> {
   const out: Source[] = [];
   const os = await getJSON<[string, string[]]>(`https://pt.wikipedia.org/w/api.php?action=opensearch&format=json&limit=1&search=${encodeURIComponent(topic)}`);
-  const title = os?.[1]?.[0];
-  if (title) {
-    const w = await getJSON<{ title: string; extract?: string; content_urls?: { desktop?: { page?: string } } }>(`https://pt.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`);
-    if (w?.extract) out.push({ id: "w1", kind: "enciclopedia", title: w.title, authors: "Colaboradores da Wikipédia", year: null, doi: null, url: w.content_urls?.desktop?.page ?? `https://pt.wikipedia.org/wiki/${encodeURIComponent(title)}`, venue: "Wikipédia", open: true, excerpt: w.extract.slice(0, 1200) });
+  let pt = os?.[1]?.[0], en: string | undefined;
+  if (pt) {
+    // Artigo em português + o título do mesmo artigo em inglês (segue redirecionamentos).
+    type LL = { query?: { redirects?: { from: string; to: string; tofragment?: string }[]; pages?: Record<string, { title: string; langlinks?: { "*": string }[] }> } };
+    const [w, ll] = await Promise.all([
+      getJSON<{ title: string; extract?: string; content_urls?: { desktop?: { page?: string } } }>(`https://pt.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(pt)}`),
+      getJSON<LL>(`https://pt.wikipedia.org/w/api.php?action=query&format=json&redirects=1&prop=langlinks&lllang=en&titles=${encodeURIComponent(pt)}`),
+    ]);
+    const page = Object.values(ll?.query?.pages ?? {})[0];
+    // Redirecionou para uma SEÇÃO de outro artigo (ex.: "Juros compostos" → "Juro#Juros compostos")? Então o artigo é mais amplo que o tema
+    // e o título em inglês puxaria estudos fora do assunto. Sinônimo simples ("imunológico" → "imunitário") continua valendo.
+    const same = !ll?.query?.redirects?.some((r) => r.tofragment);
+    if (page?.title) pt = page.title;
+    en = same ? page?.langlinks?.[0]?.["*"]?.replace(/\s*\(.*\)$/, "") : undefined;
+    if (w?.extract) out.push({ id: "w1", kind: "enciclopedia", title: w.title, authors: "Colaboradores da Wikipédia", year: null, doi: null, url: w.content_urls?.desktop?.page ?? `https://pt.wikipedia.org/wiki/${encodeURIComponent(pt)}`, venue: "Wikipédia", open: true, excerpt: w.extract.slice(0, 1200) });
   }
-  type OA = { results?: { id: string; display_name?: string; publication_year?: number; doi?: string | null; type?: string; open_access?: { is_oa?: boolean; oa_url?: string | null }; primary_location?: { source?: { display_name?: string } | null; landing_page_url?: string | null } | null; authorships?: { author?: { display_name?: string } }[]; abstract_inverted_index?: Record<string, number[]> | null }[] };
-  const oa = await getJSON<OA>(`https://api.openalex.org/works?search=${encodeURIComponent(topic)}&filter=has_abstract:true&sort=relevance_score:desc&per-page=8&select=id,display_name,publication_year,doi,type,open_access,primary_location,authorships,abstract_inverted_index`);
-  (oa?.results ?? []).forEach((r, i) => {
+  // Estudos: os mais relevantes em português e, pelo título em inglês, os mais citados da literatura internacional.
+  const [ptr, enr] = await Promise.all([oaSearch(topic, "", en ? 4 : 8), en ? oaSearch(en, ",cited_by_count:>20", 6) : Promise.resolve(null)]);
+  const seen = new Set<string>();
+  [...(enr?.results ?? []), ...(ptr?.results ?? [])].forEach((r) => {
     const doi = r.doi ? r.doi.replace("https://doi.org/", "") : null, url = r.doi ?? r.open_access?.oa_url ?? r.primary_location?.landing_page_url ?? r.id;
-    if (!r.display_name || !url || !/^https:\/\//.test(url)) return;
+    if (!r.display_name || !url || !/^https:\/\//.test(url) || seen.has(r.id) || out.length >= 11) return;
+    seen.add(r.id);
     const au = (r.authorships ?? []).map((a) => a.author?.display_name).filter(Boolean) as string[];
-    out.push({ id: `s${i + 1}`, kind: r.type === "review" ? "revisao" : r.type === "preprint" ? "preprint" : "artigo", title: r.display_name.slice(0, 240), authors: au.length > 3 ? `${au.slice(0, 3).join(", ")} et al.` : au.join(", ") || "Autoria não informada", year: r.publication_year ?? null, doi, url, venue: r.primary_location?.source?.display_name ?? null, open: !!r.open_access?.is_oa, excerpt: abstractOf(r.abstract_inverted_index) });
+    out.push({ id: `s${out.filter((x) => x.id.startsWith("s")).length + 1}`, kind: r.type === "review" ? "revisao" : r.type === "preprint" ? "preprint" : "artigo", title: r.display_name.slice(0, 240), authors: au.length > 3 ? `${au.slice(0, 3).join(", ")} et al.` : au.join(", ") || "Autoria não informada", year: r.publication_year ?? null, doi, url, venue: r.primary_location?.source?.display_name ?? null, open: !!r.open_access?.is_oa, excerpt: abstractOf(r.abstract_inverted_index) });
   });
-  return out;
+  return { sources: out, pt, en };
 }
 
 const strip = (h = "") => h.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
-/** Board de colagem: imagens abertas do Wikimedia Commons sobre o tema, com crédito e licença (nunca imagem sem origem). */
-async function collage(topic: string, extra?: string): Promise<CollageImg[]> {
-  type C = { query?: { pages?: Record<string, { title: string; index?: number; imageinfo?: { thumburl?: string; thumbwidth?: number; thumbheight?: number; descriptionurl?: string; mime?: string; extmetadata?: Record<string, { value?: string }> }[] }> } };
-  const q = (s: string) => getJSON<C>(`https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=14&gsrsearch=${encodeURIComponent(s + " filetype:bitmap")}&prop=imageinfo&iiprop=url|mime|extmetadata&iiurlwidth=640`);
-  const res = [await q(topic), extra && extra !== topic ? await q(extra) : null];
-  const seen = new Set<string>(), out: CollageImg[] = [];
-  for (const r of res) for (const p of Object.values(r?.query?.pages ?? {}).sort((a, b) => (a.index ?? 0) - (b.index ?? 0))) {
-    const ii = p.imageinfo?.[0], m = ii?.extmetadata ?? {};
-    if (!ii?.thumburl || !/jpe?g|png|webp/.test(ii.mime ?? "") || seen.has(ii.thumburl)) continue;
-    const lic = strip(m.LicenseShortName?.value); if (!lic) continue;
-    seen.add(ii.thumburl);
-    const c = CollageImg.safeParse({ src: ii.thumburl, caption: strip(m.ImageDescription?.value).slice(0, 200) || p.title.replace(/^File:|\.[a-z]+$/gi, ""), credit: strip(m.Artist?.value).slice(0, 120) || "Wikimedia Commons", license: lic.slice(0, 60), page: ii.descriptionurl ?? "https://commons.wikimedia.org", w: ii.thumbwidth, h: ii.thumbheight });
-    if (c.success) out.push(c.data);
-    if (out.length >= 9) return out;
+/** Nada de símbolos religiosos, ocultos ou de culto nas imagens; nem cédulas, selos e retratos genéricos que não ensinam. */
+const BLOCKED = /church|igreja|cathedral|catedral|chapel|capela|cross|crucif|cruz|saint|santo|santa |bible|b[ií]blia|relig|spiritual|espírit|catequ|temple|templo|mosque|mesquita|altar|occult|ocult|tarot|zodiac|zod[ií]aco|astrolog|pentagram|deity|divindade|idol|[ií]dolo|angel|anjo|demon|dem[ôo]nio|buddha|buda|shrine|santu[áa]rio|halloween|witch|bruxa|bank ?note|c[ée]dula|stamp|selo postal/i;
+type II = { thumburl?: string; thumbwidth?: number; thumbheight?: number; descriptionurl?: string; mime?: string; extmetadata?: Record<string, { value?: string }> };
+type CQ = { query?: { pages?: Record<string, { title: string; index?: number; imageinfo?: II[] }> } };
+const II_PROPS = "prop=imageinfo&iiprop=url|mime|extmetadata&iiurlwidth=640&iiextmetadatalanguage=pt";
+/** Legenda legível para quem fala português: alfabeto latino (descarta árabe, cirílico, CJK…). */
+const LATIN = /^[\p{Script=Latin}\p{N}\p{P}\p{S}\s]+$/u;
+const toImg = (title: string, ii?: II, caption?: string): CollageImg | null => {
+  const m = ii?.extmetadata ?? {}, lic = strip(m.LicenseShortName?.value), desc = strip(m.ImageDescription?.value);
+  const cap = (caption || desc).trim();
+  if (!ii?.thumburl || !/jpe?g|png|webp/.test(ii.mime ?? "") || !lic || (cap && !LATIN.test(cap)) || BLOCKED.test(`${title} ${desc} ${caption ?? ""} ${strip(m.Categories?.value)}`)) return null;
+  const c = CollageImg.safeParse({ src: ii.thumburl, caption: (caption || desc).slice(0, 200) || title.replace(/^(File|Arquivo):|\.[a-z]+$/gi, "").replace(/_/g, " "), credit: strip(m.Artist?.value).slice(0, 120) || "Wikimedia Commons", license: lic.slice(0, 60), page: ii.descriptionurl ?? "https://commons.wikimedia.org", w: ii.thumbwidth, h: ii.thumbheight });
+  return c.success ? c.data : null;
+};
+
+/**
+ * Board de colagem: primeiro as imagens dos próprios artigos da Wikipédia (en e pt), que são as mais relevantes;
+ * depois completa com busca no Commons pelo título em inglês. Só imagens com licença e crédito.
+ */
+async function collage(pt?: string, en?: string): Promise<CollageImg[]> {
+  type ML = { items?: { title: string; type: string; caption?: { text?: string } }[] };
+  // Português primeiro (legendas no nosso idioma), depois inglês.
+  const lists = await Promise.all([
+    pt ? getJSON<ML>(`https://pt.wikipedia.org/api/rest_v1/page/media-list/${encodeURIComponent(pt.replace(/ /g, "_"))}`) : null,
+    en ? getJSON<ML>(`https://en.wikipedia.org/api/rest_v1/page/media-list/${encodeURIComponent(en.replace(/ /g, "_"))}`) : null,
+  ]);
+  const files = new Map<string, string | undefined>();
+  for (const l of lists) for (const it of l?.items ?? []) if (it.type === "image" && it.caption?.text && !/\.svg$/i.test(it.title)) {
+    // Mesmo nome que o Commons devolve: prefixo "File:" (pt usa "Ficheiro:"/"Arquivo:") e espaços no lugar de "_".
+    const key = `File:${it.title.replace(/^[^:]+:/, "").replace(/_/g, " ")}`;
+    if (!files.has(key)) files.set(key, it.caption.text);
+  }
+  const out: CollageImg[] = [], seen = new Set<string>();
+  const push = (x: CollageImg | null) => { if (x && !seen.has(x.src) && out.length < 9) { seen.add(x.src); out.push(x); } };
+  const titles = [...files.keys()].slice(0, 20);
+  if (titles.length) {
+    const r = await getJSON<CQ>(`https://commons.wikimedia.org/w/api.php?action=query&format=json&titles=${encodeURIComponent(titles.join("|"))}&${II_PROPS}`);
+    const byTitle = new Map(Object.values(r?.query?.pages ?? {}).map((p) => [p.title, p.imageinfo?.[0]]));
+    for (const t of titles) push(toImg(t, byTitle.get(t), files.get(t)));
+  }
+  // Reserva: busca no Commons só com o título em inglês (busca em português traz muito ruído).
+  const q = en;
+  if (out.length < 4 && q) {
+    const r = await getJSON<CQ>(`https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=20&gsrsearch=${encodeURIComponent(`"${q}" filetype:bitmap`)}&${II_PROPS}`);
+    // Commons é multilíngue: na reserva, só legendas que parecem português ou inglês.
+    const PTEN = /\b(the|of|and|with|for|from|is|are|o|os|as|de|do|da|dos|das|em|um|uma|com|para|que)\b/i, OTHER = /\b(der|die|das|und|van|het|een|się|és|est|et|del|los|las|el|il|della)\b/i;
+    for (const p of Object.values(r?.query?.pages ?? {}).sort((a, b) => (a.index ?? 0) - (b.index ?? 0))) {
+      const im = toImg(p.title, p.imageinfo?.[0]);
+      if (im && PTEN.test(im.caption) && !OTHER.test(im.caption)) push(im);
+    }
   }
   return out;
 }
@@ -77,7 +131,8 @@ const PLAN_SCHEMA = {
 const NewZ = z.object({ topic: z.string().trim().min(2).max(160), level: z.enum(["iniciante", "intermediario", "avancado"]), goal: z.string().trim().max(400).optional(), minutes: z.number().int().min(5).max(60), intensity: z.enum(["immersive", "balanced", "focus"]) });
 export async function createNoema(input: z.input<typeof NewZ>): Promise<{ id?: string; error?: string }> {
   const p = NewZ.safeParse(input); if (!p.success) return { error: "Preencha o tema (2 a 160 letras)." };
-  const d = p.data, [sources, images] = await Promise.all([research(d.topic), d.intensity === "focus" ? Promise.resolve([]) : collage(d.topic)]);
+  const d = p.data, found = await research(d.topic), sources = found.sources;
+  const imagesP = d.intensity === "focus" ? Promise.resolve([]) : collage(found.pt, found.en);
   if (sources.length < 2) return { error: "Não encontrei fontes verificáveis suficientes para esse tema. Tente outro termo (ou em inglês)." };
   const system = `Você é o motor editorial do NOEMA, uma plataforma de aprendizagem ativa em português do Brasil.
 Monte uma sessão de estudo de ${d.minutes} minutos, nível ${d.level}, como uma revista científica interativa.
@@ -91,7 +146,7 @@ Conceitos: 3–8, ids curtos ("c1"...), peso 1–5 pela importância; objetivos 
   if (raw && typeof raw === "object" && "error" in (raw as object)) return { error: (raw as { error: string }).error };
   const base = sanitizePlan(raw, sources);
   if (!base) return { error: "A IA devolveu um plano inválido. Tente de novo." };
-  const plan = { ...base, collage: images };
+  const plan = { ...base, collage: await imagesP };
   const sb = await createClient();
   const { data, error } = await sb.from("noema_sessions").insert({ topic: d.topic, level: d.level, goal: d.goal || null, minutes: d.minutes, intensity: d.intensity, sources, plan, state: "ready", checkpoint: { stage: "briefing" } }).select("id").single();
   revalidatePath("/estudos/noema");
