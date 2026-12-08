@@ -6,9 +6,9 @@ import { Field, Sheet } from "@/components/kit";
 import { haptic } from "@/components/game/xp";
 import { WeekPlanner } from "./week-planner";
 
-export type GoogleState = { ready: boolean; connected: boolean; email: string | null; migrated: boolean; error: boolean; flash: string | null };
-export type GEv = { id: string; title: string; date: string; start_time: string | null; end_time: string | null; location: string | null; link: string | null };
-export type CalEvent = { id: string; title: string; date: string; start_time: string | null; end_time: string | null; category: string; location: string | null; notes: string | null; remind_min: number | null; done?: boolean };
+export type GoogleState = { ready: boolean; connected: boolean; email: string | null; migrated: boolean; error: boolean; needsScope?: boolean; flash: string | null };
+export type GEv = { id: string; title: string; date: string; start_time: string | null; end_time: string | null; location: string | null; link: string | null; color?: string | null };
+export type CalEvent = { id: string; title: string; date: string; start_time: string | null; end_time: string | null; category: string; location: string | null; notes: string | null; remind_min: number | null; done?: boolean; gcolor?: string | null };
 const CAT: Record<string, { label: string; color: string; e: string }> = {
   pessoal: { label: "Pessoal", color: "#9a978f", e: "📌" }, espiritual: { label: "Espiritual", color: "#ffb21e", e: "📖" },
   campo: { label: "Campo", color: "#f5f5f7", e: "💬" }, treino: { label: "Treino", color: "#ffb21e", e: "🏋️" },
@@ -58,7 +58,7 @@ export function Agenda({ today, month, events, ready, feed, google, gEvents = []
   const blocksOf = (d: string): Block[] => [
     ...routine.map((r) => ({ key: "r" + r.label, title: r.label, start: toMin(r.time), end: toMin(r.time) + 30, color: "#30d158", routine: true })),
     ...(byDay.get(d) ?? []).filter((e) => e.start_time).map((e) => ({ key: e.id, title: e.title, start: toMin(e.start_time!), end: e.end_time ? Math.max(toMin(e.end_time), toMin(e.start_time!) + 20) : toMin(e.start_time!) + 60, color: CAT[e.category]?.color ?? "#9a978f", e })),
-    ...(gBy.get(d) ?? []).filter((e) => e.start_time).map((e) => ({ key: "g" + e.id, title: e.title, start: toMin(e.start_time!), end: e.end_time ? Math.max(toMin(e.end_time), toMin(e.start_time!) + 20) : toMin(e.start_time!) + 60, color: "#e5e5ea", g: e })),
+    ...(gBy.get(d) ?? []).filter((e) => e.start_time).map((e) => ({ key: "g" + e.id, title: e.title, start: toMin(e.start_time!), end: e.end_time ? Math.max(toMin(e.end_time), toMin(e.start_time!) + 20) : toMin(e.start_time!) + 60, color: e.color ?? "#e5e5ea", g: e })),
   ];
   const allDay = (d: string) => [...(byDay.get(d) ?? []).filter((e) => !e.start_time)];
   const nowMin = now ? (new Date(now - 3 * 36e5).getUTCHours() * 60 + new Date(now - 3 * 36e5).getUTCMinutes()) : null;
@@ -98,6 +98,11 @@ export function Agenda({ today, month, events, ready, feed, google, gEvents = []
           </div>
         </div>
       </header>
+      {google?.connected && (google.error || google.needsScope) && (
+        <a href="/api/google/connect" className="flex items-center justify-between gap-3 rounded-2xl border border-[#4285f455] bg-[#4285f414] px-4 py-3 text-sm">
+          <span>{google.error ? "A conexão com o Google caiu. Reconecte para voltar a sincronizar." : "Reconecte o Google uma vez para puxar todas as suas agendas (Rotina, Trabalho, Alimentação…) com as cores de lá."}</span>
+          <span className="btn btn-accent shrink-0">Reconectar</span>
+        </a>)}
 
       {!ready && <p className="glass p-4 mb-4 text-sm text-[#ff6961]">Rode a migração <b>supabase/migrations/20261116000000_agenda.sql</b> no Supabase para usar a agenda.</p>}
 
@@ -229,10 +234,12 @@ function DayTimeline({ date, today, nowMin, blocks, allDay, gAllDay, onEvent, on
 }
 
 /** Cores vivas para a grade da semana (estilo Google Agenda), uma por área. */
+/** Texto escuro em cor clara (branco, limão), claro em cor escura. */
+const ink = (hex: string) => { const n = parseInt(hex.replace("#", "").slice(0, 6), 16); if (Number.isNaN(n)) return "#fff"; const l = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; return l > 0.62 ? "#111" : "#fff"; };
 const VIVID: Record<string, string> = { pessoal: "#5e5ce6", espiritual: "#ff9f0a", campo: "#30b0c7", treino: "#34c759", financas: "#00a86b", trabalho: "#0a84ff", familia: "#ff375f" };
 function WeekGrid({ start, today, nowMin, blocksOf, allDayOf, onDay, onEvent, onEmpty }: { start: string; today: string; nowMin: number | null; blocksOf: (d: string) => Block[]; allDayOf: (d: string) => CalEvent[]; onDay: (d: string) => void; onEvent: (e: CalEvent) => void; onEmpty?: (d: string, min: number) => void }) {
   const days = Array.from({ length: 7 }, (_, i) => add(start, i)), F = 6, T = 24, P = 52;
-  const colorOf = (b: Block) => (b.routine ? "#3a3a3f" : b.g ? "#bf5af2" : VIVID[b.e?.category ?? ""] ?? b.color);
+  const colorOf = (b: Block) => (b.routine ? "#3a3a3f" : b.g ? b.g.color ?? "#bf5af2" : b.e?.gcolor ?? VIVID[b.e?.category ?? ""] ?? b.color);
   return (
     <section className="glass rise overflow-hidden p-0">
       <div className="max-h-[78vh] overflow-auto">
@@ -262,7 +269,7 @@ function WeekGrid({ start, today, nowMin, blocksOf, allDayOf, onDay, onEvent, on
                   return (
                     <button key={b.key} onClick={() => (b.e ? onEvent(b.e) : onDay(d))} title={`${b.title} · ${fmtMin(b.start)}–${fmtMin(b.end)}`}
                       className="absolute overflow-hidden rounded-md px-1.5 py-0.5 text-left shadow-[0_1px_0_rgba(0,0,0,.4)] transition hover:z-10 hover:brightness-110"
-                      style={{ top: top + 1, height: h, left: `calc(${(b.lane / b.lanes) * 100}% + 2px)`, width: `calc(${100 / b.lanes}% - 4px)`, background: b.routine ? "rgba(255,255,255,.06)" : c, border: b.routine ? "1px dashed rgba(48,209,88,.5)" : undefined, color: b.routine ? "rgba(255,255,255,.7)" : "#fff", opacity: b.e?.done ? 0.55 : 1 }}>
+                      style={{ top: top + 1, height: h, left: `calc(${(b.lane / b.lanes) * 100}% + 2px)`, width: `calc(${100 / b.lanes}% - 4px)`, background: b.routine ? "rgba(255,255,255,.06)" : c, border: b.routine ? "1px dashed rgba(48,209,88,.5)" : undefined, color: b.routine ? "rgba(255,255,255,.7)" : ink(c), opacity: b.e?.done ? 0.55 : 1 }}>
                       <span className={`block truncate text-[11px] font-semibold leading-tight ${b.e?.done ? "line-through" : ""}`}>{b.title}</span>
                       {h > 30 && <span className="block truncate text-[10px] leading-tight opacity-85">{fmtMin(b.start)} – {fmtMin(b.end)}</span>}
                     </button>);

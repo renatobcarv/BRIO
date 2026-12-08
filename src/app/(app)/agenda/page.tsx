@@ -3,7 +3,7 @@ import { Agenda, type CalEvent } from "@/components/agenda/agenda";
 import { todayISO } from "@/lib/date";
 import { createClient } from "@/lib/supabase/server";
 import { getSettings } from "@/lib/settings";
-import { accessToken, googleReady, list, type GEvent } from "@/lib/google";
+import { accessToken, googleReady, listAll, type GEvent } from "@/lib/google";
 import { reconcile } from "./sync";
 import { loadGame } from "@/lib/game-data";
 
@@ -19,16 +19,20 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
   const evQ = (cols: string) => sb.from("calendar_events").select(cols).gte("date", from).lte("date", to).order("date").order("start_time", { nullsFirst: true });
   // Google primeiro: o que foi mudado no celular entra no BRIO antes de montar a tela.
   const gc = await sb.from("google_calendar").select("refresh_token,calendar_id,email").maybeSingle();
-  let gEvents: GEvent[] = [], gErr = false;
+  let gEvents: GEvent[] = [], gErr = false, gScope = false;
+  const brioColor = new Map<string, string>();
   if (gc.data && googleReady()) {
     try {
-      const tok = await accessToken(gc.data.refresh_token), all = await list(tok, gc.data.calendar_id, from, to);
-      await reconcile(sb, tok, gc.data.calendar_id, all, from, to).catch(() => null);
+      const tok = await accessToken(gc.data.refresh_token), cal = gc.data.calendar_id;
+      const r = await listAll(tok, cal, from, to); gScope = r.needsScope;
+      const all = r.events, own = all.filter((e) => e.cal === cal);
+      await reconcile(sb, tok, cal, own, from, to).catch(() => null);
+      for (const e of own) if (e.fromBrio && e.color) brioColor.set(e.id, e.color);
       gEvents = all.filter((e) => !e.fromBrio && !e.cancelled);
     } catch { gErr = true; }
   }
   const [ev0, st] = await Promise.all([
-    evQ("id,title,date,start_time,end_time,category,location,notes,remind_min,done"),
+    evQ("id,title,date,start_time,end_time,category,location,notes,remind_min,done,google_id"),
     sb.from("settings").select("calendar_token").maybeSingle(),
   ]);
   // Sem a coluna "done" (migração antiga), busca sem ela.
@@ -45,9 +49,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
   const token = (st.data as { calendar_token?: string | null } | null)?.calendar_token ?? null;
   return (
-    <Agenda today={today} month={month} events={(ev.data ?? []) as unknown as CalEvent[]} ready={!ev.error}
+    <Agenda today={today} month={month} events={((ev.data ?? []) as unknown as (CalEvent & { google_id?: string | null })[]).map(({ google_id, ...e }) => ({ ...e, gcolor: google_id ? brioColor.get(google_id) ?? null : null }))} ready={!ev.error}
       feed={token && host ? `${host}/api/agenda/${token}.ics` : null}
       habits={st2.checklist} checks={(chk.data ?? []).map((c) => `${c.date}|${c.item_key}`)} xp={(game as { xpLog?: never[] } | null)?.xpLog ?? []}
-      google={{ ready: googleReady(), connected: !!gc.data, email: gc.data?.email ?? null, migrated: !gc.error, error: gErr, flash: flash ?? null }} gEvents={gEvents} routine={routine} />
+      google={{ ready: googleReady(), connected: !!gc.data, email: gc.data?.email ?? null, migrated: !gc.error, error: gErr, needsScope: gScope, flash: flash ?? null }} gEvents={gEvents} routine={routine} />
   );
 }

@@ -1,6 +1,11 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-08-agenda-todas", date: "2026-12-08", title: "Agenda: todas as agendas do Google, com as cores de lá", items: [
+    "A Agenda agora puxa todas as agendas visíveis da sua conta Google (Rotina, Trabalho, Alimentação, Tarefas…), não só a principal.",
+    "Cada compromisso aparece com a mesma cor do Google, e o texto fica escuro sobre cores claras.",
+    "Reconecte o Google uma vez para liberar a leitura das outras agendas.",
+  ] },
   { id: "2026-12-08-agenda-sync", date: "2026-12-08", title: "Agenda sincroniza nos dois sentidos", items: [
     "Mudou um compromisso no Google Agenda do celular? Ao abrir a Agenda do BRIO, ele atualiza aqui também. Apagou lá, some aqui.",
     "Se um envio para o Google tinha falhado, o BRIO reenvia sozinho a versão mais nova.",
