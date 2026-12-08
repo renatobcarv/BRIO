@@ -122,7 +122,8 @@ async function collage(pt?: string, en?: string, query?: string): Promise<Collag
   return out;
 }
 
-const dedupe = (l: CollageImg[]) => l.filter((x, i) => l.findIndex((y) => y.src === x.src) === i).slice(0, 12);
+const capKey = (c: string) => c.slice(0, 40).toLowerCase();
+const dedupe = (l: CollageImg[]) => l.filter((x, i) => l.findIndex((y) => y.src === x.src || capKey(y.caption) === capKey(x.caption)) === i).slice(0, 12);
 
 /** Sessões sem colagem (antigas ou sem artigo na Wikipédia): busca as imagens ao abrir e salva no plano. */
 export async function fillCollage(id: string): Promise<{ collage?: CollageImg[] }> {

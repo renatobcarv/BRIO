@@ -127,7 +127,8 @@ function Diagram({ b }: { b: Extract<Block, { type: "diagram" }> }) {
 export function Editorial({ blocks, sources, intensity, collage = [] }: { blocks: Block[]; sources: Source[]; intensity: "immersive" | "balanced" | "focus"; collage?: CollageImg[] }) {
   const deco = intensity !== "focus", full = intensity === "immersive";
   // Mesa de colagem com as primeiras; as demais (ou as mesmas, se forem poucas) anotam as margens dos artigos.
-  const board = collage.slice(0, 6), margin = collage.length > 6 ? collage.slice(6) : collage;
+  const uniq = collage.filter((im, i, a) => a.findIndex((o) => o.src === im.src || o.caption.slice(0, 40).toLowerCase() === im.caption.slice(0, 40).toLowerCase()) === i);
+  const board = uniq.slice(0, 6), margin = uniq.length > 6 ? uniq.slice(6) : uniq;
   let art = 0;
   return (
     <div className="space-y-16">
@@ -138,7 +139,7 @@ export function Editorial({ blocks, sources, intensity, collage = [] }: { blocks
               {deco && <><span aria-hidden className="absolute -right-24 -top-24 h-80 w-80 rounded-full border border-[var(--nv-violet)]/40" /><span aria-hidden className="absolute -right-10 -top-10 h-52 w-52 rounded-full border border-[var(--nv-lav)]/25" /><span aria-hidden className="absolute -bottom-32 -left-20 h-96 w-96 rounded-full bg-[var(--nv-violet)]/15 blur-3xl" /></>}
               <div className="relative max-w-3xl"><Kinetic text={b.title} delay={0.15} className="font-[family-name:var(--nf-display)] text-[clamp(2.6rem,7vw,5.6rem)] font-bold leading-[.95] tracking-tight" /><p className="mx-auto mt-5 max-w-2xl font-[family-name:var(--nf-serif)] text-[clamp(1.1rem,2vw,1.4rem)] italic text-[var(--nv-moon)]/85">{b.dek}</p></div>
             </header>);
-          case "article": { const n = art++, odd = n % 2 === 1, img = deco && margin.length ? margin[n % margin.length] : null; return (
+          case "article": { const n = art++, odd = n % 2 === 1, img = deco && n < margin.length ? margin[n] : null; return (
             <article key={i} className="grid gap-6 md:grid-cols-12">
               <div className={`md:col-span-8 md:row-start-1 ${odd && full ? "md:col-start-5" : "md:col-start-1"}`}><h2 className="font-[family-name:var(--nf-display)] text-[clamp(1.5rem,3vw,2.2rem)] font-semibold leading-tight">{b.heading}<Cite ids={b.sourceIds} sources={sources} /></h2>
                 {b.paragraphs.map((p, k) => <p key={k} className={`mt-4 font-[family-name:var(--nf-serif)] text-[19px] leading-[1.7] text-[var(--nv-ivory)]/90 ${k === 0 && deco ? "first-letter:float-left first-letter:mr-2 first-letter:font-[family-name:var(--nf-display)] first-letter:text-6xl first-letter:leading-[.8] first-letter:text-[var(--nv-violet)]" : ""}`}><Inline text={p} sources={sources} /></p>)}</div>
