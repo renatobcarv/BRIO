@@ -1,6 +1,13 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-08-recanto", date: "2026-12-08", title: "Espiritual: o Recanto", items: [
+    "O Espiritual virou um refúgio na criação: lago entre pinheiros com a água ondulando, nuvens passando, raios de sol e a luz mudando com a hora do dia (amanhecer, dia, entardecer e noite estrelada com vaga-lumes).",
+    "Nova tela Hoje: saudação, pergunta do dia e o anel “Dia com Jeová” (leitura, estudo, oração, gratidão) que se acende a cada passo.",
+    "Depois de ler um capítulo, 30 segundos de reflexão: o que aprendi sobre Jeová e como vou aplicar. Vai para o diário.",
+    "Bíblia viva: os 66 livros como estrelas numa espiral, que brilham conforme você lê. Plano de 6 meses, 1 ano ou 2 anos com a meta de hoje.",
+    "Constância semanal (5 de 7 dias) no lugar da cobrança de sequência, e sons da natureza opcionais: água, pássaros e grilos à noite.",
+  ] },
   { id: "2026-12-08-noema-videos", date: "2026-12-08", title: "NOEMA: vídeos sobre o tema", items: [
     "Cada sessão traz até 6 vídeos: do YouTube (português primeiro, busca segura, só vídeos reais e incorporáveis) e vídeos abertos do Wikimedia Commons.",
     "O player só carrega quando você toca (sem cookies do YouTube antes disso), com legendas em português quando o vídeo tiver.",

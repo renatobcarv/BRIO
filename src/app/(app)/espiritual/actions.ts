@@ -42,3 +42,19 @@ export async function updateJournal(id: string, kind: string, text: string, date
 export async function deleteJournal(id: string) {
   const sb = await createClient(); await sb.from("journal_entries").delete().eq("id", z.string().uuid().parse(id)); done();
 }
+
+/** Plano de leitura guardado nas preferências (sem nova migração). null encerra o plano. */
+export async function setBiblePlan(days: number | null): Promise<string | null> {
+  const sb = await createClient();
+  const { data } = await sb.from("settings").select("prefs").maybeSingle();
+  const prefs = (data?.prefs ?? {}) as Record<string, unknown>;
+  let plan: unknown = null;
+  if (days != null) {
+    const d = z.number().int().min(30).max(1500).parse(days);
+    const { count } = await sb.from("bible_reading").select("book", { count: "exact", head: true });
+    plan = { days: d, start: todayISO(), base: count ?? 0 };
+  }
+  const { error } = await sb.from("settings").update({ prefs: { ...prefs, biblePlan: plan } }).not("id", "is", null);
+  if (error) return error.message;
+  done(); return null;
+}

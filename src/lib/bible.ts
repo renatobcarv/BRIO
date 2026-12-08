@@ -10,3 +10,26 @@ export const BOOKS: [string, number][] = [
   ["3 João", 1], ["Judas", 1], ["Apocalipse", 22],
 ];
 export const TOTAL_CHAPTERS = BOOKS.reduce((a, [, c]) => a + c, 0); // 1189
+
+/** Próximo capítulo a ler: o seguinte ao último lido (por data); sem histórico, Gênesis 1. */
+export function nextChapter(read: { book: number; chapter: number; date_read?: string | null }[]): { b: number; c: number } | null {
+  const set = new Set(read.map((r) => `${r.book}:${r.chapter}`));
+  const last = [...read].sort((a, b) => (b.date_read ?? "").localeCompare(a.date_read ?? "") || b.book - a.book || b.chapter - a.chapter)[0];
+  let b = last ? last.book : 1, c = last ? last.chapter + 1 : 1;
+  for (let guard = 0; guard < TOTAL_CHAPTERS; guard++) {
+    if (c > BOOKS[b - 1][1]) { b = b === 66 ? 1 : b + 1; c = 1; }
+    if (!set.has(`${b}:${c}`)) return { b, c };
+    c++;
+  }
+  return null;
+}
+
+/** Plano de leitura: quantos capítulos hoje para terminar no prazo, e se está em dia. */
+export type BiblePlan = { days: number; start: string; base: number };
+export function planStatus(plan: BiblePlan, readTotal: number, today: string) {
+  const elapsed = Math.max(0, Math.round((Date.parse(today + "T12:00:00Z") - Date.parse(plan.start + "T12:00:00Z")) / 864e5)) + 1;
+  const goal = TOTAL_CHAPTERS - plan.base, perDay = goal / plan.days;
+  const expected = Math.min(goal, Math.ceil(perDay * elapsed)), done = Math.max(0, readTotal - plan.base);
+  const left = Math.max(1, plan.days - elapsed + 1), remaining = Math.max(0, goal - done);
+  return { elapsed, perDay, expected, done, diff: done - expected, todayTarget: Math.max(1, Math.ceil(remaining / left)), daysLeft: plan.days - elapsed, pct: goal ? done / goal : 1 };
+}
