@@ -14,7 +14,7 @@ type Provider = {
   ready: () => boolean;
   model: () => string;
   stream: (system: string, msgs: Msg[]) => Promise<StreamResult>;
-  json: <T>(system: string, user: string, schema: Record<string, unknown>) => Promise<T | { error: string }>;
+  json: <T>(system: string, user: string, schema: Record<string, unknown>, maxTokens?: number) => Promise<T | { error: string }>;
 };
 
 const claudeModel = () => process.env.AI_CLAUDE_MODEL || "claude-sonnet-5-5";
@@ -38,11 +38,11 @@ const claude: Provider = {
     }
     return { chunks: chunks(), done };
   },
-  async json<T>(system: string, user: string, schema: Record<string, unknown>) {
+  async json<T>(system: string, user: string, schema: Record<string, unknown>, maxTokens = 4000) {
     try {
       const client = new Anthropic();
       const r = await client.messages.create({
-        model: process.env.AI_CLAUDE_FAST_MODEL || "claude-haiku-5-5", max_tokens: 4000, system,
+        model: process.env.AI_CLAUDE_FAST_MODEL || "claude-haiku-5-5", max_tokens: maxTokens, system,
         tools: [{ name: "responder", description: "Devolve a resposta estruturada.", input_schema: schema as Anthropic.Tool.InputSchema }],
         tool_choice: { type: "tool", name: "responder" },
         messages: [{ role: "user", content: user }],
@@ -113,13 +113,13 @@ export function pick(id?: string | null): ProviderId | null {
 }
 
 /** JSON estruturado com queda automática para o outro provedor. */
-export async function aiJSON<T>(id: string | null | undefined, system: string, user: string, schema: Record<string, unknown>): Promise<T | { error: string }> {
+export async function aiJSON<T>(id: string | null | undefined, system: string, user: string, schema: Record<string, unknown>, maxTokens?: number): Promise<T | { error: string }> {
   const first = pick(id);
   if (!first) return { error: "Nenhuma IA configurada. Defina ANTHROPIC_API_KEY ou GEMINI_API_KEY na Vercel." };
-  const r = await PROVIDERS[first].json<T>(system, user, schema);
+  const r = await PROVIDERS[first].json<T>(system, user, schema, maxTokens);
   if (r && typeof r === "object" && "error" in (r as object)) {
     const other: ProviderId = first === "claude" ? "gemini" : "claude";
-    if (PROVIDERS[other].ready()) return PROVIDERS[other].json<T>(system, user, schema);
+    if (PROVIDERS[other].ready()) return PROVIDERS[other].json<T>(system, user, schema, maxTokens);
   }
   return r;
 }

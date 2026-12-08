@@ -1,6 +1,11 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-08-noema-denso", date: "2026-12-08", title: "NOEMA: pesquisa mais densa e colagem mais rica", items: [
+    "Até 18 fontes por sessão: revisões de literatura, estudos abertos com PDF, os mais citados e os verbetes da Wikipédia em português e inglês.",
+    "Sessões mais profundas: 5 a 8 artigos com mecanismo, exemplo concreto e erro comum, e evidências que comparam o que cada estudo mostra.",
+    "Colagem com até 16 imagens, incluindo diagramas, reunidas de vários artigos relacionados ao tema, sem puxar assuntos que não têm a ver.",
+  ] },
   { id: "2026-12-08-noema-imagens", date: "2026-12-08", title: "NOEMA: imagens em toda sessão e leitura sem bugs", items: [
     "Imagens agora aparecem mesmo quando o tema não tem artigo próprio na Wikipedia: a busca vai pelos artigos mais próximos em inglês.",
     "Sessões antigas buscam imagens sozinhas ao abrir.",

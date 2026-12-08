@@ -4,6 +4,8 @@ import { todayISO } from "@/lib/date";
 import type { Status } from "@/lib/noema";
 
 export const dynamic = "force-dynamic";
+// Sessões densas: pesquisa em várias APIs + texto longo da IA. As server actions desta página herdam o limite.
+export const maxDuration = 180;
 
 export default async function Page() {
   const sb = await createClient();

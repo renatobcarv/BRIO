@@ -3,6 +3,7 @@ import { NoemaSession, type NoemaRow } from "@/components/noema/session";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 120;
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

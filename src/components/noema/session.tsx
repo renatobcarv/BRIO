@@ -36,7 +36,7 @@ export function NoemaSession({ row }: { row: NoemaRow }) {
   const host = useRef<HTMLDivElement>(null);
   // Sessões sem imagens (antigas, ou tema sem artigo na Wikipédia) buscam a colagem ao abrir.
   const [images, setImages] = useState(row.plan.collage ?? []);
-  useEffect(() => { if (row.intensity !== "focus" && images.length < 4) fillCollage(row.id).then((r) => r.collage?.length && setImages(r.collage)); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [row.id]);
+  useEffect(() => { if (row.intensity !== "focus" && images.length < 8) fillCollage(row.id).then((r) => r.collage?.length && setImages(r.collage)); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [row.id]);
   const go = (s: Stage, extra: { draft?: string } = {}) => { setStage(s); setErr(""); saveCheckpoint(row.id, { stage: s, elapsedMs: study.ms, recallMs: recallClock.ms, ...extra }); document.querySelector("[data-noema-scroll]")?.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" }); };
 
   // Salva o progresso a cada 20 s e ao sair da página.
