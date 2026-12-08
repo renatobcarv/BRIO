@@ -174,6 +174,8 @@ export function blocks(goal: Goal, totalWeeks: number, level: Level): Block[] {
 
 /** Isolados ficam sempre em 8+ repetições: carga máxima em isolado rende pouco e machuca. */
 export const ISOLATION = /elevação lateral|elevação frontal|crossover|crucifixo|peck deck|rosca|tríceps|face pull|panturrilha|extensora|flexora|abdução|abdominal|prancha|elevação de pernas|glúteo na polia|pallof/i;
+/** Puxadas verticais: costas precisa de um vertical e um horizontal na semana e, com 2 exercícios, no mesmo dia. */
+const VERTICAL = /puxada|barra fixa|pulldown/i;
 const pick = (pool: Pool, m: Muscle, i: number) => { const l = pool[m] ?? []; return l.length ? l[i % l.length] : null; };
 let seq = 0;
 const pid = () => `c${Date.now().toString(36)}${(seq++).toString(36)}`;
@@ -217,9 +219,16 @@ function buildSession(a: TrainAnswers, b: Block, d: { name: string; muscles: Mus
     const lead = !covered.has(m) && strength && a.equipment === "academia" && BIG3[m] && o === 0 && focus === "geral" ? BIG3[m]! : pick(pool, m, o);
     if (!lead) continue;
     const used = new Set(out.map((e) => e.name));
-    const first = used.has(lead) ? pick(pool, m, o + 1) ?? lead : lead;
+    // Composto sempre na frente; o 2º exercício cobre o OUTRO padrão (costas: vertical + horizontal; peito/pernas: composto + isolado).
+    const comps = (pool[m] ?? []).filter((n) => !iso(n) && !used.has(n));
+    const lead2 = iso(lead) && comps.length ? comps[o % comps.length] : lead;
+    const first = used.has(lead2) ? comps.find((n) => n !== lead2) ?? pick(pool, m, o + 1) ?? lead2 : lead2;
     if (big && t >= 6) {
-      const second = [pick(pool, m, o + 1), pick(pool, m, o + 2)].find((n) => n && n !== first && !used.has(n));
+      const vertical = (n: string) => VERTICAL.test(n);
+      const rest = (pool[m] ?? []).filter((n) => n !== first && !used.has(n));
+      const second = m === "costas"
+        ? rest.find((n) => vertical(n) !== vertical(first)) ?? rest[0]
+        : rest.find((n) => iso(n) !== iso(first)) ?? rest[0];
       out.push(mkEx(first, m, Math.min(4, Math.ceil(t / 2)), iso(first) ? isoReps : b.reps, iso(first) ? 75 : 150));
       if (second) out.push(mkEx(second, m, Math.max(2, Math.min(4, Math.floor(t / 2))), iso(second) ? isoReps : b.reps, iso(second) ? 75 : 120));
     } else out.push(mkEx(first, m, Math.max(2, Math.min(big ? 5 : 4, t)), iso(first) ? isoReps : b.reps, iso(first) ? 75 : big ? 150 : 90));
@@ -236,6 +245,12 @@ function buildSession(a: TrainAnswers, b: Block, d: { name: string; muscles: Mus
     if (total() > setCap) { const big = out.reduce((k, e, i) => (!protectedN.has(e.name) && e.sets > 3 && (k < 0 || e.sets > out[k].sets) ? i : k), -1); if (big >= 0) { out[big].sets--; continue; } }
     const i = secondOf() >= 0 ? secondOf() : dropIdx(); if (i < 0) break; out.splice(i, 1);
   }
+  // Ordem (Simão 2012): básicos do dia, depois compostos, depois isolados — sem perder a ordem entre iguais.
+  const head = out.splice(0, Math.min(lifts.length, out.length));
+  out.sort((x, y) => Number(iso(x.name)) - Number(iso(y.name)));
+  out.unshift(...head);
+  // Isolados toleram ir mais perto da falha com pouco risco (Refalo 2023): +0,5 de RPE neles.
+  for (const e of out) if (iso(e.name) && e.rpe != null && b.kind !== "deload") { e.rpe = Math.min(9.5, e.rpe + 0.5); e.rir = Math.max(0, Math.round(10 - e.rpe)); }
   // 4. Estratégia SÓ se necessária: pouco tempo → superset agonista-antagonista (mantém volume, poupa tempo).
   if (needsTime) for (const [x, y] of ANTAGONISTS) {
     const i = out.findIndex((e) => e.muscle === x && !protectedN.has(e.name) && !e.notes), j = out.findIndex((e) => e.muscle === y && !protectedN.has(e.name) && !e.notes);

@@ -1,6 +1,12 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-08-treino-padroes", date: "2026-12-08", title: "Treinos montados por padrão de movimento", items: [
+    "🏋️ Costas agora alterna puxada vertical (puxada/barra fixa) e remada na semana, em vez de duas remadas no mesmo dia.",
+    "Compostos sempre antes dos isolados, e o 2º exercício do grupo cobre o outro padrão (ex.: supino + crucifixo).",
+    "Isolados vão um pouco mais perto da falha (RPE +0,5), onde o risco é baixo e o estímulo compensa.",
+    "Para valer no seu plano, gere o programa de novo em Treino.",
+  ] },
   { id: "2026-12-08-noema-tudo", date: "2026-12-08", title: "Estudos inteiro dentro do NOEMA", items: [
     "🟣 Trilhas, Estudar com IA, Conhecimento, Build Lab e Conquistas agora vivem dentro do NOEMA, em tela cheia, com o mesmo fundo de constelação.",
     "Uma barra de vidro (em cima no computador, embaixo no celular) troca de área sem sair do NOEMA, cada uma com sua cor.",
