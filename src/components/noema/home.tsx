@@ -122,8 +122,9 @@ export function NoemaHome({ sessions, due, mastery, favReady, ready }: { session
       </section>
 
       <AnimatePresence>{open && (
-        <motion.div role="dialog" aria-modal aria-label="Nova sessão" className="fixed inset-0 z-[150] grid place-items-center bg-[#100C18]/55 p-4 backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onKeyDown={(e) => e.key === "Escape" && !pending && setOpen(false)}>
-          <motion.div initial={reduce ? false : { y: 30, scale: 0.97 }} animate={{ y: 0, scale: 1 }} className="noema-root nv-glass w-full max-w-xl rounded-[30px] p-6 text-[var(--nv-ivory)]" style={{ ["--tint" as string]: "rgba(33,24,48,.55)" }}>
+        <motion.div role="dialog" aria-modal aria-label="Nova sessão" className="fixed inset-0 z-[150] grid place-items-center bg-[#100C18]/55 p-4 backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onKeyDown={(e) => e.key === "Escape" && !pending && setOpen(false)} onClick={(e) => { if (e.target === e.currentTarget && !pending) setOpen(false); }}>
+          <motion.div initial={reduce ? false : { y: 30, scale: 0.97 }} animate={{ y: 0, scale: 1 }} className="noema-root nv-glass relative max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-[30px] p-6 pt-7 text-[var(--nv-ivory)]" style={{ ["--tint" as string]: "rgba(33,24,48,.55)" }}>
+            {!pending && <button type="button" onClick={() => setOpen(false)} aria-label="Fechar" className="absolute right-4 top-4 z-10 grid h-10 w-10 place-items-center rounded-full border border-[var(--nv-moon)]/20 bg-[var(--nv-void)]/60 text-[18px] text-[var(--nv-ivory)]/75 transition hover:rotate-90 hover:bg-[var(--nv-violet)]/30 hover:text-white">✕</button>}
             {pending ? (
               <div className="py-10 text-center" aria-live="polite">
                 <motion.div className="mx-auto h-20 w-20 rounded-full border-2 border-[var(--nv-violet)] border-t-transparent" animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 1, ease: "linear" }} />
@@ -131,7 +132,7 @@ export function NoemaHome({ sessions, due, mastery, favReady, ready }: { session
                 <p className="mt-2 font-[family-name:var(--nf-mono)] text-[12px] text-[var(--nv-lav)]">{PREP[prep]}</p>
               </div>
             ) : (<>
-              <label htmlFor="nt" className="font-[family-name:var(--nf-display)] text-2xl font-semibold">O que você quer compreender hoje?</label>
+              <label htmlFor="nt" className="block pr-12 font-[family-name:var(--nf-display)] text-2xl font-semibold">O que você quer compreender hoje?</label>
               {/* Tema proposto pela IA a partir do seu histórico e dos conceitos frágeis. */}
               <div className="mt-3">
                 {!sugs ? (
