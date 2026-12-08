@@ -1,6 +1,12 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-08-consulta", date: "2026-12-08", title: "Consulta do treinador revista", items: [
+    "🐛 Corrigido: tocar de novo enquanto o treinador respondia repetia a pergunta e a resposta no chat.",
+    "🐛 Corrigido: o prazo do peso objetivo (dieta) sobrescrevia a duração da campanha de treino.",
+    "🗣️ Perguntas mais precisas: dias numa semana difícil, sono de verdade, onde e em qual movimento dói, e no máximo 2 pontos fracos para o extra render.",
+    "Cada opção de objetivo, nível e duração agora explica o que significa.",
+  ] },
   { id: "2026-12-08-treino-peito", date: "2026-12-08", title: "Mais variações de peito", items: [
     "🏋️ O rodízio de peito agora alterna supino reto com barra, supino reto com halteres, supino inclinado com halteres e supino inclinado com barra.",
     "Toda semana continua com um reto e um inclinado, para pegar o peitoral inteiro.",

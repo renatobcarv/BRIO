@@ -16,7 +16,7 @@ export function reactTo(key: string, val: unknown): string | null {
     case "bench": case "squat": return v ? "Anotado. Vou comparar com seu peso pra ser sincero sobre o nível." : null;
     case "dietGoal": return v === "perder" ? "Emagrecer com déficit moderado: perde gordura sem perder músculo." : v === "ganhar" ? "Ganhar músculo: superávit pequeno, sem virar bulking sujo." : v === "recomp" ? "Shape estético: secar e definir. Proteína alta e paciência." : "Manter: comer bem pra treinar bem.";
     case "targetKg": return v ? "Anotado. Vou calcular o ritmo seguro pra chegar lá sem perder músculo." : null;
-    case "weeks": return v ? "Se der pra chegar nesse prazo com segurança, ótimo. Se não, eu te mostro o prazo real." : null;
+    case "dietWeeks": return v ? "Se der pra chegar nesse prazo com segurança, ótimo. Se não, eu te mostro o prazo real." : null;
     case "runs": return `${v} corridas. Vou deixar a maioria leve e uma forte, longe dos dias de perna.`;
     case "runGoal": return v === "21k" ? "Meia maratona! O longão vai crescendo semana a semana." : v === "saude" ? "Fôlego e saúde: corrida leve é o coração disso." : `${v}: vou incluir tiros no ritmo de prova.`;
     case "style": return v === "oldschool" ? "Old school. Barra, básico pesado e suor. Do jeito clássico." : "Moderno: vou usar o melhor das máquinas e polias.";

@@ -15,27 +15,31 @@ type Opt<T> = { v: T; l: string; d?: string };
 type Q = { who: "treino" | "dieta"; key: string; ask: string; why?: string; opts?: Opt<unknown>[]; multi?: number; input?: "number" | "text"; unit?: string; skip?: boolean; when?: (a: Record<string, unknown>) => boolean };
 
 /** O plano começa JÁ: semana 1 = esta semana (segunda-feira atual, no horário de Brasília). */
+const GOAL_D: Record<Goal, string> = {
+  powerbuilding: "Ficar mais forte e mais bonito ao mesmo tempo", forca: "Subir a carga nos básicos", hipertrofia: "Ganhar músculo visível",
+  recomposicao: "Perder gordura e ganhar músculo juntos", emagrecimento: "Perder gordura sem perder músculo", condicionamento: "Fôlego e disposição", hibrido: "Correr bem e treinar força",
+};
 const thisMonday = () => { const d = new Date(Date.now() - 3 * 36e5); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); };
 const Qs: Q[] = [
-  { who: "treino", key: "goal", ask: "Qual é o seu objetivo principal agora?", opts: (Object.keys(GOALS) as Goal[]).map((g) => ({ v: g, l: GOALS[g] })) },
+  { who: "treino", key: "goal", ask: "Daqui a 3 meses, o que você quer ver de diferente?", why: "Um objetivo principal por vez. Ele decide repetições, volume e se a dieta vai em déficit ou superávit.", opts: (Object.keys(GOALS) as Goal[]).map((g) => ({ v: g, l: GOALS[g], d: GOAL_D[g] })) },
   { who: "treino", key: "runs", when: (a) => a.goal === "hibrido", ask: "Quantas corridas por semana você consegue?", why: "Maioria leve, uma forte. Corrida e força convivem bem quando bem distribuídas.", opts: [2, 3, 4, 5].map((n) => ({ v: n, l: `${n} corridas` })) },
   { who: "treino", key: "runGoal", when: (a) => a.goal === "hibrido", ask: "E na corrida, qual o objetivo?", opts: [{ v: "saude", l: "Saúde e fôlego" }, { v: "5k", l: "Correr 5 km bem" }, { v: "10k", l: "10 km" }, { v: "21k", l: "Meia maratona (21 km)" }] },
-  { who: "treino", key: "style", ask: "Que estilo de treino de força você curte?", why: "Os dois funcionam; o melhor é o que você segue com vontade.", opts: [{ v: "moderno", l: "Moderno", d: "Máquinas, polias e variedade" }, { v: "oldschool", l: "Old school", d: "Barra, básicos pesados, poucos exercícios, séries retas" }] },
+  { who: "treino", key: "style", ask: "Que tipo de treino te faz querer voltar amanhã?", why: "Os dois funcionam; o melhor é o que você segue com vontade.", opts: [{ v: "moderno", l: "Moderno", d: "Máquinas, polias e variedade" }, { v: "oldschool", l: "Old school", d: "Barra, básicos pesados, poucos exercícios, séries retas" }] },
   { who: "treino", key: "focus", ask: "Quer um foco nos levantamentos básicos?", why: "Especializar = treinar o levantamento mais vezes por semana, com pesado, volume e técnica.", opts: (Object.keys(FOCUS) as Focus[]).map((f) => ({ v: f, l: FOCUS[f].label, d: FOCUS[f].hint })) },
-  { who: "treino", key: "level", ask: "Há quanto tempo você treina com consistência?", why: "Define o volume inicial: iniciantes crescem com menos.", opts: [{ v: "iniciante", l: "Menos de 1 ano" }, { v: "intermediario", l: "1 a 3 anos" }, { v: "avancado", l: "Mais de 3 anos" }] },
-  { who: "treino", key: "days", ask: "Quantos dias por semana você consegue treinar de verdade?", why: "Melhor um plano que você cumpre do que um perfeito que abandona.", opts: [2, 3, 4, 5, 6].map((n) => ({ v: n, l: `${n} dias` })) },
-  { who: "treino", key: "minutes", ask: "Quanto tempo por treino?", why: "Treino curto bem feito vence treino longo pela metade.", opts: [
+  { who: "treino", key: "level", ask: "Há quanto tempo você treina sem parar mais de um mês?", why: "Conta o tempo de treino contínuo, não desde a primeira matrícula. Define o volume inicial: quem está começando cresce com menos.", opts: [{ v: "iniciante", l: "Menos de 1 ano", d: "Ainda ganho carga quase toda semana" }, { v: "intermediario", l: "1 a 3 anos", d: "A carga sobe, mas mês a mês" }, { v: "avancado", l: "Mais de 3 anos", d: "Cada quilo na barra custa um bloco inteiro" }] },
+  { who: "treino", key: "days", ask: "Numa semana difícil, quantos dias você ainda treinaria?", why: "Responda pela semana ruim, não pela ideal. Plano que você cumpre vence plano perfeito que você abandona.", opts: [2, 3, 4, 5, 6].map((n) => ({ v: n, l: `${n} dias` })) },
+  { who: "treino", key: "minutes", ask: "Quanto tempo você tem por treino, do aquecimento ao fim?", why: "Conto uns 3 minutos por série com descanso. Treino curto bem feito vence treino longo pela metade.", opts: [
     { v: 30, l: "30 min · executivo", d: "Só o essencial: 4 exercícios, básicos primeiro" }, { v: 45, l: "45 min · enxuto", d: "5 exercícios" },
     { v: 60, l: "60 min · padrão", d: "6 exercícios" }, { v: 75, l: "75 min · completo", d: "7 exercícios" }, { v: 90, l: "90 min · longo", d: "8 exercícios" }] },
   { who: "treino", key: "bench", skip: true, input: "text", ask: "Qual o máximo que você já fez no supino?", why: "Pode ser 1 repetição (ex.: 100) ou carga × repetições (ex.: 80x5). Uso para avaliar seu nível com sinceridade e calcular suas primeiras cargas." },
   { who: "treino", key: "squat", skip: true, input: "text", ask: "E no agachamento, qual o máximo?", why: "Ex.: 140 ou 110x5. Não fez? É só pular." },
   { who: "treino", key: "deadlift", skip: true, input: "text", ask: "E no levantamento terra?", why: "Ex.: 160 ou 130x5." },
-  { who: "treino", key: "equipment", ask: "Onde você vai treinar?", opts: [{ v: "academia", l: "Academia completa" }, { v: "halteres", l: "Halteres e banco" }, { v: "casa", l: "Em casa (peso do corpo)" }] },
-  { who: "treino", key: "priority", ask: "Qual o seu ponto fraco?", why: "Marque quantos quiser: esses grupos ganham séries extras. Quanto mais você marca, mais o extra é dividido entre eles.", multi: 99, opts: (["peito", "costas", "ombro_anterior", "ombro_lateral", "ombro_posterior", "biceps", "triceps", "quadriceps", "posteriores", "gluteos", "panturrilhas", "abdomen"] as Muscle[]).map((m) => ({ v: m, l: MUSCLES[m] })) },
-  { who: "treino", key: "sleep", ask: "Quantas horas você dorme por noite, em média?", why: "Sono curto reduz a recuperação: o volume começa menor.", opts: [5, 6, 7, 8, 9].map((n) => ({ v: n, l: `${n}h${n === 9 ? "+" : ""}` })) },
-  { who: "treino", key: "stress", ask: "Como está o estresse no dia a dia?", opts: [{ v: "baixo", l: "Baixo" }, { v: "medio", l: "Médio" }, { v: "alto", l: "Alto" }] },
-  { who: "treino", key: "injuries", ask: "Alguma lesão ou dor que eu deva saber?", input: "text", skip: true },
-  { who: "treino", key: "weeks", ask: "Quanto tempo de campanha?", opts: [8, 12, 16].map((n) => ({ v: n, l: `${n} semanas` })) },
+  { who: "treino", key: "equipment", ask: "Onde você vai treinar na maior parte das vezes?", opts: [{ v: "academia", l: "Academia completa" }, { v: "halteres", l: "Halteres e banco" }, { v: "casa", l: "Em casa (peso do corpo)" }] },
+  { who: "treino", key: "priority", ask: "Qual grupo você olha no espelho e acha que ficou pra trás?", why: "Marque no máximo 2 para o extra fazer diferença: com mais, as séries extras se dividem e rendem menos.", multi: 99, opts: (["peito", "costas", "ombro_anterior", "ombro_lateral", "ombro_posterior", "biceps", "triceps", "quadriceps", "posteriores", "gluteos", "panturrilhas", "abdomen"] as Muscle[]).map((m) => ({ v: m, l: MUSCLES[m] })) },
+  { who: "treino", key: "sleep", ask: "Quantas horas você dorme de verdade, na média da semana?", why: "Conta o sono, não o tempo na cama. Menos de 6,5 h reduz a recuperação, então o volume começa menor.", opts: [5, 6, 7, 8, 9].map((n) => ({ v: n, l: `${n}h${n === 9 ? "+" : ""}` })) },
+  { who: "treino", key: "stress", ask: "Como está a pressão do dia a dia: trabalho, família, contas?", why: "Estresse também gasta recuperação. Não é fraqueza, é fisiologia.", opts: [{ v: "baixo", l: "Tranquilo" }, { v: "medio", l: "Normal, com picos" }, { v: "alto", l: "Pesado quase todo dia" }] },
+  { who: "treino", key: "injuries", ask: "Alguma dor ou lesão? Diga onde e em qual movimento dói.", why: "Ex.: “ombro direito no supino” me ajuda mais que “ombro”. Sem nada? É só pular.", input: "text", skip: true },
+  { who: "treino", key: "weeks", ask: "Quanto tempo de campanha até a próxima reavaliação?", why: "Ao fim dela a gente refaz a consulta com seus números novos.", opts: [{ v: 8, l: "8 semanas", d: "1 ciclo e deload" }, { v: 12, l: "12 semanas", d: "2 ciclos: o padrão para ver diferença" }, { v: 16, l: "16 semanas", d: "3 ciclos com rodízio de exercícios" }] },
   { who: "dieta", key: "dietGoal", ask: "Qual seu objetivo com a alimentação?", opts: [
     { v: "perder", l: "Emagrecer", d: "Perder gordura com déficit moderado e proteína alta" }, { v: "ganhar", l: "Ganhar músculo", d: "Superávit pequeno para crescer com pouca gordura" },
     { v: "recomp", l: "Shape estético", d: "Secar e definir mantendo (ou ganhando) músculo" }, { v: "manter", l: "Manter", d: "Comer para render e recuperar" }] },
@@ -44,7 +48,7 @@ const Qs: Q[] = [
   { who: "dieta", key: "cm", ask: "Altura?", input: "number", unit: "cm" },
   { who: "dieta", key: "kg", ask: "Peso atual?", input: "number", unit: "kg" },
   { who: "dieta", key: "targetKg", skip: true, input: "number", unit: "kg", ask: "Qual o seu peso objetivo?", why: "Com ele eu calculo o déficit (ou superávit) pelo ritmo seguro: perder 0,5–1% do peso por semana, ganhar 0,25–0,5%." },
-  { who: "dieta", key: "weeks", skip: true, input: "number", unit: "semanas", when: (a) => Number(a.targetKg) > 0, ask: "Em quantas semanas você quer chegar lá?", why: "Opcional. Se for rápido demais, eu seguro no ritmo seguro e te mostro o prazo real." },
+  { who: "dieta", key: "dietWeeks", skip: true, input: "number", unit: "semanas", when: (a) => Number(a.targetKg) > 0, ask: "Em quantas semanas você quer chegar lá?", why: "Opcional. Se for rápido demais, eu seguro no ritmo seguro e te mostro o prazo real." },
   { who: "dieta", key: "meals", ask: "Quantas refeições por dia combinam com sua rotina?", opts: [3, 4, 5, 6].map((n) => ({ v: n, l: `${n}` })) },
   { who: "dieta", key: "likes", ask: "O que você gosta de comer?", input: "text", skip: true },
   { who: "dieta", key: "dislikes", ask: "E o que não come de jeito nenhum?", input: "text", skip: true },
@@ -105,6 +109,7 @@ export function Consult({ kind = "completo" }: { kind?: "completo" | "dieta" }) 
   const specialist = WHO[q.who];
   const [chat, setChat] = useState<Msg[]>([]), [typing, setTyping] = useState<"treino" | "dieta" | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const moving = useRef(false), [locked, setLocked] = useState(false);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [chat, typing]);
   const say = (from: Msg["from"], text: string) => setChat((c) => [...c, { id: ++msgId, from, text }]);
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -121,16 +126,21 @@ export function Consult({ kind = "completo" }: { kind?: "completo" | "dieta" }) 
   const goBack = () => {
     let k = i - 1; while (k > 0 && QS[k].when && !QS[k].when!(ans)) k--;
     const previous = QS[k];
-    if (!previous || typing) return;
+    if (!previous || typing || moving.current) return;
     setTxt(previous.input ? String(ans[previous.key] ?? "") : "");
     // Some com a última resposta e o que veio depois dela no chat.
     setChat((c) => { const at = c.map((m) => m.from).lastIndexOf("me"); return at >= 0 ? c.slice(0, at) : c; });
     setRes(null); setI(k);
   };
   const train = (): TrainAnswers => ({ goal: ans.goal as Goal, level: ans.level as TrainAnswers["level"], days: ans.days as number, minutes: ans.minutes as number, equipment: ans.equipment as TrainAnswers["equipment"], weeks: ans.weeks as number, priority: ans.priority as Muscle[], injuries: String(ans.injuries ?? ""), sleep: ans.sleep as number, stress: ans.stress as TrainAnswers["stress"], bench: String(ans.bench ?? "") || undefined, squat: String(ans.squat ?? "") || undefined, deadlift: String(ans.deadlift ?? "") || undefined, start: thisMonday(), focus: (ans.focus as Focus) ?? "geral", style: (ans.style as TrainAnswers["style"]) ?? "moderno", runs: ans.goal === "hibrido" ? (ans.runs as number) : undefined, runGoal: ans.goal === "hibrido" ? (ans.runGoal as TrainAnswers["runGoal"]) : undefined });
-  const diet = (): Diet => ({ sex: ans.sex as "m", age: +String(ans.age), cm: +String(ans.cm), kg: +String(ans.kg), meals: ans.meals as number, likes: String(ans.likes), dislikes: String(ans.dislikes), restrictions: String(ans.restrictions), budget: ans.budget as "normal", cook: ans.cook as "medio", dietGoal: ans.dietGoal as Diet["dietGoal"], targetKg: Number(ans.targetKg) || undefined, weeks: Number(ans.weeks) || undefined });
+  const diet = (): Diet => ({ sex: ans.sex as "m", age: +String(ans.age), cm: +String(ans.cm), kg: +String(ans.kg), meals: ans.meals as number, likes: String(ans.likes), dislikes: String(ans.dislikes), restrictions: String(ans.restrictions), budget: ans.budget as "normal", cook: ans.cook as "medio", dietGoal: ans.dietGoal as Diet["dietGoal"], targetKg: Number(ans.targetKg) || undefined, weeks: Number(ans.dietWeeks) || undefined });
   const next = async (val: unknown) => {
-    if (typing) return;
+    // Trava até a próxima pergunta aparecer: sem ela, um toque durante a reação respondia a mesma pergunta de novo.
+    if (typing || moving.current) return;
+    moving.current = true; setLocked(true);
+    try { await advance(val); } finally { moving.current = false; setLocked(false); }
+  };
+  const advance = async (val: unknown) => {
     const a = { ...ans, [q.key]: val }; setAns(a); setTxt(String(a[QS[i + 1]?.key] ?? ""));
     say("me", said(q, val));
     let ni = i + 1; while (QS[ni]?.when && !QS[ni].when!(a)) ni++;
@@ -142,7 +152,7 @@ export function Consult({ kind = "completo" }: { kind?: "completo" | "dieta" }) 
       await wait(400); setTyping(nq.who); await wait(1100); setTyping(null); say(nq.who, GREET[nq.who]);
     }
     if (nq) { await wait(250); setI(ni); }
-    else if (kind === "dieta") start(async () => setDietRes(await previewDiet({ ...diet(), trainDays: Number(a.trainDays ?? 3), dietGoal: a.dietGoal as Diet["dietGoal"], targetKg: Number(a.targetKg) || undefined, weeks: Number(a.weeks) || undefined })));
+    else if (kind === "dieta") start(async () => setDietRes(await previewDiet({ ...diet(), trainDays: Number(a.trainDays ?? 3), dietGoal: a.dietGoal as Diet["dietGoal"], targetKg: Number(a.targetKg) || undefined, weeks: Number(a.dietWeeks) || undefined })));
     else start(async () => setRes(await previewProgram({ ...train(), ...{ goal: a.goal } }, { ...diet(), sex: a.sex, kg: Number(a.kg) || undefined })));
   };
   const finish = () => start(async () => {
@@ -214,16 +224,16 @@ export function Consult({ kind = "completo" }: { kind?: "completo" | "dieta" }) 
                   <h2 ref={heading} tabIndex={-1} className="text-balance text-[clamp(1.35rem,4vw,1.85rem)] font-semibold leading-tight outline-none">{q.ask}</h2>
                   {q.why && <p className="mt-2 text-sm text-white/70">{q.why}</p>}
                   {q.opts && !q.multi && <div className="mt-4 grid gap-2 sm:grid-cols-2">{q.opts.map((o) => (
-                    <button key={String(o.v)} type="button" disabled={busy} onClick={() => next(o.v)}
+                    <button key={String(o.v)} type="button" disabled={busy || locked} onClick={() => next(o.v)}
                       className="flex min-h-12 items-center justify-between gap-2 rounded-xl border border-white/15 bg-white/[.04] px-3 py-2 text-left text-sm font-medium hover:border-[var(--consult-accent)] hover:bg-white/[.08] focus-visible:outline-2 focus-visible:outline-[var(--consult-accent)] disabled:opacity-50">
                       <span>{o.l}{o.d && <span className="block text-[12px] font-normal text-white/55 mt-0.5">{o.d}</span>}</span><span aria-hidden="true" className="text-[var(--consult-accent)]">→</span>
                     </button>
                   ))}</div>}
                   {q.opts && q.multi && <>
                     <div className="mt-4 flex flex-wrap gap-2">{q.opts.map((o) => { const sel = (ans[q.key] as unknown[]).includes(o.v); return <button key={String(o.v)} type="button" aria-pressed={sel} onClick={() => setAns({ ...ans, [q.key]: sel ? (ans[q.key] as unknown[]).filter((x) => x !== o.v) : [...(ans[q.key] as unknown[]), o.v].slice(-q.multi!) })} className={`min-h-11 rounded-full border px-3 text-sm ${sel ? "border-transparent bg-[var(--consult-accent)] font-semibold text-[#141414]" : "border-white/15 bg-white/[.04]"}`}>{o.l}</button>; })}</div>
-                    <button type="button" className="mt-4 min-h-11 w-full rounded-xl bg-[var(--consult-accent)] px-4 font-bold text-[#141414]" onClick={() => next(ans[q.key])}>{(ans[q.key] as unknown[]).length ? `Continuar (${(ans[q.key] as unknown[]).length})` : "Nenhum ponto fraco"}</button>
+                    <button type="button" className="mt-4 min-h-11 w-full rounded-xl bg-[var(--consult-accent)] px-4 font-bold text-[#141414]" disabled={locked} onClick={() => next(ans[q.key])}>{(ans[q.key] as unknown[]).length ? `Continuar (${(ans[q.key] as unknown[]).length})` : "Nenhum ponto fraco"}</button>
                   </>}
-                  {q.input && <form className="mt-4" onSubmit={(e) => { e.preventDefault(); if (valid && !busy) next(q.input === "number" ? value : txt.trim()); }}>
+                  {q.input && <form className="mt-4" onSubmit={(e) => { e.preventDefault(); if (valid && !busy && !locked) next(q.input === "number" ? value : txt.trim()); }}>
                     <label htmlFor="consult-answer" className="mb-1.5 block text-sm font-medium text-white/80">Sua resposta</label>
                     <div className="flex items-center gap-2 rounded-xl border border-white/20 bg-[#101011] px-3 focus-within:border-[var(--consult-accent)] focus-within:ring-1 focus-within:ring-[var(--consult-accent)]">
                       <input key={q.key} id="consult-answer" inputMode={q.input === "number" ? "decimal" : "text"} value={txt} onChange={(e) => setTxt(e.target.value)} className="min-h-12 min-w-0 flex-1 bg-transparent text-base !text-white !outline-none placeholder:text-white/55" placeholder={q.input === "number" ? "0" : TEXT_HINTS[q.key]} />
@@ -231,7 +241,7 @@ export function Consult({ kind = "completo" }: { kind?: "completo" | "dieta" }) 
                     </div>
                     <div className="mt-3 flex flex-wrap gap-2">
                       <button type="submit" disabled={!valid || busy} className="min-h-11 flex-1 rounded-xl bg-[var(--consult-accent)] px-4 font-bold text-[#141414] disabled:opacity-45">Continuar <span aria-hidden="true">→</span></button>
-                      {q.skip && <button type="button" disabled={busy} className="min-h-11 rounded-xl border border-white/20 px-4 text-sm font-medium text-white/80 hover:bg-white/10" onClick={() => next("")}>Pular</button>}
+                      {q.skip && <button type="button" disabled={busy || locked} className="min-h-11 rounded-xl border border-white/20 px-4 text-sm font-medium text-white/80 hover:bg-white/10" onClick={() => next("")}>Pular</button>}
                     </div>
                   </form>}
                 </div>}
