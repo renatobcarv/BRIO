@@ -7,19 +7,20 @@ import { createNoema, deleteNoema, reviewConcept } from "@/app/(app)/estudos/noe
 import { grade, INTENSITY, LEVELS, STATUS_LABEL, type Intensity, type Level, type Status } from "@/lib/noema";
 import { useSpeech } from "./speech";
 import { Kinetic, NoemaStage, Reveal } from "./stage";
+import { OrbitMenu, type Area } from "./orbit-menu";
 
 export type SessionCard = { id: string; topic: string; level: Level; created_at: string; state: string; score: number | null };
 export type Due = { id: string; concept: string; topic: string; due_at: string; step: number };
 
-const MENU: { k: string; icon: string; label: string; sub: string; bg: string; href?: string }[] = [
-  { k: "nova", icon: "✦", label: "Nova sessão", sub: "Explorar, explicar e ser questionado", bg: "linear-gradient(90deg,rgba(139,92,246,.55),rgba(109,63,224,.3))" },
-  { k: "revisar", icon: "↻", label: "Revisar", sub: "O que permaneceu depois de alguns dias?", bg: "linear-gradient(90deg,rgba(183,148,246,.45),rgba(139,92,246,.25))" },
-  { k: "historico", icon: "☰", label: "Investigações", sub: "Suas sessões e notas", bg: "linear-gradient(90deg,rgba(76,47,143,.5),rgba(58,36,112,.25))" },
-  { k: "trilhas", icon: "⚑", label: "Trilhas", sub: "Cursos, módulos e prazos", bg: "linear-gradient(90deg,rgba(59,130,246,.5),rgba(42,95,196,.25))", href: "/estudos" },
-  { k: "ia", icon: "⚡", label: "Estudar com IA", sub: "Tutor em conversa", bg: "linear-gradient(90deg,rgba(236,72,153,.5),rgba(190,42,119,.25))", href: "/estudos/ia" },
-  { k: "conhecimento", icon: "❖", label: "Conhecimento", sub: "Notas e revisão de cartões", bg: "linear-gradient(90deg,rgba(20,184,166,.45),rgba(14,138,125,.22))", href: "/estudos/conhecimento" },
-  { k: "lab", icon: "⚒", label: "Build Lab", sub: "Projetos práticos", bg: "linear-gradient(90deg,rgba(245,158,11,.5),rgba(199,122,6,.25))", href: "/estudos/lab" },
-  { k: "conquistas", icon: "★", label: "Conquistas", sub: "Medalhas e certificados", bg: "linear-gradient(90deg,rgba(148,163,184,.35),rgba(71,85,105,.2))", href: "/estudos/conquistas" },
+const MENU: { k: string; icon: string; label: string; sub: string; bg: string; href?: string; color: string; desc: string; tags: string[] }[] = [
+  { k: "nova", icon: "✦", label: "Nova sessão", sub: "Explorar, explicar e ser questionado", bg: "linear-gradient(90deg,rgba(139,92,246,.55),rgba(109,63,224,.3))", color: "#8B5CF6", desc: "Escolha um tema. O BRIO busca estudos reais, monta uma revista interativa e depois você explica sem consultar.", tags: ["Imersão", "Voz", "Fontes reais"] },
+  { k: "revisar", icon: "↻", label: "Revisar", sub: "O que permaneceu depois de alguns dias?", bg: "linear-gradient(90deg,rgba(183,148,246,.45),rgba(139,92,246,.25))", color: "#B794F6", desc: "Conceitos que vencem hoje voltam para um mini recall: explique de novo e o intervalo cresce (1, 3, 7, 14, 30 dias).", tags: ["Revisão espaçada", "Recall"] },
+  { k: "historico", icon: "☰", label: "Investigações", sub: "Suas sessões e notas", bg: "linear-gradient(90deg,rgba(76,47,143,.5),rgba(58,36,112,.25))", color: "#7c5cd6", desc: "Todas as suas investigações, com nota, conceitos demonstrados e correções com fonte.", tags: ["Histórico", "Notas"] },
+  { k: "trilhas", icon: "⚑", label: "Trilhas", sub: "Cursos, módulos e prazos", bg: "linear-gradient(90deg,rgba(59,130,246,.5),rgba(42,95,196,.25))", href: "/estudos", color: "#3b82f6", desc: "Cursos e matérias divididos em módulos, com prazo, minutos por dia e o que está fraco.", tags: ["Planejamento", "Prazos"] },
+  { k: "ia", icon: "⚡", label: "Estudar com IA", sub: "Tutor em conversa", bg: "linear-gradient(90deg,rgba(236,72,153,.5),rgba(190,42,119,.25))", href: "/estudos/ia", color: "#ec4899", desc: "Um tutor que conversa com você em vários modos: ensinar, socrático, praticar, avaliar.", tags: ["Tutor", "Conversa"] },
+  { k: "conhecimento", icon: "❖", label: "Conhecimento", sub: "Notas e revisão de cartões", bg: "linear-gradient(90deg,rgba(20,184,166,.45),rgba(14,138,125,.22))", href: "/estudos/conhecimento", color: "#14b8a6", desc: "Sua base de notas e cartões de revisão, ligada às trilhas.", tags: ["Notas", "Cartões"] },
+  { k: "lab", icon: "⚒", label: "Build Lab", sub: "Projetos práticos", bg: "linear-gradient(90deg,rgba(245,158,11,.5),rgba(199,122,6,.25))", href: "/estudos/lab", color: "#f59e0b", desc: "Projetos práticos para transformar estudo em algo construído.", tags: ["Prática", "Projetos"] },
+  { k: "conquistas", icon: "★", label: "Conquistas", sub: "Medalhas e certificados", bg: "linear-gradient(90deg,rgba(148,163,184,.35),rgba(71,85,105,.2))", href: "/estudos/conquistas", color: "#94a3b8", desc: "Medalhas e certificados do que você já domina.", tags: ["Medalhas", "Certificados"] },
 ];
 
 const PREP = ["Buscando fontes verificáveis…", "Lendo resumos de estudos…", "Extraindo conceitos…", "Compondo a sua revista…"];
@@ -58,7 +59,7 @@ export function NoemaHome({ sessions, due, ready }: { sessions: SessionCard[]; d
         <div className={`relative mt-8 flex min-h-[440px] flex-col items-center justify-center gap-8 transition-all duration-700 md:flex-row ${menu ? "md:justify-start md:gap-0" : ""}`}>
           <motion.button layout onClick={() => { setMenu((m) => !m); if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); }} aria-expanded={menu} aria-controls="nv-menu"
             whileHover={reduce ? {} : { scale: 1.05 }} whileTap={{ scale: 0.94 }} transition={{ type: "spring", stiffness: 200, damping: 20 }}
-            className="relative z-10 grid h-60 w-60 shrink-0 place-items-center rounded-full bg-[radial-gradient(circle_at_35%_30%,rgba(183,148,246,.45),rgba(139,92,246,.25)_45%,#3b2470)] shadow-[0_0_90px_-10px_#8B5CF6,inset_0_0_40px_#ffffff30] focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-[var(--nv-lav)] md:h-80 md:w-80">
+            className={`relative z-10 grid h-60 w-60 shrink-0 place-items-center rounded-full bg-[radial-gradient(circle_at_35%_30%,#B794F6,#8B5CF6_45%,#3b2470)] shadow-[0_0_90px_-10px_#8B5CF6,inset_0_0_40px_#ffffff30] focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-[var(--nv-lav)] md:h-80 md:w-80 ${menu ? "lg:hidden" : ""}`}>
             {!reduce && <motion.span aria-hidden className="absolute inset-0 rounded-full border-2 border-[var(--nv-moon)]/60" animate={{ scale: [1, 1.22], opacity: [0.7, 0] }} transition={{ repeat: Infinity, duration: 1.2, ease: "easeOut" }} />}
             {!reduce && <motion.span aria-hidden className="absolute inset-0 rounded-full" animate={{ scale: [1, 1.035, 1] }} transition={{ repeat: Infinity, duration: 0.6, ease: "easeInOut" }} style={{ boxShadow: "0 0 60px #B794F680" }} />}
             <span aria-hidden className="nv-ring absolute -inset-6 rounded-full" />
@@ -68,7 +69,7 @@ export function NoemaHome({ sessions, due, ready }: { sessions: SessionCard[]; d
             <span className="relative text-center"><span className="block font-[family-name:var(--nf-display)] text-[44px] font-bold leading-none text-white drop-shadow-[0_2px_14px_#3b2470] md:text-[56px]">NOEMA</span><span className="mt-2 block font-[family-name:var(--nf-mono)] text-[10px] uppercase tracking-[.3em] text-white/75">{menu ? "toque para fechar" : "toque para começar"}</span></span>
           </motion.button>
           <AnimatePresence>{menu && (
-            <motion.nav id="nv-menu" aria-label="Menu de estudos" className="relative z-0 flex w-full max-w-md flex-col gap-2.5 md:-ml-10 md:pl-0" initial="h" animate="v" exit="h" variants={{ v: { transition: { staggerChildren: 0.06 } }, h: { transition: { staggerChildren: 0.03, staggerDirection: -1 } } }}>
+            <motion.nav id="nv-menu" aria-label="Menu de estudos" className="relative z-0 flex lg:hidden w-full max-w-md flex-col gap-2.5 md:-ml-10 md:pl-0" initial="h" animate="v" exit="h" variants={{ v: { transition: { staggerChildren: 0.06 } }, h: { transition: { staggerChildren: 0.03, staggerDirection: -1 } } }}>
               {MENU.map((m) => { const count = m.k === "revisar" ? due.length : undefined; const inner = (
                 <span className="relative flex items-center gap-4 overflow-hidden px-6 py-3.5 [transform:skewX(12deg)] md:pl-16"><span aria-hidden className="nv-shine pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 bg-gradient-to-r from-transparent via-white/35 to-transparent" />
                   <span className="text-2xl">{m.icon}</span>
@@ -82,6 +83,10 @@ export function NoemaHome({ sessions, due, ready }: { sessions: SessionCard[]; d
                       : <button className={cls} style={{ ["--tint" as string]: m.bg }} onClick={() => (m.k === "nova" ? setOpen(true) : document.getElementById(m.k === "revisar" ? "nv-reviews" : "nv-sessions")?.scrollIntoView({ behavior: "smooth" }))}>{inner}</button>}
                   </motion.div>); })}
             </motion.nav>)}</AnimatePresence>
+          {menu && <div className="hidden w-full lg:block"><OrbitMenu onClose={() => setMenu(false)}
+            onAction={(k) => (k === "nova" ? setOpen(true) : document.getElementById(k === "revisar" ? "nv-reviews" : "nv-sessions")?.scrollIntoView({ behavior: "smooth" }))}
+            areas={MENU.map((m): Area => ({ ...m, count: m.k === "revisar" ? due.length : undefined,
+              stats: m.k === "nova" ? [["Média", avg ?? 0, 100], ["Sessões", done.length, 20]] : m.k === "revisar" ? [["Para hoje", due.length, 12]] : m.k === "historico" ? [["Concluídas", done.length, 20]] : undefined }))} /></div>}
         </div>
         <div className="mx-auto mt-6 grid w-full max-w-xl grid-cols-3 gap-3 font-[family-name:var(--nf-mono)]">
           {[["Sessões", done.length], ["Média", avg === null ? "—" : `${avg} · ${grade(avg)}`], ["Revisões hoje", due.length]].map(([l, v]) => <div key={String(l)} className="nv-glass rounded-[20px] px-3 py-3 text-center"><p className="text-[20px] font-bold text-[var(--nv-moon)]">{v}</p><p className="text-[10px] uppercase tracking-[.2em] text-[var(--nv-ivory)]/45">{l}</p></div>)}

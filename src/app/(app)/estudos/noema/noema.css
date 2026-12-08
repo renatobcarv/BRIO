@@ -44,7 +44,7 @@
 }
 .nv-glass:hover::after { opacity: 1; }
 .nv-glass:hover { box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset 0 -1px 0 rgba(0,0,0,.25), inset 0 0 30px rgba(255,255,255,.08), 0 30px 70px -20px rgba(139,92,246,.45), 0 6px 18px rgba(0,0,0,.2); }
-.nv-glass > * { position: relative; z-index: 3; }
+.nv-glass > *:not(.absolute):not(.fixed):not(.sticky) { position: relative; } .nv-glass > * { z-index: 3; }
 /* Refração real (Chromium): o fundo ondula atrás do vidro. */
 @supports (backdrop-filter: url(#nv-refract)) {
   .nv-refract { backdrop-filter: url(#nv-refract) blur(14px) saturate(190%) brightness(1.06); }
