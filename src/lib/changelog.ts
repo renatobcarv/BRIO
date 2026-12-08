@@ -1,6 +1,12 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-08-noema-visual", date: "2026-12-08", title: "NOEMA: menos paredão de texto, mais gráfico", items: [
+    "Imagens voltaram a vir em quantidade: a Wikimedia mudou o endereço das miniaturas e o NOEMA descartava boa parte delas.",
+    "Sessões novas no estilo revista: artigos curtos e, depois de cada um, um bloco visual (processo em etapas, diagrama, comparação, números grandes, linha do tempo, gráfico ou frase de destaque).",
+    "Números contam até o valor ao aparecer, diagramas se desenham, barras de gráfico crescem e as etapas se ligam por uma linha de luz.",
+    "Faixas de imagens entre as seções e texto longo recolhido em “Continuar lendo”, também nas sessões antigas.",
+  ] },
   { id: "2026-12-08-noema-efeitos", date: "2026-12-08", title: "NOEMA: mais vivo, com sons e transições", items: [
     "Fundo em camadas: aurora de luz que deriva devagar, estrelas em três profundidades que reagem ao scroll e estrelas cadentes de vez em quando.",
     "Faíscas em cada toque, e as etapas da sessão agora trocam com uma dobra de luz e uma transição em profundidade.",

@@ -84,7 +84,7 @@ const toImg = (title: string, ii?: II, caption?: string): CollageImg | null => {
   const m = ii?.extmetadata ?? {}, lic = strip(m.LicenseShortName?.value), desc = strip(m.ImageDescription?.value);
   const cap = (caption || desc).trim();
   if (!ii?.thumburl || FOREIGN.test(`${title} ${caption ?? ""} ${desc}`) || !/jpe?g|png|webp|gif|svg/.test(ii.mime ?? "") || !lic || (cap && !LATIN.test(cap)) || BLOCKED.test(`${title} ${desc} ${caption ?? ""} ${strip(m.Categories?.value)}`)) return null;
-  const c = CollageImg.safeParse({ src: ii.thumburl, caption: (caption || desc).slice(0, 200) || title.replace(/^(File|Arquivo):|\.[a-z]+$/gi, "").replace(/_/g, " "), credit: strip(m.Artist?.value).slice(0, 120) || "Wikimedia Commons", license: lic.slice(0, 60), page: ii.descriptionurl ?? "https://commons.wikimedia.org", w: ii.thumbwidth, h: ii.thumbheight });
+  const c = CollageImg.safeParse({ src: ii.thumburl.replace(/\?utm_[^#]*$/, ""), caption: (caption || desc).slice(0, 200) || title.replace(/^(File|Arquivo):|\.[a-z]+$/gi, "").replace(/_/g, " "), credit: strip(m.Artist?.value).slice(0, 120) || "Wikimedia Commons", license: lic.slice(0, 60), page: ii.descriptionurl ?? "https://commons.wikimedia.org", w: ii.thumbwidth, h: ii.thumbheight });
   return c.success ? c.data : null;
 };
 
@@ -171,11 +171,11 @@ const PLAN_SCHEMA = {
     imageQuery: { type: "string", description: "2–4 palavras EM INGLÊS para buscar imagens didáticas do tema no Wikimedia Commons (ex.: \"retrieval practice memory\", \"photosynthesis diagram\")" },
     concepts: { type: "array", items: { type: "object", required: ["id", "name", "objective", "weight"], properties: { id: { type: "string" }, name: { type: "string" }, objective: { type: "string" }, weight: { type: "number" } } } },
     blocks: { type: "array", items: { type: "object", required: ["type"], properties: {
-      type: { type: "string", enum: ["hero", "article", "concept", "evidence", "research", "timeline", "comparison", "diagram", "reflection", "code", "data"] },
+      type: { type: "string", enum: ["hero", "article", "concept", "evidence", "research", "timeline", "comparison", "diagram", "reflection", "code", "data", "stats", "steps", "quote"] },
       language: { type: "string" }, code: { type: "string" }, explanation: { type: "string" }, unit: { type: "string" }, note: { type: "string" }, value: { type: "number" }, label: { type: "string" },
-      title: { type: "string" }, dek: { type: "string" }, heading: { type: "string" }, paragraphs: { type: "array", items: { type: "string" } },
+      text: { type: "string" }, title: { type: "string" }, dek: { type: "string" }, heading: { type: "string" }, paragraphs: { type: "array", items: { type: "string" } },
       term: { type: "string" }, definition: { type: "string" }, claim: { type: "string" }, finding: { type: "string" },
-      sourceIds: { type: "array", items: { type: "string" } }, items: { type: "array", items: { type: "object", properties: { when: { type: "string" }, what: { type: "string" }, label: { type: "string" }, value: { type: "number" } } } },
+      sourceIds: { type: "array", items: { type: "string" } }, items: { type: "array", items: { type: "object", properties: { when: { type: "string" }, what: { type: "string" }, label: { type: "string" }, value: { description: "number em data; texto curto (ex.: \"40%\", \"7 dias\") em stats" }, detail: { type: "string" } } } },
       left: { type: "string" }, right: { type: "string" }, rows: { type: "array", items: { type: "object", properties: { aspect: { type: "string" }, a: { type: "string" }, b: { type: "string" } } } },
       nodes: { type: "array", items: { type: "string" } }, links: { type: "array", items: { type: "array", items: {} } }, prompt: { type: "string" },
     } } },
@@ -196,7 +196,9 @@ Monte uma sessão de estudo de ${d.minutes} minutos, nível ${d.level}, como uma
 REGRAS: use SOMENTE as fontes fornecidas, citando-as pelos ids exatos (ex.: "s1", "w1"). Nunca invente fontes, autores, DOIs ou números.
 Cruze as fontes: use a maioria delas, aponte onde concordam e onde divergem. Se uma fonte só tem resumo, não diga que leu o texto integral. Quando não houver evidência, diga que é explicação geral, sem citar.
 Escreva em português claro, com mecanismos, causas e exemplos. Sem HTML, sem markdown.
-Estrutura densa: 1 hero, 5–8 article (cada um com 2–3 parágrafos substanciais: mecanismo, exemplo concreto, nuance ou erro comum), 3–5 concept, 2–4 evidence (cada uma confrontando o que diferentes fontes mostram e o tamanho/limite do efeito), 1 research (com todos os ids relevantes), opcionalmente timeline/comparison/diagram, e 1 reflection final.
+Estilo REVISTA VISUAL, não apostila: pouco texto corrido, muito gráfico. Cada "article" tem no máximo 2 parágrafos curtos (até 70 palavras cada), sem encher linguiça.
+Estrutura: 1 hero, 4–6 article, e DEPOIS DE CADA article um bloco visual diferente, alternando entre: "steps" (processo em 3–6 etapas: label curto + detail de 1 frase), "diagram" (relações entre 4–7 ideias), "comparison" (antes/depois, mito/fato, A/B), "stats" (2–4 números grandes, value curto como "40%" ou "24 h", SÓ com números que estão nas fontes, com sourceIds), "timeline", "data" (só com números reais das fontes) e "quote" (frase-síntese marcante, até 25 palavras, sua ou da fonte).
+Inclua ao menos 1 steps, 1 diagram e 1 comparison; 2–4 concept; 1–3 evidence curtas; 1 research (todos os ids relevantes) e 1 reflection final.
 Tema de programação ou tecnologia: inclua 1–2 blocos "code" (title, language, code curto e correto, explanation). Só use "data" (title, unit, items com label e value numérico, note, sourceIds) quando houver números REAIS nas fontes; nunca invente dados.
 Se houver fonte "m1" (material do estudante), priorize-a e cite-a.
 Dê "imageQuery": 2–4 palavras em inglês que achariam diagramas ou ilustrações didáticas do tema.

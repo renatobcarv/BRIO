@@ -35,13 +35,16 @@ export const Block = z.discriminatedUnion("type", [
   z.object({ type: z.literal("diagram"), title: z.string().max(80), nodes: z.array(z.string().max(40)).min(2).max(8), links: z.array(z.tuple([z.number().int(), z.number().int(), z.string().max(40)])).max(12) }),
   z.object({ type: z.literal("reflection"), prompt: z.string().max(300) }),
   z.object({ type: z.literal("code"), title: z.string().max(80), language: z.string().max(20), code: z.string().max(3000), explanation: z.string().max(900) }),
+  z.object({ type: z.literal("stats"), items: z.array(z.object({ value: z.string().max(14), label: z.string().max(90) })).min(2).max(4), sourceIds: z.array(sid).max(4).default([]) }),
+  z.object({ type: z.literal("steps"), title: z.string().max(80), items: z.array(z.object({ label: z.string().max(40), detail: z.string().max(160).default("") })).min(3).max(6) }),
+  z.object({ type: z.literal("quote"), text: z.string().max(220), sourceIds: z.array(sid).max(2).default([]) }),
   z.object({ type: z.literal("data"), title: z.string().max(100), unit: z.string().max(20).default(""), items: z.array(z.object({ label: z.string().max(40), value: z.number() })).min(2).max(10), note: z.string().max(400).default(""), sourceIds: z.array(sid).max(4).default([]) }),
 ]);
 export type Block = z.infer<typeof Block>;
 export const Concept = z.object({ id: z.string().max(20), name: z.string().max(80), objective: z.string().max(240), weight: z.number().min(1).max(5) });
 export type Concept = z.infer<typeof Concept>;
 /** Imagem do board de colagem: só de acervos abertos (Wikimedia), sempre com crédito e licença. */
-export const CollageImg = z.object({ src: z.string().url().regex(/^https:\/\/upload\.wikimedia\.org\//), caption: z.string().max(200), credit: z.string().max(120), license: z.string().max(60), page: z.string().url(), w: z.number().optional(), h: z.number().optional() });
+export const CollageImg = z.object({ src: z.string().url().regex(/^https:\/\/(upload|thumb)\.wikimedia\.org\//), caption: z.string().max(200), credit: z.string().max(120), license: z.string().max(60), page: z.string().url(), w: z.number().optional(), h: z.number().optional() });
 export type CollageImg = z.infer<typeof CollageImg>;
 export const Plan = z.object({ objectives: z.array(z.string().max(240)).min(2).max(6), concepts: z.array(Concept).min(3).max(8), blocks: z.array(Block).min(4).max(24), theme: z.enum(Object.keys(THEMES) as [Theme, ...Theme[]]).catch("geral").default("geral"), imageQuery: z.string().max(80).optional().catch(undefined), collage: z.array(CollageImg).max(16).default([]) });
 export type Plan = z.infer<typeof Plan>;
@@ -53,7 +56,7 @@ export function sanitizePlan(raw: unknown, sources: Source[]): Plan | null {
   if (!r || !Array.isArray(r.blocks)) return null;
   const blocks = r.blocks.map((b) => Block.safeParse(b)).filter((x) => x.success).map((x) => x.data!)
     .map((b) => ("sourceIds" in b ? { ...b, sourceIds: b.sourceIds.filter((i) => ids.has(i)) } : b) as Block)
-    .filter((b) => (b.type === "evidence" || b.type === "research" || b.type === "data" ? b.sourceIds.length > 0 : true)) // dado sem fonte = dado inventado
+    .filter((b) => (b.type === "evidence" || b.type === "research" || b.type === "data" || b.type === "stats" ? b.sourceIds.length > 0 : true)) // dado sem fonte = dado inventado
     .map((b) => (b.type === "diagram" ? { ...b, links: b.links.filter(([a, c]) => a >= 0 && c >= 0 && a < b.nodes.length && c < b.nodes.length) } : b));
   // A IA às vezes escreve "[s2]" no meio do texto: vira citação de verdade (sourceIds) e sai do texto.
   const tok = /\s?[\[(]((?:[swm]\d+)(?:\s*[,;]\s*[swm]\d+)*)[\])]/g;
