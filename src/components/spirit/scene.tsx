@@ -8,7 +8,7 @@ import { natureOn, setNature, chime } from "./sound";
  * O Recanto: um refúgio na criação. Cachoeiras caindo num poço de água escura e calma, rochas com musgo verde, céu aberto.
  * A luz muda com a hora do dia (amanhecer, dia, entardecer, noite); névoa sobe das quedas, a água cintila,
  * e à noite aparecem estrelas e vaga-lumes. Sem símbolos religiosos: só criação, água, luz e quietude.
- * Com a foto em /espiritual/bg/lago.jpg, a cena vira a foto animada por shader (lake-shader.tsx); sem ela, a paisagem pintada.
+ * Fotos do lago por horário, animadas pelo shader sobre a paisagem pintada.
  */
 export type Period = "amanhecer" | "dia" | "entardecer" | "noite";
 export const periodOf = (h: number): Period => (h >= 5 && h < 8 ? "amanhecer" : h >= 8 && h < 17 ? "dia" : h >= 17 && h < 19.5 ? "entardecer" : "noite");
@@ -22,9 +22,11 @@ const SKY: Record<Period, { top: string; mid: string; low: string; sun: string; 
 
 export function Scene() {
   const reduce = useReducedMotion(), cv = useRef<HTMLCanvasElement>(null);
-  const [p, setP] = useState<Period>("dia"), [shader, setShader] = useState(true), [nat, setNat] = useState(false);
-  const fail = useCallback(() => setShader(false), []);
-  useEffect(() => { const t = () => { const d = new Date(); setP(periodOf(d.getHours() + d.getMinutes() / 60)); }; t(); const i = setInterval(t, 60000); setNat(natureOn()); return () => { clearInterval(i); setNature(false); }; }, []);
+  const [hour, setHour] = useState(8), [failedSource, setFailedSource] = useState<string | null>(null), [nat, setNat] = useState(false);
+  const p = periodOf(hour);
+  const lakeSrc = `/espiritual/bg/${p === "noite" ? "lago-noite" : hour >= 12 ? "lago-tarde" : "lago"}.jpg`;
+  const fail = useCallback(() => setFailedSource(lakeSrc), [lakeSrc]);
+  useEffect(() => { const t = () => { const d = new Date(); setHour(d.getHours() + d.getMinutes() / 60); }; t(); const i = setInterval(t, 60000); setNat(natureOn()); return () => { clearInterval(i); setNature(false); }; }, []);
   // Natureza só começa depois de um toque (regra dos navegadores para áudio).
   useEffect(() => { if (!nat) return; const go = () => setNature(true, p); window.addEventListener("pointerdown", go, { once: true }); go(); return () => window.removeEventListener("pointerdown", go); }, [nat, p]);
   useEffect(() => {
@@ -114,7 +116,7 @@ export function Scene() {
           </div>
         )}
         {/* A foto do lago com shader por cima da paisagem pintada (que fica de reserva). */}
-        {shader && <LakeShader src="/espiritual/bg/lago.jpg" period={p} onFail={fail} />}
+        {failedSource !== lakeSrc && <LakeShader key={lakeSrc} src={lakeSrc} period={p} onFail={fail} />}
         {/* Raios de sol atravessando a névoa */}
         <div className="rc-beams absolute inset-0" style={{ ["--l" as string]: s.light, opacity: night ? 0.25 : 0.8 }} />
         {/* Véu para leitura: escurece à esquerda e embaixo, onde fica o conteúdo, sem apagar a paisagem. */}

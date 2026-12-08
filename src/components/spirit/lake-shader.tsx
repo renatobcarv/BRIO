@@ -53,10 +53,6 @@ void main(){
   c += beam * rays * tint * .55;
   // névoa baixa no horizonte
   c = mix(c, tint * .9 + .1, smoothstep(.05, 0., abs(uv.y - horizon + .02)) * .12 * (fbm(uv * 4. + t * .05) + .3));
-  // cor da hora do dia
-  c *= mix(vec3(1.), tint, .35);
-  c = mix(c, c * vec3(.25, .32, .55), night);
-  if (night > .5) { float st = step(.9975, h(floor(uv * vec2(900., 600.)))) * smoothstep(horizon - .1, 0., uv.y); c += st * (.6 + .4 * sin(t * 3. + uv.x * 50.)); }
   // vinheta suave
   vec2 vv = v - .5; c *= 1. - dot(vv, vv) * .7;
   gl_FragColor = vec4(c, 1.);
@@ -76,11 +72,12 @@ export function LakeShader({ src, period, onFail, horizon = 0.56 }: { src: strin
     const loc = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     const U = (n: string) => gl.getUniformLocation(pr, n);
     let raf = 0, alive = true, ready = false; const mouse = [0, 0], target = [0, 0], t0 = performance.now();
+    const tx = gl.createTexture();
     const im = new Image(); im.decoding = "async";
-    im.onerror = () => onFail();
+    im.onerror = () => { if (alive) onFail(); };
     im.onload = () => {
       if (!alive) return;
-      const tx = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tx);
+      gl.bindTexture(gl.TEXTURE_2D, tx);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im);
@@ -103,7 +100,7 @@ export function LakeShader({ src, period, onFail, horizon = 0.56 }: { src: strin
       gl!.drawArrays(gl!.TRIANGLE_STRIP, 0, 4);
       if (!reduce && !document.hidden) raf = requestAnimationFrame(frame); else if (!reduce) raf = window.setTimeout(frame, 500) as unknown as number;
     }
-    return () => { alive = false; cancelAnimationFrame(raf); clearTimeout(raf); window.removeEventListener("resize", size); window.removeEventListener("pointermove", move); window.removeEventListener("deviceorientation", tilt); };
+    return () => { alive = false; gl.deleteTexture(tx); gl.deleteBuffer(buf); gl.deleteProgram(pr); gl.deleteShader(vs); gl.deleteShader(fs); cancelAnimationFrame(raf); clearTimeout(raf); window.removeEventListener("resize", size); window.removeEventListener("pointermove", move); window.removeEventListener("deviceorientation", tilt); };
   }, [src, horizon, onFail]);
   return <canvas ref={cv} className="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-[1500ms]" />;
 }
