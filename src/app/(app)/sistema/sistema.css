@@ -1,0 +1,19 @@
+.sis { --sis: #5ec8ff; }
+.sis-mono { font-family: var(--font-geist-mono), ui-monospace, monospace; }
+.sis-win {
+  position: relative; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--sis) 28%, transparent);
+  background: linear-gradient(160deg, rgba(94,200,255,.07), rgba(10,14,22,.82) 45%, rgba(8,10,16,.92));
+  box-shadow: 0 0 0 1px rgba(255,255,255,.03) inset, 0 18px 50px -24px rgba(94,200,255,.35);
+  backdrop-filter: blur(14px);
+}
+.sis-win::before { content: ""; position: absolute; inset: 0 0 auto; height: 1px; background: linear-gradient(90deg, transparent, var(--sis), transparent); opacity: .55; }
+.sis-done { background: linear-gradient(160deg, rgba(48,209,88,.08), rgba(10,14,22,.85) 50%); }
+.sis-btn {
+  display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; padding: .6rem 1.1rem; font-weight: 600;
+  color: #04121c; background: var(--sis); box-shadow: 0 0 24px -6px var(--sis); transition: transform .15s, filter .15s;
+}
+.sis-btn:hover { filter: brightness(1.1); } .sis-btn:active { transform: scale(.97); } .sis-btn:disabled { opacity: .4; }
+.sis-scan { background: repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 1px, transparent 1px 3px); mask: linear-gradient(180deg, #000, transparent); }
+.sis-caret { color: var(--sis); animation: sis-blink 1s steps(2) infinite; }
+@keyframes sis-blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sis-caret { animation: none; } }

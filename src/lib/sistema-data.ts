@@ -1,0 +1,134 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Settings } from "./settings";
+import { aiJSON } from "./ai/providers";
+import { questXp, type QuestPrefs } from "./quest.ts";
+import {
+  CATALOG, NO_FACTS, clampDiff, completionRate, corrections, hiddenMission, isDone, rankOf, recalibrate, ruleMissions, streakOf, trimDays, weekKey,
+  type Day, type Facts, type Mission, type Profile, type SistemaPrefs,
+} from "./sistema.ts";
+
+const shift = (d: string, n: number) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+const spDate = (iso: string) => new Date(Date.parse(iso) - 3 * 36e5).toISOString().slice(0, 10);
+
+/** Registros reais por dia (últimos n dias) para conferir as missões automaticamente. */
+export async function factsByDay(sb: SupabaseClient, s: Settings, today: string, n = 14): Promise<Map<string, Facts>> {
+  const from = shift(today, -n);
+  const q = async <T,>(p: PromiseLike<{ data: T[] | null; error: unknown }>) => { const r = await p; return r.error ? [] : r.data ?? []; };
+  const [w, b, st, wa, sl, rs, me, pi, fi, ca] = await Promise.all([
+    q<{ date: string }>(sb.from("workouts").select("date").gte("date", from)),
+    q<{ date_read: string }>(sb.from("bible_reading").select("date_read").gte("date_read", from)),
+    q<{ date: string; minutes: number }>(sb.from("study_entries").select("date,minutes").gte("date", from)),
+    q<{ date: string; ml: number }>(sb.from("water_logs").select("date,ml").gte("date", from)),
+    q<{ date: string; hours: number }>(sb.from("sleep_logs").select("date,hours").gte("date", from)),
+    q<{ date: string; from_page: number; to_page: number }>(sb.from("reading_sessions").select("date,from_page,to_page").gte("date", from)),
+    q<{ date: string }>(sb.from("meals").select("date").eq("done", true).gte("date", from)),
+    q<{ date: string; minutes: number }>(sb.from("pioneer_entries").select("date,minutes").gte("date", from)),
+    q<{ created_at: string }>(sb.from("finance_items").select("created_at").gte("created_at", from + "T03:00:00Z")),
+    q<{ date: string; done: boolean | null; start_time: string | null }>(sb.from("calendar_events").select("date,done,start_time").gte("date", from)),
+  ]);
+  const m = new Map<string, Facts>();
+  const at = (d: string) => { let f = m.get(d); if (!f) { f = { ...NO_FACTS }; m.set(d, f); } return f; };
+  for (const x of w) at(x.date).treino++;
+  for (const x of questXp(((s.prefs as { quest?: QuestPrefs }).quest) ?? {})) if (x.date >= from) at(x.date).treino++;
+  for (const x of b) at(x.date_read).biblia++;
+  for (const x of st) at(x.date).estudo += Number(x.minutes) || 0;
+  for (const x of wa) at(x.date).agua += Number(x.ml) || 0;
+  for (const x of sl) at(x.date).sono = Math.max(at(x.date).sono, Number(x.hours) || 0);
+  for (const x of rs) at(x.date).leitura += Math.max(0, x.to_page - x.from_page);
+  for (const x of me) at(x.date).refeicoes++;
+  for (const x of pi) at(x.date).pioneiro += Number(x.minutes) || 0;
+  for (const x of fi) at(spDate(x.created_at)).financas++;
+  for (const x of ca) { at(x.date).agendaTotal++; if (x.done) at(x.date).agenda++; }
+  // Compromissos do Google marcados como feitos no BRIO
+  for (const [d, ids] of Object.entries(((s.prefs as { gdone?: Record<string, string[]> }).gdone) ?? {})) if (d >= from && Array.isArray(ids)) at(d).agenda += ids.length;
+  return m;
+}
+
+type AiOut = { briefing: string; missions: { id: string; title: string; detail: string; target: number; deadline: string }[] };
+
+/** A IA personaliza as missões do dia (título, porquê, meta e prazo) dentro dos limites das regras. Se falhar, ficam as regras. */
+async function personalize(provider: string | null | undefined, p: Profile, base: Mission[], ctx: { today: string; rate: number | null; streak: number; agenda: string[]; rank: string }): Promise<AiOut | null> {
+  if (!base.length) return null;
+  const sys = `Você é o SISTEMA do BRIO: uma voz que acompanha a pessoa todos os dias, em português do Brasil. Tom ${p.tone === "duro" ? "direto e exigente, sem ofender" : "firme e encorajador"}.
+Personalize as missões do dia: título curto e concreto (até 60 caracteres), "detail" com o porquê em 1 frase ligada ao propósito da pessoa, meta e prazo.
+Regras: mantenha os mesmos ids; a meta pode variar no máximo 25% da sugerida; prazos no formato HH:MM, antes do horário de dormir e respeitando a agenda do dia.
+"briefing": 2 frases de abertura do dia, citando o propósito e algo concreto da agenda se houver. Nada de símbolos religiosos, signos ou superstição. Sem emojis.`;
+  const user = JSON.stringify({ hoje: ctx.today, proposito: p.purpose, identidade: p.identity, rotina: { acorda: p.wake, dorme: p.sleep, trabalho: [p.workStart, p.workEnd], minutosLivres: p.free },
+    pontosFracos: p.weak, rank: ctx.rank, sequencia: ctx.streak, cumprimento7dias: ctx.rate, agendaHoje: ctx.agenda.slice(0, 12),
+    missoes: base.map((m) => ({ id: m.id, tipo: m.kind, titulo: m.title, meta: m.target, unidade: m.unit, prazo: m.deadline, origem: m.source })) });
+  const r = await aiJSON<AiOut>(provider, sys, user, { type: "object", properties: { briefing: { type: "string" }, missions: { type: "array", items: { type: "object", properties: { id: { type: "string" }, title: { type: "string" }, detail: { type: "string" }, target: { type: "number" }, deadline: { type: "string" } }, required: ["id", "title", "detail", "target", "deadline"] } } }, required: ["briefing", "missions"] }, 1500).catch(() => null);
+  return r && !("error" in r) ? r : null;
+}
+
+function merge(base: Mission[], ai: AiOut | null, sleep: string): Mission[] {
+  if (!ai) return base;
+  const by = new Map(ai.missions.map((m) => [m.id, m]));
+  return base.map((m) => {
+    const x = by.get(m.id); if (!x) return m;
+    const step = m.kind === "manual" ? 1 : CATALOG[m.kind].step;
+    const t = Number.isFinite(x.target) ? Math.min(m.target * 1.25, Math.max(m.target * 0.75, x.target)) : m.target;
+    const target = m.target === 1 ? 1 : Math.max(step, Math.round(t / step) * step);
+    const dl = /^\d{2}:\d{2}$/.test(x.deadline) && x.deadline <= (sleep || "23:59") ? x.deadline : m.deadline;
+    return { ...m, title: String(x.title || m.title).slice(0, 80), detail: String(x.detail || m.detail).slice(0, 200), target, deadline: dl };
+  });
+}
+
+function ruleBriefing(p: Profile, n: number, streak: number) {
+  const s = streak > 1 ? ` Você está há ${streak} dias sem falhar.` : "";
+  return p.tone === "duro" ? `${n} missões hoje. Sem negociação.${s} Lembre por que começou: ${p.purpose.slice(0, 90)}.` : `${n} missões para hoje, uma de cada vez.${s} Tudo isso serve a um propósito: ${p.purpose.slice(0, 90)}.`;
+}
+
+/** Garante as missões de hoje, confere tudo com os registros e salva. Devolve o estado completo do Sistema. */
+export async function loadSistema(sb: SupabaseClient, s: Settings, today: string, opts: { generate?: boolean } = { generate: true }) {
+  const sp = ((s.prefs as { sistema?: SistemaPrefs }).sistema ?? {}) as SistemaPrefs;
+  const p = sp.profile;
+  if (!p) return null;
+  const facts = await factsByDay(sb, s, today);
+  const F = (d: string) => facts.get(d) ?? NO_FACTS;
+  const days: Record<string, Day> = { ...(sp.days ?? {}) };
+  let diff = clampDiff(sp.difficulty ?? 1), changed = false;
+  const recal = { ...(sp.recal ?? {}) };
+
+  // Recalibração semanal (uma vez por semana, ao abrir na segunda ou depois).
+  const wk = weekKey(today);
+  if (recal[wk] == null && Object.keys(days).some((d) => d < wk)) {
+    const prevWk = weekKey(shift(today, -7));
+    diff = recalibrate(diff, completionRate(days, wk, 7), sp.feedback?.[prevWk]);
+    recal[wk] = diff; changed = true;
+  }
+
+  // Confere os últimos 14 dias (registros feitos depois também contam).
+  for (const [d, day] of Object.entries(days)) {
+    if (d < shift(today, -14)) continue;
+    const done = day.missions.filter((m) => isDone(m, F(d), day.manual)).map((m) => m.id);
+    if (done.join() !== day.done.join()) { days[d] = { ...day, done }; changed = true; }
+  }
+
+  // Gera hoje, se ainda não existe.
+  if (!days[today] && opts.generate !== false) {
+    const f = F(today);
+    let ms = [...ruleMissions(p, diff, today, f), ...corrections(days[shift(today, -1)], p, diff, today, f)];
+    const hist = [...facts].map(([date, x]) => ({ date, f: x }));
+    const hid = hiddenMission(hist, p, today);
+    if (hid && !ms.some((m) => m.kind === hid.kind && m.source !== "oculta")) ms.push(hid);
+    const r = rankOf(days, today);
+    const ag = await sb.from("calendar_events").select("title,start_time").eq("date", today).order("start_time");
+    const ai = await personalize((s as unknown as { provider?: string }).provider, p, ms, { today, rate: completionRate(days, today), streak: r.streak, rank: r.rank.id,
+      agenda: (ag.data ?? []).map((e) => `${(e.start_time as string | null)?.slice(0, 5) ?? "dia todo"} ${e.title}`) });
+    ms = merge(ms, ai, p.sleep);
+    days[today] = { missions: ms, manual: [], done: ms.filter((m) => isDone(m, f, [])).map((m) => m.id), gen: ai ? "ia" : "regras", briefing: ai?.briefing?.slice(0, 400) || ruleBriefing(p, ms.filter((m) => m.source !== "oculta").length, r.streak) };
+    changed = true;
+  }
+
+  const next: SistemaPrefs = { ...sp, days: trimDays(days), difficulty: diff, recal };
+  if (changed) {
+    const { data } = await sb.from("settings").select("prefs").maybeSingle();
+    const prefs = (data?.prefs ?? {}) as Record<string, unknown>;
+    await sb.from("settings").update({ prefs: { ...prefs, sistema: next } }).not("id", "is", null);
+  }
+  const rank = rankOf(next.days!, today);
+  return { profile: p, sp: next, today: next.days![today] ?? null, facts: F(today), rank, streak: streakOf(next.days!, today), rate: completionRate(next.days!, today), difficulty: diff,
+    needFeedback: new Date(today + "T12:00:00Z").getUTCDay() === 0 && !next.feedback?.[weekKey(today)] && Object.keys(next.days!).length >= 3 };
+}
+export type SistemaView = Awaited<ReturnType<typeof loadSistema>>;

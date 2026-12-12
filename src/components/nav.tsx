@@ -15,6 +15,7 @@ const fork = I("M7 3v8a3 3 0 0 0 6 0V3M10 3v18M17 3c-2 2-2 6 0 8v10");
 const dumbbell = I("M4 9v6M8 6v12M16 6v12M20 9v6M8 12h8");
 const money = I("M3 7h18v10H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z");
 const goals = I("M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01");
+const sysI = I("M4 4h16v16H4zM8 9h8M8 13h5M15.5 15.5l1.5 1.5 3-3");
 const more = I("M5 12h.01M12 12h.01M19 12h.01");
 const book = I("M4 5a2 2 0 0 1 2-2h6v17H6a2 2 0 0 0-2 2zM20 5a2 2 0 0 0-2-2h-6v17h6a2 2 0 0 1 2 2z");
 const flame = I("M12 2c1.5 4 6 6 6 12a6 6 0 0 1-12 0c0-3 1.5-4.5 2.5-6 .5 2 1.5 3 2.5 3.5-1-4 .5-7 1-9.5z");
@@ -26,6 +27,7 @@ const gear = I("M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8
 
 const PRIMARY: Item[] = [
   { href: "/", label: "Início", color: "#ffb21e", icon: home },
+  { href: "/sistema", label: "Sistema", color: "#5ec8ff", icon: sysI },
   { href: "/metas", label: "Metas", color: "#ff9f0a", icon: goals },
   { href: "/treino", label: "Treino", color: "#ffb21e", icon: dumbbell },
   { href: "/desafios", label: "Desafios", color: "#ffb21e", icon: trophy },

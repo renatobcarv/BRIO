@@ -158,6 +158,11 @@ export default async function Hoje() {
       <div className="dash-main min-w-0">
       <ProfileBadge name={firstName} />
       <Greeting name={firstName} />
+      {(() => { const sy = (s.prefs as { sistema?: import("@/lib/sistema").SistemaPrefs }).sistema, d = sy?.days?.[today], req = d?.missions.filter((m) => m.source !== "oculta") ?? [], ok = req.filter((m) => d!.done.includes(m.id)).length;
+        return <Link href="/sistema" className="rise mt-4 flex items-center justify-between gap-3 rounded-[14px] border border-[#5ec8ff44] bg-[linear-gradient(160deg,rgba(94,200,255,.1),rgba(10,14,22,.85))] px-4 py-3">
+          <span className="min-w-0"><span className="block font-mono text-[10px] tracking-[.3em] text-[#5ec8ff]">SISTEMA</span>
+            <span className="block truncate text-sm font-semibold">{!sy?.profile ? "Faça a avaliação e receba missões diárias feitas para você" : !d ? "Suas missões de hoje estão prontas" : ok === req.length ? "Missões do dia concluídas ✓" : `${ok}/${req.length} missões · ${req.filter((m) => d.done.includes(m.id) === false).map((m) => m.title).slice(0, 2).join(" · ")}`}</span></span>
+          <span className="shrink-0 text-[#5ec8ff]">→</span></Link>; })()}
       {full && <section className="rise mt-4" aria-label="Quadro dos sonhos">
         <div className="flex items-end justify-between mb-2"><p className="label">Quadro dos sonhos · por quem você caça</p><Link href="/sonhos" className="label !text-[10px] underline underline-offset-4 min-h-11 inline-flex items-center">ver tudo</Link></div>
         <div className="flex gap-2 overflow-x-auto snap-x pb-1 -mx-1 px-1">

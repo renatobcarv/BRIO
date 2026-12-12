@@ -1,6 +1,13 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-12-sistema", date: "2026-12-12", title: "O Sistema", items: [
+    "Nova área Sistema: uma avaliação inicial (Despertar) conhece seu propósito, rotina, ponto de partida, onde você falha e como quer ser cobrado.",
+    "Todo dia o Sistema gera suas missões a partir do perfil, da agenda e do histórico, com prazo, e confere sozinho pelos seus registros (treino, Bíblia, estudo, água, sono, leitura, refeições, ministério, finanças e agenda).",
+    "Falhou? O que ficou pendente volta no dia seguinte como Correção, 50% mais pesado. Missões ocultas aparecem quando o Sistema percebe um padrão.",
+    "Ranks E → S conquistados por provas de constância, e recalibração semanal da dificuldade conforme seu cumprimento e sua opinião.",
+    "Notificações no celular às 7h30 (missões do dia) e às 19h30 (o que ainda falta).",
+  ] },
   { id: "2026-12-08-agenda-todas", date: "2026-12-08", title: "Agenda: todas as agendas do Google, com as cores de lá", items: [
     "A Agenda agora puxa todas as agendas visíveis da sua conta Google (Rotina, Trabalho, Alimentação, Tarefas…), não só a principal.",
     "Cada compromisso aparece com a mesma cor do Google, e o texto fica escuro sobre cores claras.",
