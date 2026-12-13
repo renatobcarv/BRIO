@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Board, PageHeader, Verse } from "@/components/ui";
+import { PageHeader, Verse } from "@/components/ui";
 import { HI } from "@/components/hunt-icons";
 import { Boxes, NetWorth } from "@/components/finance/finance";
 import { Investments, type Inv, type Move } from "@/components/finance/invest";
@@ -23,7 +23,6 @@ const TX = "id,kind,name,amount,category,date,paid,recurring,note,month";
 export default async function Page({ searchParams }: { searchParams: Promise<{ aba?: string; m?: string }> }) {
   const sp = await searchParams;
   const tab = sp.aba ?? "resumo";
-  const art = TABS.find(([key]) => key === tab)?.[0] ?? "patrimonio";
   const month = isoMonthParam(sp.m);
   const sb = await createClient();
   const s = await getSettings(sb);
@@ -118,26 +117,29 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
   return (
     <div className="dash-auto" style={{ ["--accent" as string]: "#ffb21e" }}>
       <PageHeader eyebrow="Finanças" title="Dinheiro com propósito" icon={HI.coin} line="Dinheiro é ferramenta. Ordem antes de conforto." />
-      <Board icon={HI.coin} art={<Image src={`/financas/${art === "resumo" ? "saldo" : art}.webp`} alt="" width={320} height={320} unoptimized
-        className="pointer-events-none absolute -right-6 -top-10 -z-10 h-auto w-[54%] max-w-[285px] opacity-30 [mask-image:linear-gradient(110deg,transparent,#000_54%)] md:opacity-40" />}
-        label={`Saldo de ${monthLabel(month)}`} big={brl0(inc - exp)} bar={inc ? Math.min(1, exp / inc) : exp ? 1 : 0}
-        sub={inc ? `${Math.round((exp / inc) * 100)}% da renda já comprometida` : "Lance as entradas do mês para ver o saldo."}
-        stats={[[HI.up, "Entradas", brl0(inc)], [HI.down, "Saídas", brl0(exp)], [HI.clock, "A pagar", brl0(toPay)]]} />
-      <nav aria-label="Seções de finanças" className="sticky top-0 z-30 -mx-4 px-4 py-2 mb-4 bg-[#050505]/90 backdrop-blur-xl md:static md:mx-0 md:px-0 md:bg-transparent md:backdrop-blur-none">
-        <div className="flex gap-px bg-white/[.06] border border-white/[.06] rounded-[8px] overflow-x-auto">
+      <section className="span-all mb-5">
+        <h2 className="text-[clamp(24px,4vw,34px)] font-semibold tracking-[-.03em] num">{brl0(inc - exp)} <span className="text-[15px] font-normal text-muted tracking-normal">de saldo em {monthLabel(month)}</span></h2>
+        <p className="mt-1 text-[15px] text-muted">{inc ? `${Math.round((exp / inc) * 100)}% da renda já comprometida` : "Lance as entradas do mês para ver o saldo."}</p>
+        <div className="hh-cards !mt-5 lg:!grid-cols-3">
+          <Link href={href("lancamentos")} className="hh-card"><span className="hh-chev" aria-hidden>›</span><div className="hh-vis"><span className="hh-bars"><i style={{ background: "#30d158", flexGrow: 1 }} /></span></div><p className="hh-l">Entradas</p><p className="hh-v num">{brl0(inc)}</p><p className="hh-s">no mês</p></Link>
+          <Link href={href("lancamentos")} className="hh-card"><span className="hh-chev" aria-hidden>›</span><div className="hh-vis"><span className="hh-bars"><i style={{ background: "#fafafa", flexGrow: Math.max(.05, inc ? Math.min(1, exp / inc) : 1) }} /><i style={{ background: "#27272a", flexGrow: Math.max(.05, inc ? 1 - Math.min(1, exp / inc) : 0) }} /></span></div><p className="hh-l">Saídas</p><p className="hh-v num">{brl0(exp)}</p><p className="hh-s">{inc ? `${Math.round((exp / inc) * 100)}% da renda` : "sem renda lançada"}</p></Link>
+          <Link href={href("lancamentos")} className="hh-card hh-wide lg:!col-auto"><span className="hh-chev" aria-hidden>›</span><div className="hh-vis"><span className="hh-bars"><i style={{ background: toPay > 0 ? "#ff9f0a" : "#27272a", flexGrow: 1 }} /></span></div><p className="hh-l">A pagar</p><p className="hh-v num">{brl0(toPay)}</p><p className="hh-s">{toPay > 0 ? "contas em aberto" : "tudo pago"}</p></Link>
+        </div>
+      </section>
+      <nav aria-label="Seções de finanças" className="span-all sticky top-0 z-30 -mx-4 px-4 py-2 mb-4 bg-[#09090b]/85 backdrop-blur-xl md:static md:mx-0 md:px-0 md:bg-transparent md:backdrop-blur-none">
+        <div className="flex gap-2 overflow-x-auto [scrollbar-width:none]">
           {TABS.map(([k, l]) => { const on = tab === k; return (
             <Link key={k} href={href(k)} aria-current={on ? "page" : undefined}
-              className={`relative flex-1 min-w-[88px] min-h-[70px] px-3 py-2 flex flex-col items-center justify-center gap-1 text-[11px] uppercase tracking-[.14em] whitespace-nowrap transition-colors ${on ? "bg-[#140303] text-white" : "bg-[#080808] text-white/55 hover:text-white"}`}>
-              {on && <span aria-hidden className="absolute inset-x-0 top-0 h-[2px] bg-[#ffb21e]" style={{ boxShadow: "0 0 12px #ffb21e" }} />}
-              <Image src={`/financas/${k}.webp`} alt="" width={32} height={32} unoptimized className={on ? "object-contain" : "object-contain opacity-75"} />
+              className={`flex shrink-0 items-center gap-2 rounded-full border py-1.5 pl-1.5 pr-4 text-[14px] font-medium whitespace-nowrap transition-colors ${on ? "bg-[#fafafa] text-[#09090b] border-[#fafafa]" : "bg-[#18181b] text-[#d4d4d8] border-white/[.08] hover:bg-[#27272a]"}`}>
+              <Image src={`/financas/${k}.webp`} alt="" width={28} height={28} unoptimized className="h-7 w-7 rounded-full object-contain" />
               {l}</Link>); })}
         </div>
       </nav>
       {monthNav && (
-        <nav className="flex items-stretch gap-px mb-4 border border-white/[.06] rounded-[8px] overflow-hidden bg-white/[.06]" aria-label="Mês">
-          <Link className="grid place-items-center w-12 bg-[#080808] text-lg" href={href(tab, addMonths(month, -1))} aria-label="Mês anterior">‹</Link>
-          <p className="flex-1 bg-[#080808] py-2.5 text-center num text-xl capitalize">{monthLabel(month)}</p>
-          <Link className="grid place-items-center w-12 bg-[#080808] text-lg" href={href(tab, addMonths(month, 1))} aria-label="Próximo mês">›</Link>
+        <nav className="span-all mb-4 flex items-center justify-between gap-2" aria-label="Mês">
+          <Link className="grid h-11 w-11 place-items-center rounded-full bg-[#18181b] border border-white/[.08] text-lg" href={href(tab, addMonths(month, -1))} aria-label="Mês anterior">‹</Link>
+          <p className="num text-lg font-medium capitalize">{monthLabel(month)}</p>
+          <Link className="grid h-11 w-11 place-items-center rounded-full bg-[#18181b] border border-white/[.08] text-lg" href={href(tab, addMonths(month, 1))} aria-label="Próximo mês">›</Link>
         </nav>
       )}
       <div key={tab + month} className="contents">{content}</div>

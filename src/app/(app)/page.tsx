@@ -165,21 +165,21 @@ export default async function Hoje() {
         ]} />
       <div className="stagger home-dash">
       <div className="dash-main min-w-0">
-      {full && <section className="rise mt-4" aria-label="Quadro dos sonhos">
-        <div className="flex items-end justify-between mb-2"><p className="label">Quadro dos sonhos · por quem você caça</p><Link href="/sonhos" className="label !text-[10px] underline underline-offset-4 min-h-11 inline-flex items-center">ver tudo</Link></div>
-        <div className="flex gap-2 overflow-x-auto snap-x pb-1 -mx-1 px-1">
-          {s.partner_name && <Link href="/sonhos" className="dream-mini snap-start shrink-0 relative w-[150px] h-[190px] overflow-hidden rounded-[8px] border border-[#3a0000] bg-[#0b0b0b]">
-            {photo && <img src={photo} alt={s.partner_name} className="absolute inset-0 h-full w-full object-cover" />}
-            <span className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
-            <span className="absolute left-2.5 right-2.5 bottom-2.5"><span className="label !text-[9px] !text-[#ffb21e] block">Meu maior motivo</span><span className="font-display text-xl uppercase italic leading-none block mt-1">{s.partner_name}</span></span>
+      {full && <section className="rise mt-2" aria-label="Quadro dos sonhos">
+        <div className="mb-3 flex items-end justify-between"><div><h2 className="text-[20px] font-semibold tracking-[-.02em]">Quadro dos sonhos</h2><p className="text-[13px] text-muted">Por quem você caça</p></div><Link href="/sonhos" className="rounded-full bg-[#18181b] border border-white/[.08] px-4 py-2 text-[13px] font-medium hover:bg-[#27272a]">Ver tudo</Link></div>
+        <div className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-2 [scrollbar-width:none]">
+          {s.partner_name && <Link href="/sonhos" className="dream-tile snap-start">
+            {photo && <img src={photo} alt={s.partner_name} />}
+            <span className="dream-shade" />
+            <span className="dream-txt"><span className="dream-pill">Meu maior motivo</span><span className="dream-t !text-[20px]">{s.partner_name}</span></span>
           </Link>}
           {dreams.map((d) => (
-            <Link key={d.id} href="/sonhos" className="dream-mini snap-start shrink-0 relative isolate w-[150px] h-[190px] overflow-hidden rounded-[8px] border border-white/10 bg-[#0b0b0b]">
-              {dUrl(d.image_path) ? <img src={dUrl(d.image_path)!} alt="" className="absolute inset-0 h-full w-full object-cover" /> : <CardArt name="sonhos" cover />}
-              <span className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
-              <span className="absolute left-2.5 right-2.5 bottom-2.5"><span className="label !text-[9px] block">{d.target_date ? `até ${d.target_date.split("-").reverse().slice(0, 2).join("/")}` : d.category}</span><span className="text-[14px] font-semibold leading-tight block mt-1 line-clamp-3">{d.title}</span></span>
+            <Link key={d.id} href="/sonhos" className="dream-tile snap-start">
+              {dUrl(d.image_path) ? <img src={dUrl(d.image_path)!} alt="" /> : <CardArt name="sonhos" cover />}
+              <span className="dream-shade" />
+              <span className="dream-txt"><span className="dream-pill">{d.target_date ? `até ${d.target_date.split("-").reverse().slice(0, 2).join("/")}` : d.category}</span><span className="dream-t">{d.title}</span></span>
             </Link>))}
-          {dreams.length === 0 && <Link href="/sonhos" className="snap-start shrink-0 w-[150px] h-[190px] rounded-[8px] border border-dashed border-white/20 grid place-items-center text-center p-3 text-sm text-white/60">+ Coloque seu primeiro sonho</Link>}
+          <Link href="/sonhos" className="dream-tile dream-add snap-start"><span className="grid h-11 w-11 place-items-center rounded-full bg-[#27272a] text-xl">+</span><span className="text-[13px] text-muted">Novo sonho</span></Link>
         </div>
       </section>}
 
