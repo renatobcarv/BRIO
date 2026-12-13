@@ -114,7 +114,7 @@ export async function loadSistema(sb: SupabaseClient, s: Settings, today: string
     if (hid && !ms.some((m) => m.kind === hid.kind && m.source !== "oculta")) ms.push(hid);
     const r = rankOf(days, today);
     const ag = await sb.from("calendar_events").select("title,start_time").eq("date", today).order("start_time");
-    const ai = await personalize((s as unknown as { provider?: string }).provider, p, ms, { today, rate: completionRate(days, today), streak: r.streak, rank: r.rank.id,
+    const ai = await personalize("gemini", p, ms, { today, rate: completionRate(days, today), streak: r.streak, rank: r.rank.id,
       agenda: (ag.data ?? []).map((e) => `${(e.start_time as string | null)?.slice(0, 5) ?? "dia todo"} ${e.title}`) });
     ms = merge(ms, ai, p.sleep);
     days[today] = { missions: ms, manual: [], done: ms.filter((m) => isDone(m, f, [])).map((m) => m.id), gen: ai ? "ia" : "regras", briefing: ai?.briefing?.slice(0, 400) || ruleBriefing(p, ms.filter((m) => m.source !== "oculta").length, r.streak) };
