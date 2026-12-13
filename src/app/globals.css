@@ -971,3 +971,10 @@ h1.font-display, .font-display.text-4xl, .font-display.text-5xl { letter-spacing
 .sh-hello { margin-top: clamp(70px, 14vh, 140px); }
 .app-shell:has(.sh) .page-header { display: none; }
 @media (max-width: 767px) { .sh .hh-pills { padding-right: 52px; } }
+
+.hh-me { display: inline-flex; align-items: center; gap: 12px; padding: 5px 18px 5px 5px; border-radius: 999px; background: rgba(9,9,11,.45); backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.16); }
+.hh-me .hh-avatar { width: 40px; height: 40px; background: #fafafa; color: #09090b; border: 0; font-size: 14px; backdrop-filter: none; }
+.hh-me-t { display: grid; gap: 3px; min-width: 140px; }
+.hh-me-t b { font-size: 14px; font-weight: 600; color: #fafafa; } .hh-me-t em { font-style: normal; font-weight: 500; color: #a1a1aa; }
+.hh-xp { height: 3px; border-radius: 99px; background: rgba(255,255,255,.15); overflow: hidden; } .hh-xp i { display: block; height: 100%; background: #fafafa; border-radius: inherit; }
+.hh-me-t small { font-size: 11px; color: #a1a1aa; } .hh-me-t small span { color: #30d158; }

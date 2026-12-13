@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useXp } from "@/components/game/xp";
+import { levelOf } from "@/lib/game";
 
 const TZ = "America/Sao_Paulo";
 function hi() {
@@ -16,14 +18,19 @@ export function HomeHero({ name, subtitle, rank, cards, month, grid }: {
   month: string; grid: { day: number; on: boolean; today: boolean }[];
 }) {
   const [g, setG] = useState("Olá");
+  const { total, today } = useXp(), lv = levelOf(total);
   useEffect(() => setG(hi()), []);
   const done = grid.filter((d) => d.on).length;
   return (
     <section className="hh rise" aria-label="Resumo de hoje">
       <div className="hh-art" aria-hidden />
       <div className="hh-top">
-        <Link href="/status" className="hh-avatar" aria-label="Perfil">{name.slice(0, 2).toUpperCase()}</Link>
-        {rank && <Link href="/sistema" className="hh-rank" aria-label={`Rank ${rank}`}><b>{rank}</b></Link>}
+        <Link href="/status" className="hh-me" aria-label={`Perfil: nível ${lv.level}`}>
+          <span className="hh-avatar">{name.slice(0, 2).toUpperCase()}</span>
+          <span className="hh-me-t"><b>{name}{rank ? <em> · Rank {rank}</em> : null}</b>
+            <span className="hh-xp"><i style={{ width: `${Math.max(3, lv.progress * 100)}%` }} /></span>
+            <small>Nível {lv.level} · {lv.into}/{lv.need} XP{today > 0 ? <span> · +{today} hoje</span> : null}</small></span>
+        </Link>
       </div>
       <nav className="hh-pills" aria-label="Atalhos">
         <Link href="/" className="on">Hoje</Link>
