@@ -43,5 +43,5 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg|manifest.webmanifest|apple-touch-icon.png|icon-192.png|icon-512.png|pantera|exercicios|mascotes|medalhas|cards|bestiario/|atalhos|financas/|metas/|cinema/|masmorra/|mochila/[a-z_]+\\.webp$|noema/|espiritual/bg/|sobre|cadastro|privacidade|termos|api/agenda|sw\\.js|api/sistema/cron).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg|manifest.webmanifest|apple-touch-icon.png|icon-192.png|icon-512.png|pantera|exercicios|mascotes|medalhas|cards|bestiario/|atalhos|financas/|metas/|cinema/|masmorra/|mochila/[a-z_]+\\.webp$|hero/[a-z]+\\.webp$|noema/|espiritual/bg/|sobre|cadastro|privacidade|termos|api/agenda|sw\\.js|api/sistema/cron).*)"],
 };
