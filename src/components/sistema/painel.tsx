@@ -14,8 +14,8 @@ const toMin = (t: string) => +t.slice(0, 2) * 60 + +t.slice(3, 5);
 const fmtLeft = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}` : `${m} min`);
 const fmtVal = (m: Mission, v: number) => (m.kind === "manual" ? "" : m.kind === "agua" ? `${(v / 1000).toLocaleString("pt-BR")}/${(m.target / 1000).toLocaleString("pt-BR")} L` : `${Math.min(v, m.target).toLocaleString("pt-BR")}/${m.target.toLocaleString("pt-BR")} ${m.unit}`);
 
-export function Painel({ profile, day, facts, rank, rate, difficulty, needFeedback, push, vapid, modules }: {
-  profile: Profile; day: Day | null; facts: Facts; rank: Rank; rate: number | null; difficulty: number; needFeedback: boolean; push: boolean; vapid: string | null; modules: Partial<Record<string, boolean>>;
+export function Painel({ profile, day, facts, rank, rate, difficulty, needFeedback, push, vapid, modules, rotina }: {
+  rotina?: React.ReactNode; profile: Profile; day: Day | null; facts: Facts; rank: Rank; rate: number | null; difficulty: number; needFeedback: boolean; push: boolean; vapid: string | null; modules: Partial<Record<string, boolean>>;
 }) {
   const r = useRouter();
   const [now, setNow] = useState<number | null>(null), [editing, setEditing] = useState(false), [pending, start] = useTransition(), [msg, setMsg] = useState<string | null>(null);
@@ -78,6 +78,9 @@ export function Painel({ profile, day, facts, rank, rate, difficulty, needFeedba
         })}</AnimatePresence>
         {!ms.length && <p className="sis-win p-4 text-sm text-muted">Nenhuma missão hoje. Abra o perfil e escolha suas missões inegociáveis.</p>}
       </section>
+
+      {/* Hábitos e rotina do dia: parte do mesmo pacote do Sistema */}
+      {rotina && <section id="rotina" className="pt-2"><h2 className="mb-3 text-[20px] font-semibold tracking-[-.02em]">Hábitos e rotina</h2>{rotina}</section>}
 
       {complete && <motion.section initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} className="sis-win border-[#30d15855] p-5 text-center">
         <p className="hh-l !mt-0 !text-[#30d158]">Dia completo</p>

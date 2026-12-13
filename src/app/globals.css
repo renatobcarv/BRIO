@@ -1007,3 +1007,4 @@ nav span[aria-hidden].h-\[2px\] { display: none !important; }
 nav > div.gap-px { gap: 6px !important; background: transparent !important; border: 0 !important; border-radius: 0 !important; overflow-x: auto; }
 nav > div.gap-px > a { border-radius: 999px; border: 1px solid rgba(255,255,255,.08); text-transform: none !important; letter-spacing: 0 !important; font-size: 13px !important; font-weight: 500; }
 .treino-hero, .panther-hero { background: transparent !important; border: 0 !important; }
+.sh-min { padding-bottom: .75rem; margin-bottom: .5rem; } .sh-min .hh-art { opacity: .55; }

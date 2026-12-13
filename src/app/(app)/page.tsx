@@ -3,7 +3,6 @@ import { CardArt } from "@/components/card-art";
 import Link from "next/link";
 import { Hourglass, MiniBottle } from "@/components/meters";
 import { Verse } from "@/components/ui";
-import { Checklist } from "@/components/home/checklist";
 import type { Mission } from "@/components/home/missions";
 import { accessToken, googleReady, list as listGoogle } from "@/lib/google";
 import { DailyText } from "@/components/home/daily-text";
@@ -11,10 +10,6 @@ import { HomeHero } from "@/components/home/home-hero";
 import { rankOf as sisRank, type SistemaPrefs } from "@/lib/sistema";
 import { Partner } from "@/components/home/partner";
 import { Streak } from "@/components/home/streak";
-import type { QuestPrefs } from "@/lib/quest";
-import type { Program } from "@/lib/training";
-import type { Workout } from "@/components/body/training-core";
-import { settle, type ChallengesPrefs } from "@/lib/challenges";
 import type { CleanPrefs } from "@/lib/challenge";
 import { addDays, brl, monthLabel, monthStart, todayISO, toHMM } from "@/lib/date";
 import { getSettings } from "@/lib/settings";
@@ -139,15 +134,6 @@ export default async function Hoje() {
   const dailyText = s.daily_text_date === today ? s.daily_text ?? "" : "";
   const game = await loadGame(sb, s, today);
 
-  // Treino do dia na Missão diária: mesma sessão da tela de Treino (campanha ativa + histórico recente para o Mestre).
-  const since = addDays(today, -42);
-  const [progQ, wkQ] = await Promise.all([
-    sb.from("training_programs").select("*").eq("active", true).maybeSingle(),
-    sb.from("workouts").select("id,date,split_label,notes,duration_min,planned,program_id,week_no,phase,workout_sets(exercise,set_no,reps,kg,rpe)").gte("date", since).order("date", { ascending: false }).limit(60),
-  ]);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const wk = ((wkQ.error ? [] : wkQ.data ?? []) as any[]).map((w) => ({ ...w, sets: (w.workout_sets ?? []).map((x: { kg: unknown; rpe: unknown }) => ({ ...x, kg: Number(x.kg) || 0, rpe: x.rpe != null ? Number(x.rpe) : null })) }));
-  const training = { plan: s.workout_plan, program: progQ.error ? null : (progQ.data as Program | null) ?? null, workouts: wk as Workout[] };
 
   const sy = (s.prefs as { sistema?: SistemaPrefs }).sistema, sd = sy?.days?.[today];
   const sreq = sd?.missions.filter((m) => m.source !== "oculta") ?? [], sok = sreq.filter((m) => sd!.done.includes(m.id)).length;
@@ -184,10 +170,10 @@ export default async function Hoje() {
       </section>}
 
       <div className="mt-4"><QuickActions today={today} contacts={contactsQ.error ? [] : contactsQ.data ?? []} waterMl={ml} waterGoal={s.water_goal_ml} /></div>
-      <div className="mt-4"><Checklist date={today} items={s.checklist} done={[...(byDay.get(today) ?? [])]} streak={count} best={best} agenda={agendaAll} google={googleOn} quest={((s.prefs as { quest?: QuestPrefs } | undefined)?.quest) ?? {}}
-        training={training}
-        challenges={settle(((s.prefs as { challenges?: ChallengesPrefs } | undefined)?.challenges) ?? {}, today).p.active ?? []}
-        custom={((s.prefs as { challenges?: ChallengesPrefs } | undefined)?.challenges?.custom) ?? []} /></div>
+      <Link href="/sistema#rotina" className="glass rise mt-4 flex items-center justify-between gap-3 p-5">
+        <span className="min-w-0"><span className="block text-[13px] text-muted">Hábitos e rotina · no Sistema</span>
+          <span className="block text-[17px] font-semibold">{[...(byDay.get(today) ?? [])].filter((k) => keys.includes(k)).length} de {keys.length} hábitos · {agendaAll.filter((a) => a.done).length}/{agendaAll.length} na rotina</span></span>
+        <span className="text-xl text-muted">›</span></Link>
       </div>
       <div className="dash-side min-w-0">
       {full && <Streak count={clean.count} best={clean.best} todayDone={clean.todayDone} week={week} next={clean.next} ready={!cleanQ.error} started={clean.started} nextAt={clean.nextAt}

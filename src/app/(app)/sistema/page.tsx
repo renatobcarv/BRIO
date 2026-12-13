@@ -4,6 +4,7 @@ import { todayISO } from "@/lib/date";
 import { loadSistema } from "@/lib/sistema-data";
 import { Despertar } from "@/components/sistema/despertar";
 import { Painel } from "@/components/sistema/painel";
+import { Rotina } from "@/components/sistema/rotina";
 import "./sistema.css";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +19,8 @@ export default async function Page() {
     <div className="sis">
       {!v ? <Despertar modules={modules} /> :
         <Painel profile={v.profile} day={v.today} facts={v.facts} rank={v.rank} rate={v.rate} difficulty={v.difficulty} needFeedback={v.needFeedback}
-          push={!!v.sp.push} vapid={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? null} modules={modules} />}
+          push={!!v.sp.push} vapid={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? null} modules={modules}
+          rotina={<Rotina sb={sb} s={s} today={today} />} />}
     </div>
   );
 }

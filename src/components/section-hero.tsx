@@ -10,16 +10,18 @@ export function SectionHero({ hide = [] }: { hide?: string[] }) {
   if (!s || path === "/" || path.startsWith("/boas-vindas")) return null;
   const members = s.members.filter((m) => !hide.includes(m.href));
   const cur = members.find((m) => matches(path, m.href));
+  // Telas com cabeçalho próprio (Perfil): o topo mostra só as pílulas, para não ter dois títulos.
+  const own = path.startsWith("/status");
   return (
-    <section className="hh sh" aria-label={s.label}>
+    <section className={`hh sh ${own ? "sh-min" : ""}`} aria-label={s.label}>
       <div className="hh-art" aria-hidden style={{ ["--art" as string]: `url('/hero/${s.key}.webp')` }} />
       {members.length > 1 && <nav className="hh-pills" aria-label={`Áreas de ${s.label}`}>
         {members.map((m) => <Link key={m.href} href={m.href} className={cur?.href === m.href ? "on" : ""} aria-current={cur?.href === m.href ? "page" : undefined}>{m.label}</Link>)}
       </nav>}
-      <div className="hh-hello sh-hello">
+      {!own && <div className="hh-hello sh-hello">
         <h1>{members.length > 1 && cur ? cur.label : s.label}</h1>
         <p>{s.sub}</p>
-      </div>
+      </div>}
     </section>
   );
 }
