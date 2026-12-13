@@ -27,31 +27,21 @@ export function Painel({ profile, day, facts, rank, rate, difficulty, needFeedba
 
   return (
     <div className="space-y-4 pb-10">
-      {/* Cabeçalho: rank, sequência, cumprimento */}
-      <section className="sis-win relative overflow-hidden p-5 sm:p-6">
-        <div className="sis-scan pointer-events-none absolute inset-0" aria-hidden />
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <p className="sis-mono text-[11px] tracking-[.35em] text-[var(--sis)]">SISTEMA</p>
-            <h1 className="mt-1 text-2xl font-bold sm:text-3xl">{complete ? "Missões do dia concluídas." : `${doneN} de ${req.length} missões cumpridas`}</h1>
-            <p className="mt-1 text-sm text-muted">{profile.identity || profile.purpose}</p>
-          </div>
-          <div className="shrink-0 text-center">
-            <p className="sis-mono text-5xl font-black leading-none sm:text-6xl" style={{ color: R.color, textShadow: `0 0 28px ${R.color}77` }}>{R.id}</p>
-            <p className="sis-mono mt-1 text-[10px] tracking-widest text-muted">RANK</p>
-          </div>
+      {/* Cabeçalho no padrão da Home: resumo + cartões de vidro */}
+      <section>
+        <h2 className="text-[clamp(24px,4vw,34px)] font-semibold tracking-[-.03em]">{complete ? "Dia completo." : `${doneN} de ${req.length} missões cumpridas`}</h2>
+        {(profile.identity || profile.purpose) && <p className="mt-1 text-[15px] text-muted">{profile.identity || profile.purpose}</p>}
+        <div className="hh-cards !mt-5 lg:!grid-cols-4">
+          <div className="hh-card"><div className="hh-vis"><span className="text-5xl font-semibold leading-none tracking-[-.04em]">{R.id}</span></div><p className="hh-l">Rank atual</p><p className="hh-v">{R.name}</p><p className="hh-s">{N ? `Próximo: ${N.id}` : "Rank máximo"}</p></div>
+          <div className="hh-card"><div className="hh-vis"><span className="hh-bars !mb-0">{Array.from({ length: 7 }, (_, i) => <i key={i} style={{ background: i < Math.min(7, rank.streak) ? "#fafafa" : "#27272a", flexGrow: 1 }} />)}</span></div><p className="hh-l">Sequência</p><p className="hh-v num">{rank.streak} {rank.streak === 1 ? "dia" : "dias"}</p><p className="hh-s">Melhor: {rank.best}</p></div>
+          <div className="hh-card"><div className="hh-vis" /><p className="hh-l">Cumprimento · 7 dias</p><p className="hh-v num">{rate == null ? "—" : `${Math.round(rate * 100)}%`}</p><p className="hh-s">Dificuldade {Math.round(difficulty * 100)}%</p></div>
+          <div className="hh-card"><div className="hh-vis"><div className="h-2 w-full overflow-hidden rounded-full bg-[#27272a]"><motion.i className="block h-full rounded-full" style={{ background: complete ? "#30d158" : "#fafafa" }} initial={{ width: 0 }} animate={{ width: `${req.length ? (doneN / req.length) * 100 : 0}%` }} transition={{ type: "spring", stiffness: 80, damping: 18 }} /></div></div><p className="hh-l">Hoje</p><p className="hh-v num">{doneN}/{req.length}</p><p className="hh-s">missões</p></div>
         </div>
-        <div className="mt-5 grid grid-cols-3 gap-2">
-          <Stat k="Sequência" v={`${rank.streak} ${rank.streak === 1 ? "dia" : "dias"}`} />
-          <Stat k="Cumprimento 7d" v={rate == null ? "—" : `${Math.round(rate * 100)}%`} />
-          <Stat k="Dificuldade" v={`${Math.round(difficulty * 100)}%`} />
-        </div>
-        <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/10"><motion.i className="block h-full rounded-full" style={{ background: complete ? "#30d158" : "var(--sis)" }} initial={{ width: 0 }} animate={{ width: `${req.length ? (doneN / req.length) * 100 : 0}%` }} transition={{ type: "spring", stiffness: 80, damping: 18 }} /></div>
       </section>
 
       {/* Briefing */}
       {day?.briefing && <section className="sis-win p-4">
-        <p className="sis-mono text-[10px] tracking-[.3em] text-[var(--sis)]">[ BRIEFING ]</p>
+        <p className="hh-l !mt-0">Briefing do dia</p>
         <Typed text={day.briefing} />
       </section>}
 
@@ -62,20 +52,20 @@ export function Painel({ profile, day, facts, rank, rate, difficulty, needFeedba
           const late = !ok && left != null && left < 0, [badge, color] = SRC[m.source], icon = m.kind === "manual" ? "◆" : CATALOG[m.kind].icon;
           return (
             <motion.article key={m.id} layout initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.06 }}
-              className={`sis-win relative overflow-hidden p-4 ${ok ? "sis-done" : ""}`} style={{ borderColor: ok ? "#30d15866" : late ? "#ff453a66" : undefined }}>
+              className={`sis-win relative overflow-hidden p-5 ${ok ? "sis-done" : ""}`} style={{ borderColor: ok ? "#30d15866" : late ? "#ff453a66" : undefined }}>
               <div className="flex items-start gap-3">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-white/10 bg-white/5 text-lg">{ok ? "✓" : icon}</span>
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#27272a] text-lg">{ok ? "✓" : icon}</span>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="sis-mono rounded px-1.5 py-0.5 text-[9px] tracking-widest" style={{ color, border: `1px solid ${color}66` }}>{badge}</span>
-                    <span className={`sis-mono text-[10px] ${late ? "text-[#ff6961]" : "text-muted"}`}>{ok ? "CONCLUÍDA" : late ? `PRAZO ${m.deadline} ENCERRADO` : left != null ? `até ${m.deadline} · faltam ${fmtLeft(left)}` : `até ${m.deadline}`}</span>
-                    <span className="sis-mono ml-auto text-[10px] text-[var(--sis)]">+{m.xp} XP</span>
+                    <span className="rounded-full px-2.5 py-0.5 text-[11px] font-medium" style={{ color: m.source === "base" ? "#d4d4d8" : color, background: m.source === "base" ? "#27272a" : `${color}1f` }}>{badge[0] + badge.slice(1).toLowerCase()}</span>
+                    <span className={`text-[12px] ${late ? "text-[#ff6961]" : "text-muted"}`}>{ok ? "Concluída" : late ? `Prazo ${m.deadline} encerrado` : left != null ? `até ${m.deadline} · faltam ${fmtLeft(left)}` : `até ${m.deadline}`}</span>
+                    <span className="ml-auto text-[12px] text-muted num">+{m.xp} XP</span>
                   </div>
-                  <h3 className={`mt-1.5 font-semibold leading-snug ${ok ? "text-white/60 line-through decoration-white/30" : ""}`}>{m.title}</h3>
+                  <h3 className={`mt-2 text-[16px] font-semibold leading-snug ${ok ? "text-white/60 line-through decoration-white/30" : ""}`}>{m.title}</h3>
                   <p className="mt-0.5 text-[13px] text-muted">{m.detail}</p>
                   {m.kind !== "manual" && <div className="mt-2.5 flex items-center gap-2">
-                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10"><motion.i className="block h-full rounded-full" style={{ background: ok ? "#30d158" : color }} initial={{ width: 0 }} animate={{ width: `${pct * 100}%` }} /></div>
-                    <span className="sis-mono text-[11px] text-muted">{fmtVal(m, v)}</span>
+                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10"><motion.i className="block h-full rounded-full" style={{ background: ok ? "#30d158" : "#fafafa" }} initial={{ width: 0 }} animate={{ width: `${pct * 100}%` }} /></div>
+                    <span className="text-[12px] text-muted num">{fmtVal(m, v)}</span>
                   </div>}
                 </div>
               </div>
@@ -90,23 +80,23 @@ export function Painel({ profile, day, facts, rank, rate, difficulty, needFeedba
       </section>
 
       {complete && <motion.section initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} className="sis-win border-[#30d15855] p-5 text-center">
-        <p className="sis-mono text-[11px] tracking-[.35em] text-[#30d158]">[ DIA COMPLETO ]</p>
+        <p className="hh-l !mt-0 !text-[#30d158]">Dia completo</p>
         <p className="mt-2 text-lg font-semibold">+30 XP de Disciplina. Fiel no pouco hoje.</p>
       </motion.section>}
 
       {/* Prova de promoção */}
       {N && rank.trial && <section className="sis-win p-5">
-        <div className="flex items-baseline justify-between"><p className="sis-mono text-[11px] tracking-[.3em]" style={{ color: N.color }}>[ PROVA DE PROMOÇÃO · {N.id} ]</p><p className="sis-mono text-xs text-muted">{Math.round(rank.trial.pct * 100)}%</p></div>
+        <div className="flex items-baseline justify-between"><p className="font-semibold">Prova de promoção · Rank {N.id}</p><p className="text-sm text-muted">{Math.round(rank.trial.pct * 100)}%</p></div>
         <p className="mt-1 text-sm text-muted">{N.motto}</p>
         <Bar label={`Dias completos seguidos`} v={rank.trial.streak} max={rank.trial.needStreak} c={N.color} />
         <Bar label={`Dias completos no total`} v={rank.trial.total} max={rank.trial.needTotal} c={N.color} />
         <p className="mt-2 text-xs text-faint">Melhor sequência até hoje: {rank.best} dias.</p>
       </section>}
-      {!N && <section className="sis-win p-5 text-center"><p className="sis-mono text-sm" style={{ color: R.color }}>RANK MÁXIMO</p><p className="text-sm text-muted">{R.motto}</p></section>}
+      {!N && <section className="sis-win p-5 text-center"><p className="font-semibold">Rank máximo</p><p className="text-sm text-muted">{R.motto}</p></section>}
 
       {/* Recalibração semanal */}
       {needFeedback && <section className="sis-win p-5">
-        <p className="sis-mono text-[11px] tracking-[.3em] text-[var(--sis)]">[ RECALIBRAÇÃO SEMANAL ]</p>
+        <p className="hh-l !mt-0">Recalibração semanal</p>
         <p className="mt-1 font-semibold">Como foi a dificuldade desta semana?</p>
         <p className="text-sm text-muted">Amanhã o Sistema ajusta as metas com base nisso e no seu cumprimento.</p>
         <div className="mt-3 grid grid-cols-3 gap-2">{(["leve", "justa", "pesada"] as const).map((f) => <button key={f} disabled={pending} onClick={() => act(() => sendFeedback(f))} className="btn capitalize">{f}</button>)}</div>
@@ -126,10 +116,9 @@ export function Painel({ profile, day, facts, rank, rate, difficulty, needFeedba
   );
 }
 
-function Stat({ k, v }: { k: string; v: string }) { return <div className="rounded-lg border border-white/10 bg-white/[.03] px-3 py-2"><p className="sis-mono text-[9.5px] uppercase tracking-widest text-faint">{k}</p><p className="sis-mono mt-0.5 text-lg font-bold">{v}</p></div>; }
 function Bar({ label, v, max, c }: { label: string; v: number; max: number; c: string }) {
-  return <div className="mt-3"><div className="flex justify-between text-xs"><span className="text-muted">{label}</span><span className="sis-mono">{v}/{max}</span></div>
-    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10"><motion.i className="block h-full rounded-full" style={{ background: c }} initial={{ width: 0 }} animate={{ width: `${Math.min(1, v / max) * 100}%` }} /></div></div>;
+  return <div className="mt-3"><div className="flex justify-between text-xs"><span className="text-muted">{label}</span><span className="num">{v}/{max}</span></div>
+    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10"><motion.i className="block h-full rounded-full" style={{ background: c === "" ? c : "#fafafa" }} initial={{ width: 0 }} animate={{ width: `${Math.min(1, v / max) * 100}%` }} /></div></div>;
 }
 function Typed({ text }: { text: string }) {
   const [n, setN] = useState(0);
