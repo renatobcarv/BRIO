@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Settings } from "./settings";
 import { aiJSON } from "./ai/providers";
+import { accessToken, googleReady, listAll } from "./google";
 import { questXp, type QuestPrefs } from "./quest.ts";
 import {
   CATALOG, NO_FACTS, clampDiff, completionRate, corrections, gaps, hiddenMission, isDone, rankOf, recalibrate, ruleMissions, ruleNotes, streakOf, trimDays, weekKey,
@@ -48,34 +49,66 @@ export async function factsByDay(sb: SupabaseClient, s: Settings, today: string,
 type AiOut = { briefing: string; missions: { id: string; title: string; detail: string; target: number; deadline: string }[] };
 
 /** A IA personaliza as missões do dia (título, porquê, meta e prazo) dentro dos limites das regras. Se falhar, ficam as regras. */
-async function personalize(provider: string | null | undefined, p: Profile, base: Mission[], ctx: { today: string; rate: number | null; streak: number; agenda: string[]; rank: string }): Promise<AiOut | null> {
+async function personalize(provider: string | null | undefined, p: Profile, base: Mission[], ctx: { today: string; rate: number | null; streak: number; agenda: string[]; rank: string; agora: string; diaSemana: string; treino: string | null }): Promise<AiOut | null> {
   if (!base.length) return null;
   const sys = `Você é o SISTEMA do BRIO: uma voz que acompanha a pessoa todos os dias, em português do Brasil. Tom ${p.tone === "duro" ? "direto e exigente, sem ofender" : "firme e encorajador"}.
 Personalize as missões do dia: título curto e concreto (até 60 caracteres), "detail" com o porquê em 1 frase ligada ao propósito da pessoa, meta e prazo.
-Regras: mantenha os mesmos ids; a meta pode variar no máximo 25% da sugerida; prazos no formato HH:MM, antes do horário de dormir e respeitando a agenda do dia.
+Regras: mantenha os mesmos ids; a meta pode variar no máximo 25% da sugerida; prazos no formato HH:MM, DEPOIS do horário atual ("agora"), antes do horário de dormir e fora dos compromissos da agenda (ex.: trabalho). Nunca diga que a manhã está livre se já passou dela.
 "briefing": 2 frases de abertura do dia, citando o propósito e algo concreto da agenda se houver. Nada de símbolos religiosos, signos ou superstição. Sem emojis.`;
-  const user = JSON.stringify({ hoje: ctx.today, proposito: p.purpose, identidade: p.identity, rotina: { acorda: p.wake, dorme: p.sleep, trabalho: [p.workStart, p.workEnd], minutosLivres: p.free },
+  const user = JSON.stringify({ hoje: ctx.today, diaSemana: ctx.diaSemana, agora: ctx.agora, treinoPlanejadoHoje: ctx.treino ?? "descanso", proposito: p.purpose, identidade: p.identity, rotina: { acorda: p.wake, dorme: p.sleep, trabalho: [p.workStart, p.workEnd], minutosLivres: p.free },
     pontosFracos: p.weak, rank: ctx.rank, sequencia: ctx.streak, cumprimento7dias: ctx.rate, agendaHoje: ctx.agenda.slice(0, 12),
     missoes: base.map((m) => ({ id: m.id, tipo: m.kind, titulo: m.title, meta: m.target, unidade: m.unit, prazo: m.deadline, origem: m.source })) });
   const r = await aiJSON<AiOut>(provider, sys, user, { type: "object", properties: { briefing: { type: "string" }, missions: { type: "array", items: { type: "object", properties: { id: { type: "string" }, title: { type: "string" }, detail: { type: "string" }, target: { type: "number" }, deadline: { type: "string" } }, required: ["id", "title", "detail", "target", "deadline"] } } }, required: ["briefing", "missions"] }, 1500).catch(() => null);
   return r && !("error" in r) ? r : null;
 }
 
+const nowSP = () => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
+const DOW = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+
+/** O que o dia real tem: compromissos (BRIO + todas as agendas do Google, ex.: trabalho) e se hoje é dia de treino no plano. */
+async function contextToday(sb: SupabaseClient, s: Settings, today: string) {
+  const d = new Date(today + "T12:00:00Z").getUTCDay();
+  const ev = await sb.from("calendar_events").select("title,start_time,end_time,google_id").eq("date", today).order("start_time");
+  const items: { t: string; e: string | null; title: string }[] = (ev.data ?? []).map((e) => ({ t: (e.start_time as string | null)?.slice(0, 5) ?? "", e: (e.end_time as string | null)?.slice(0, 5) ?? null, title: e.title as string }));
+  if (googleReady()) {
+    try {
+      const gc = await sb.from("google_calendar").select("refresh_token,calendar_id").maybeSingle();
+      if (gc.data) {
+        const { events } = await listAll(await accessToken(gc.data.refresh_token as string), gc.data.calendar_id as string, today, today);
+        for (const g of events) if (!g.fromBrio && !g.cancelled && g.date === today && !items.some((x) => x.title === g.title && x.t === (g.start_time ?? "").slice(0, 5)))
+          items.push({ t: (g.start_time ?? "").slice(0, 5), e: g.end_time?.slice(0, 5) ?? null, title: g.title });
+      }
+    } catch { /* Google fora do ar: segue só com a agenda do BRIO */ }
+  }
+  items.sort((a, b) => (a.t || "99").localeCompare(b.t || "99"));
+  const plan = s.workout_plan?.days?.[String(d)] ?? [];
+  const split = (s.workout_split ?? []).find((x) => x.dow === d);
+  const treino = plan.length ? (split?.label || split?.focus || plan.slice(0, 3).map((x) => x.name).join(", ")) : null;
+  return { diaSemana: DOW[d], agenda: items.map((x) => `${x.t || "dia todo"}${x.e ? `–${x.e}` : ""} ${x.title}`), treino };
+}
+
 type VigiaOut = { notes: Note[] };
 /** O Vigia: lê tudo o que a pessoa fez (ou deixou de fazer) e fala com ela. Roda sozinho algumas vezes por dia. */
-async function vigiar(p: Profile, g: ReturnType<typeof gaps>, ctx: { hora: string; feitas: number; total: number; pendentes: string[]; rate: number | null; streak: number }): Promise<Note[] | null> {
+async function vigiar(p: Profile, g: ReturnType<typeof gaps>, ctx: { hora: string; feitas: number; total: number; pendentes: string[]; rate: number | null; streak: number; agenda: string[]; diaSemana: string; treino: string | null; treinou: boolean }): Promise<Note[] | null> {
   const sys = `Você é o SISTEMA do BRIO, acompanhante autônomo que vigia a vida da pessoa e cobra, em português do Brasil. Tom ${p.tone === "duro" ? "direto e exigente, sem ofender" : "firme e encorajador"}.
 Com base nos dados, escreva de 1 a 4 avisos curtos (até 160 caracteres cada), do mais urgente ao menos:
 - "cobranca": área parada há vários dias ou padrão ruim (ex.: "3 dias sem estudar..."). Seja específico com números.
 - "alerta": algo que ainda dá para salvar hoje (missões pendentes perto do prazo, hora avançada).
 - "elogio": só se houver algo real para reconhecer.
-Ligue ao propósito da pessoa quando fizer sentido. Use o href da área correspondente. Sem emojis, sem símbolos religiosos, signos ou superstição.`;
-  const user = JSON.stringify({ hora: ctx.hora, proposito: p.purpose, pontosFracos: p.weak, missoesHoje: { feitas: ctx.feitas, total: ctx.total, pendentes: ctx.pendentes }, cumprimento7dias: ctx.rate, sequencia: ctx.streak,
+Considere a hora atual: nunca sugira horário que já passou. Considere a agenda do dia (trabalho e compromissos ocupam o tempo; sugira as janelas livres). Treino: se hoje é descanso no plano, não cobre treino de hoje; se é dia de treino e ainda não treinou, diga qual treino é. Ligue ao propósito da pessoa quando fizer sentido. Use o href da área correspondente. Sem emojis, sem símbolos religiosos, signos ou superstição.`;
+  const user = JSON.stringify({ agora: ctx.hora, diaSemana: ctx.diaSemana, agendaHoje: ctx.agenda.slice(0, 15), treinoPlanejadoHoje: ctx.treino ?? "descanso", jaTreinouHoje: ctx.treinou, proposito: p.purpose, pontosFracos: p.weak, missoesHoje: { feitas: ctx.feitas, total: ctx.total, pendentes: ctx.pendentes }, cumprimento7dias: ctx.rate, sequencia: ctx.streak,
     areas: g.map((x) => ({ area: x.area, acao: x.what, diasParado: x.idle ?? "14+", href: x.href })) });
   const r = await aiJSON<VigiaOut>("gemini", sys, user, { type: "object", properties: { notes: { type: "array", items: { type: "object", properties: { area: { type: "string" }, level: { type: "string", enum: ["cobranca", "alerta", "elogio"] }, text: { type: "string" }, href: { type: "string" } }, required: ["area", "level", "text", "href"] } } }, required: ["notes"] }, 800).catch(() => null);
   if (!r || "error" in r || !Array.isArray(r.notes) || !r.notes.length) return null;
   const hrefs = new Set([...g.map((x) => x.href), "/sistema", "/agenda"]);
   return r.notes.slice(0, 4).map((n) => ({ area: String(n.area).slice(0, 20), level: (["cobranca", "alerta", "elogio"].includes(n.level) ? n.level : "alerta") as Note["level"], text: String(n.text).slice(0, 200), href: hrefs.has(n.href) ? n.href : "/sistema" }));
+}
+
+/** Prazo novo para missão gerada tarde: daqui a 2 h, sem passar de 1 h antes de dormir. */
+function laterOf(agora: string, sleep: string) {
+  const m = (t: string) => +t.slice(0, 2) * 60 + +t.slice(3, 5), cap = Math.max(m(agora) + 30, m(/^\d{2}:\d{2}$/.test(sleep) ? sleep : "23:00") - 60);
+  const v = Math.min(m(agora) + 120, cap, 23 * 60 + 59);
+  return `${String(Math.floor(v / 60)).padStart(2, "0")}:${String(v % 60).padStart(2, "0")}`;
 }
 
 function merge(base: Mission[], ai: AiOut | null, sleep: string): Mission[] {
@@ -122,6 +155,7 @@ export async function loadSistema(sb: SupabaseClient, s: Settings, today: string
     if (done.join() !== day.done.join()) { days[d] = { ...day, done }; changed = true; }
   }
 
+  let ctxDay: Awaited<ReturnType<typeof contextToday>> | null = null;
   // Gera hoje, se ainda não existe.
   if (!days[today] && opts.generate !== false) {
     const f = F(today);
@@ -130,21 +164,23 @@ export async function loadSistema(sb: SupabaseClient, s: Settings, today: string
     const hid = hiddenMission(hist, p, today);
     if (hid && !ms.some((m) => m.kind === hid.kind && m.source !== "oculta")) ms.push(hid);
     const r = rankOf(days, today);
-    const ag = await sb.from("calendar_events").select("title,start_time").eq("date", today).order("start_time");
-    const ai = await personalize("gemini", p, ms, { today, rate: completionRate(days, today), streak: r.streak, rank: r.rank.id,
-      agenda: (ag.data ?? []).map((e) => `${(e.start_time as string | null)?.slice(0, 5) ?? "dia todo"} ${e.title}`) });
-    ms = merge(ms, ai, p.sleep);
+    ctxDay = await contextToday(sb, s, today);
+    if (!ctxDay.treino && !f.treino) ms = ms.filter((m) => !(m.kind === "treino" && m.source === "base"));
+    const agora = nowSP();
+    const ai = await personalize("gemini", p, ms, { today, rate: completionRate(days, today), streak: r.streak, rank: r.rank.id, agenda: ctxDay.agenda, agora, diaSemana: ctxDay.diaSemana, treino: ctxDay.treino });
+    ms = merge(ms, ai, p.sleep).map((m) => (m.deadline <= agora && m.kind !== "sono" ? { ...m, deadline: laterOf(agora, p.sleep) } : m));
     days[today] = { missions: ms, manual: [], done: ms.filter((m) => isDone(m, f, [])).map((m) => m.id), gen: ai ? "ia" : "regras", briefing: ai?.briefing?.slice(0, 400) || ruleBriefing(p, ms.filter((m) => m.source !== "oculta").length, r.streak) };
     changed = true;
   }
 
   // Vigia: reavalia sozinho a cada 3 horas (missões pendentes, áreas paradas) e fala com a pessoa.
   const td = days[today];
-  if (td && opts.generate !== false && (opts.forceVigia || !td.vigia || Date.now() - Date.parse(td.vigia.at) > 3 * 3600_000)) {
+  if (td && opts.generate !== false && (opts.forceVigia || !td.vigia || td.vigia.v !== 2 || Date.now() - Date.parse(td.vigia.at) > 3 * 3600_000)) {
     const g = gaps(facts, today), req = td.missions.filter((m) => m.source !== "oculta"), feitas = req.filter((m) => td.done.includes(m.id)).length;
-    const hora = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(new Date());
-    const ai = await vigiar(p, g, { hora, feitas, total: req.length, pendentes: req.filter((m) => !td.done.includes(m.id)).map((m) => `${m.title} (até ${m.deadline})`), rate: completionRate(days, today), streak: rankOf(days, today).streak });
-    days[today] = { ...td, vigia: { at: new Date().toISOString(), notes: ai ?? ruleNotes(g, p.tone, feitas, req.length), gen: ai ? "ia" : "regras" } };
+    const hora = nowSP(), cx = ctxDay ?? await contextToday(sb, s, today);
+    const ai = await vigiar(p, g, { hora, feitas, total: req.length, pendentes: req.filter((m) => !td.done.includes(m.id)).map((m) => `${m.title} (até ${m.deadline}${m.deadline <= hora ? ", prazo já passou" : ""})`), rate: completionRate(days, today), streak: rankOf(days, today).streak,
+      agenda: cx.agenda, diaSemana: cx.diaSemana, treino: cx.treino, treinou: F(today).treino > 0 });
+    days[today] = { ...td, vigia: { at: new Date().toISOString(), notes: ai ?? ruleNotes(g, p.tone, feitas, req.length), gen: ai ? "ia" : "regras", v: 2 } };
     changed = true;
   }
 

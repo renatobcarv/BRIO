@@ -19,7 +19,7 @@ export type Mission = {
   deadline: string; source: "base" | "correcao" | "oculta" | "prova"; href?: string;
 };
 export type Note = { area: string; level: "cobranca" | "alerta" | "elogio"; text: string; href: string };
-export type Day = { missions: Mission[]; manual: string[]; done: string[]; gen: "ia" | "regras"; briefing: string; vigia?: { at: string; notes: Note[]; gen: "ia" | "regras" } };
+export type Day = { missions: Mission[]; manual: string[]; done: string[]; gen: "ia" | "regras"; briefing: string; vigia?: { at: string; notes: Note[]; gen: "ia" | "regras"; v?: number } };
 export type Feedback = "leve" | "justa" | "pesada";
 export type SistemaPrefs = { profile?: Profile; days?: Record<string, Day>; difficulty?: number; feedback?: Record<string, Feedback>; recal?: Record<string, number>; push?: boolean };
 export type Facts = { treino: number; biblia: number; estudo: number; agua: number; sono: number; leitura: number; refeicoes: number; pioneiro: number; financas: number; agenda: number; agendaTotal: number };
