@@ -52,7 +52,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
         <div className="rc-glass flex max-w-full gap-1 overflow-x-auto !rounded-full p-1.5 [scrollbar-width:none]">
           {TABS.map(([k, l, ic]) => (
             <Link key={k} href={`/espiritual?aba=${k}`} aria-current={tab === k ? "page" : undefined}
-              className={`flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-[14px] font-medium transition ${tab === k ? "bg-[#f2dfae] text-[#1a1408] shadow-[0_0_24px_rgba(242,223,174,.5)]" : "text-white/70 hover:text-white"}`}>
+              className={`flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-[14px] font-medium transition ${tab === k ? "bg-[#fafafa] text-[#09090b]" : "text-[#d4d4d8] hover:bg-white/10"}`}>
               <span aria-hidden>{ic}</span>{l}</Link>))}
         </div>
       </nav>
