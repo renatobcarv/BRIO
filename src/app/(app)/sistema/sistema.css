@@ -1,4 +1,4 @@
-.sis { --sis: #5ec8ff; }
+.sis { --sis: #fafafa; }
 .sis-mono { font-family: var(--font-geist-mono), ui-monospace, monospace; }
 .sis-win {
   position: relative; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--sis) 28%, transparent);
@@ -10,10 +10,16 @@
 .sis-done { background: linear-gradient(160deg, rgba(48,209,88,.08), rgba(10,14,22,.85) 50%); }
 .sis-btn {
   display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; padding: .6rem 1.1rem; font-weight: 600;
-  color: #04121c; background: var(--sis); box-shadow: 0 0 24px -6px var(--sis); transition: transform .15s, filter .15s;
+  color: #09090b; background: #fafafa; border-radius: 999px; box-shadow: none; transition: transform .15s, filter .15s;
 }
 .sis-btn:hover { filter: brightness(1.1); } .sis-btn:active { transform: scale(.97); } .sis-btn:disabled { opacity: .4; }
 .sis-scan { background: repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 1px, transparent 1px 3px); mask: linear-gradient(180deg, #000, transparent); }
 .sis-caret { color: var(--sis); animation: sis-blink 1s steps(2) infinite; }
 @keyframes sis-blink { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .sis-caret { animation: none; } }
+
+/* Paleta principal do app: vidro escuro, branco e zinco */
+.sis-win { background: rgba(18,18,20,.82) !important; border-color: rgba(255,255,255,.08) !important; border-radius: 22px; box-shadow: inset 0 1px 0 rgba(255,255,255,.08); }
+.sis-win::before { display: none; }
+.sis-scan { display: none; }
+.sis-done { background: rgba(18,18,20,.82); border-color: rgba(48,209,88,.3) !important; }
