@@ -68,7 +68,7 @@ export function Nav({ off = [], hide = [] }: { off?: string[]; hide?: string[] }
           const on = isActive(path, it.href);
           return (
             <Link key={it.href} href={it.href} aria-current={on ? "page" : undefined}
-              className={`flex items-center gap-3 rounded-xl px-3 min-h-11 text-sm transition-colors ${on ? "bg-[#ff9f0a]/[.14] text-ink shadow-[inset_3px_0_0_#ff9f0a]" : "text-muted hover:text-ink hover:bg-white/[.04]"}`}>
+              className={`flex items-center gap-3 rounded-full px-4 min-h-11 text-sm transition-colors ${on ? "bg-[#fafafa] text-[#09090b] font-medium" : "text-muted hover:text-ink hover:bg-white/[.04]"}`}>
               <span style={{ color: on ? it.color : undefined }}>{it.icon}</span>{it.label}
             </Link>
           );
@@ -76,13 +76,13 @@ export function Nav({ off = [], hide = [] }: { off?: string[]; hide?: string[] }
       </aside>
       {/* Mobile: cápsula flutuante */}
       <nav className="md:hidden fixed inset-x-0 bottom-0 z-40 px-4 pb-[calc(env(safe-area-inset-bottom)+10px)] pointer-events-none" aria-label="Navegação principal">
-        <ul className="pointer-events-auto mx-auto max-w-md flex items-center justify-between gap-1 rounded-full p-1.5 border border-white/[.09] bg-[#161618]/90 backdrop-blur-xl shadow-[0_20px_40px_-16px_rgba(0,0,0,1)]">
+        <ul className="pointer-events-auto mx-auto max-w-md flex items-center justify-between gap-1 rounded-full p-1.5 border border-white/[.09] bg-[#18181b]/85 backdrop-blur-xl shadow-[0_20px_40px_-16px_rgba(0,0,0,1)]">
           {[...mobile, { href: "/mais", label: "Mais", color: "#ff9f0a", icon: more }].map((it) => {
             const on = it.href === "/mais" ? moreActive : isActive(path, it.href);
             return (
               <li key={it.href} className={on ? "flex-[1.6]" : "flex-1"} style={{ transition: "flex .35s cubic-bezier(.34,1.56,.64,1)" }}>
                 <Link href={it.href} aria-current={on ? "page" : undefined} aria-label={it.label}
-                  className={`flex items-center justify-center gap-2 h-12 rounded-full transition-colors ${on ? "bg-gradient-to-br from-[#ff9f0a] to-[#b7791f] text-white shadow-[0_0_24px_-4px_rgba(255,178,30,.7)]" : "text-muted hover:text-ink"}`}>
+                  className={`flex items-center justify-center gap-2 h-12 rounded-full transition-colors ${on ? "bg-[#fafafa] text-[#09090b]" : "text-muted hover:text-ink"}`}>
                   {it.icon}
                   {on && <span className="text-[12px] font-semibold nav-label">{it.label}</span>}
                 </Link>

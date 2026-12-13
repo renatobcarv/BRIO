@@ -162,12 +162,12 @@ export default async function Hoje() {
 
   return (
     <XpProvider initialTotal={game.total} initialToday={game.today}>
-      <div className="stagger home-dash">
       <HomeHero name={firstName} subtitle={sisLine} rank={sisRankLetter} month={monthLabel(month)} grid={heat}
         cards={[
           { href: "/financas", label: "Sobra do mês", value: brl(left), sub: `${brl(income)} entrou`, dots: ["#7c3aed", "#30d158", "#ff7a1a"] },
           { href: "/financas", label: `Gastos · ${monthLabel(month).split(" ")[0]}`, value: brl(spent), sub: `${topCats.length} ${topCats.length === 1 ? "categoria" : "categorias"}`, bars: (topCats.length ? topCats : [["", 1]] as [string, number][]).map(([k, v]) => ({ color: catMap.get(k)?.color ?? "#3f3f46", w: spent ? v / spent : 1 })) },
         ]} />
+      <div className="stagger home-dash">
       <div className="dash-main min-w-0">
       <ProfileBadge name={firstName} />
       {full && <section className="rise mt-4" aria-label="Quadro dos sonhos">
