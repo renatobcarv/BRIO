@@ -978,3 +978,7 @@ h1.font-display, .font-display.text-4xl, .font-display.text-5xl { letter-spacing
 .hh-me-t b { font-size: 14px; font-weight: 600; color: #fafafa; } .hh-me-t em { font-style: normal; font-weight: 500; color: #a1a1aa; }
 .hh-xp { height: 3px; border-radius: 99px; background: rgba(255,255,255,.15); overflow: hidden; } .hh-xp i { display: block; height: 100%; background: #fafafa; border-radius: inherit; }
 .hh-me-t small { font-size: 11px; color: #a1a1aa; } .hh-me-t small span { color: #30d158; }
+/* Espiritual tem cena própria em tela cheia: o topo usa ela como fundo, sem arte por cima */
+body:has(.spirit-scene) .sh .hh-art { display: none; }
+body:has(.spirit-scene) .sh { background: linear-gradient(180deg, rgba(9,9,11,.35), transparent); }
+body:has(.spirit-scene) .glass { background: rgba(18,18,20,.72); }

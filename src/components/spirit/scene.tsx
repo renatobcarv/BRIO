@@ -65,7 +65,7 @@ export function Scene() {
   const flip = () => { const v = !nat; setNat(v); setNature(v, p); if (v) chime(); };
   return (
     <>
-      <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" style={{ background: s.wall }}>
+      <div aria-hidden className="spirit-scene pointer-events-none fixed inset-0 -z-10 overflow-hidden" style={{ background: s.wall }}>
         {(
           /* Paisagem pintada: céu e nuvens, paredão de rocha com musgo, cachoeiras, poço que reflete a luz. */
           <div className="absolute inset-0">
@@ -126,7 +126,7 @@ export function Scene() {
         <div className="absolute inset-0 shadow-[inset_0_0_220px_80px_rgba(0,0,0,.75)]" />
       </div>
       <button onClick={flip} aria-pressed={nat} aria-label={nat ? "Desligar sons da natureza" : "Ligar sons da natureza"} title="Sons da natureza"
-        className={`rc-glass fixed right-4 top-[calc(env(safe-area-inset-top)+12px)] z-30 grid h-11 w-11 place-items-center rounded-full text-[16px] transition hover:scale-105 md:right-6 ${nat ? "text-[#f2dfae]" : "text-white/45"}`}>{nat ? "🍃" : "🔈"}</button>
+        className={`rc-glass fixed right-4 top-[calc(env(safe-area-inset-top)+72px)] z-30 grid h-11 w-11 place-items-center rounded-full text-[16px] transition hover:scale-105 md:right-6 ${nat ? "text-[#f2dfae]" : "text-white/45"}`}>{nat ? "🍃" : "🔈"}</button>
     </>
   );
 }
