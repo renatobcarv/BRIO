@@ -7,7 +7,8 @@ import { Checklist } from "@/components/home/checklist";
 import type { Mission } from "@/components/home/missions";
 import { accessToken, googleReady, list as listGoogle } from "@/lib/google";
 import { DailyText } from "@/components/home/daily-text";
-import { Greeting } from "@/components/home/greeting";
+import { HomeHero } from "@/components/home/home-hero";
+import { rankOf as sisRank, type SistemaPrefs } from "@/lib/sistema";
 import { Partner } from "@/components/home/partner";
 import { Streak } from "@/components/home/streak";
 import type { QuestPrefs } from "@/lib/quest";
@@ -152,17 +153,23 @@ export default async function Hoje() {
   const wk = ((wkQ.error ? [] : wkQ.data ?? []) as any[]).map((w) => ({ ...w, sets: (w.workout_sets ?? []).map((x: { kg: unknown; rpe: unknown }) => ({ ...x, kg: Number(x.kg) || 0, rpe: x.rpe != null ? Number(x.rpe) : null })) }));
   const training = { plan: s.workout_plan, program: progQ.error ? null : (progQ.data as Program | null) ?? null, workouts: wk as Workout[] };
 
+  const sy = (s.prefs as { sistema?: SistemaPrefs }).sistema, sd = sy?.days?.[today];
+  const sreq = sd?.missions.filter((m) => m.source !== "oculta") ?? [], sok = sreq.filter((m) => sd!.done.includes(m.id)).length;
+  const sisRankLetter = sy?.profile ? sisRank(sy.days ?? {}, today).rank.id : undefined;
+  const sisLine = !sy?.profile ? "Faça a avaliação do Sistema" : !sd ? "Suas missões de hoje estão prontas" : sok === sreq.length ? "Missões do dia concluídas" : `${sok} de ${sreq.length} missões feitas hoje`;
+  const dim = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate();
+  const heat = Array.from({ length: dim }, (_, i) => { const d = `${month.slice(0, 8)}${String(i + 1).padStart(2, "0")}`; return { day: i + 1, on: complete.has(d), today: d === today }; });
+
   return (
     <XpProvider initialTotal={game.total} initialToday={game.today}>
       <div className="stagger home-dash">
+      <HomeHero name={firstName} subtitle={sisLine} rank={sisRankLetter} month={monthLabel(month)} grid={heat}
+        cards={[
+          { href: "/financas", label: "Sobra do mês", value: brl(left), sub: `${brl(income)} entrou`, dots: ["#7c3aed", "#30d158", "#ff7a1a"] },
+          { href: "/financas", label: `Gastos · ${monthLabel(month).split(" ")[0]}`, value: brl(spent), sub: `${topCats.length} ${topCats.length === 1 ? "categoria" : "categorias"}`, bars: (topCats.length ? topCats : [["", 1]] as [string, number][]).map(([k, v]) => ({ color: catMap.get(k)?.color ?? "#3f3f46", w: spent ? v / spent : 1 })) },
+        ]} />
       <div className="dash-main min-w-0">
       <ProfileBadge name={firstName} />
-      <Greeting name={firstName} />
-      {(() => { const sy = (s.prefs as { sistema?: import("@/lib/sistema").SistemaPrefs }).sistema, d = sy?.days?.[today], req = d?.missions.filter((m) => m.source !== "oculta") ?? [], ok = req.filter((m) => d!.done.includes(m.id)).length;
-        return <Link href="/sistema" className="rise mt-4 flex items-center justify-between gap-3 rounded-[14px] border border-[#5ec8ff44] bg-[linear-gradient(160deg,rgba(94,200,255,.1),rgba(10,14,22,.85))] px-4 py-3">
-          <span className="min-w-0"><span className="block font-mono text-[10px] tracking-[.3em] text-[#5ec8ff]">SISTEMA</span>
-            <span className="block truncate text-sm font-semibold">{!sy?.profile ? "Faça a avaliação e receba missões diárias feitas para você" : !d ? "Suas missões de hoje estão prontas" : ok === req.length ? "Missões do dia concluídas ✓" : `${ok}/${req.length} missões · ${req.filter((m) => d.done.includes(m.id) === false).map((m) => m.title).slice(0, 2).join(" · ")}`}</span></span>
-          <span className="shrink-0 text-[#5ec8ff]">→</span></Link>; })()}
       {full && <section className="rise mt-4" aria-label="Quadro dos sonhos">
         <div className="flex items-end justify-between mb-2"><p className="label">Quadro dos sonhos · por quem você caça</p><Link href="/sonhos" className="label !text-[10px] underline underline-offset-4 min-h-11 inline-flex items-center">ver tudo</Link></div>
         <div className="flex gap-2 overflow-x-auto snap-x pb-1 -mx-1 px-1">

@@ -902,3 +902,38 @@ h1.font-display, h2.font-display, h3.font-display, .font-display.text-4xl, .font
 @keyframes pet-aura { 0%, 100% { transform: scale(.94); opacity: .75; } 50% { transform: scale(1.06); opacity: 1; } }
 .pet-aura { animation: pet-aura 3.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .pet-aura { animation: none; } }
+
+/* ===== Home: topo com arte, pílulas e cartões de vidro ===== */
+.hh { position: relative; isolation: isolate; grid-column: 1 / -1; margin: -1rem -1rem 1.5rem; padding: 1.25rem 1rem 0; border-radius: 0 0 28px 28px; overflow: hidden; }
+.hh-art { position: absolute; inset: 0 0 auto; height: min(78vh, 560px); z-index: -1;
+  background: linear-gradient(180deg, rgba(9,9,11,0) 35%, rgba(9,9,11,.75) 70%, #09090b 100%), url('/hero/inicio.webp') center 30% / cover no-repeat,
+  radial-gradient(70% 60% at 70% 20%, #ff6a3d 0%, transparent 60%), radial-gradient(60% 55% at 20% 35%, #b4231f 0%, transparent 65%), linear-gradient(160deg, #6f74d8 0%, #3a2a6a 45%, #09090b 100%); }
+.hh-top { display: flex; justify-content: space-between; align-items: center; }
+.hh-avatar { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 999px; font-weight: 700; font-size: 15px; color: #fff; background: rgba(9,9,11,.45); backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.22); }
+.hh-rank { display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 6px; border-radius: 999px; background: rgba(9,9,11,.4); backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.18); font-size: 12px; color: #d4d4d8; }
+.hh-rank b { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 999px; background: #5ec8ff; color: #06121c; font-family: var(--font-geist-mono, monospace); }
+.hh-pills { display: flex; gap: 8px; margin-top: 22px; overflow-x: auto; scrollbar-width: none; }
+.hh-pills::-webkit-scrollbar { display: none; }
+.hh-pills a { flex: none; padding: 10px 18px; border-radius: 999px; font-size: 15px; font-weight: 500; color: #fafafa; background: rgba(60,20,16,.45); backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.14); transition: background .2s; }
+.hh-pills a:hover { background: rgba(255,255,255,.16); }
+.hh-pills a.on { background: #fafafa; color: #09090b; border-color: #fafafa; }
+.hh-hello { margin-top: clamp(110px, 22vh, 200px); }
+.hh-hello h1 { font-size: clamp(28px, 5vw, 44px); font-weight: 600; letter-spacing: -.03em; line-height: 1.1; color: #fafafa; }
+.hh-hello p { margin-top: 6px; font-size: 16px; color: rgba(250,250,250,.85); }
+.hh-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 28px; padding-bottom: 4px; }
+@media (min-width: 1024px) { .hh { margin: -1rem 0 1.75rem; border-radius: 28px; padding: 1.75rem 1.75rem 1.75rem; } .hh-cards { grid-template-columns: 1fr 1fr 1.6fr; } }
+.hh-card { position: relative; display: flex; flex-direction: column; min-height: 168px; padding: 18px; border-radius: 22px; background: rgba(18,18,20,.82); backdrop-filter: blur(18px); border: 1px solid rgba(255,255,255,.08); box-shadow: inset 0 1px 0 rgba(255,255,255,.08); transition: transform .3s cubic-bezier(.25,.46,.45,.94), border-color .3s; }
+.hh-card:hover { transform: translateY(-2px); border-color: rgba(255,255,255,.18); }
+.hh-chev { position: absolute; top: 14px; right: 18px; font-size: 22px; color: #e4e4e7; }
+.hh-vis { flex: 1; min-height: 44px; padding-right: 22px; display: flex; align-items: flex-end; }
+.hh-dots { display: flex; } .hh-dots i { width: 38px; height: 38px; border-radius: 999px; border: 2px solid #121214; margin-left: -10px; } .hh-dots i:first-child { margin-left: 0; }
+.hh-bars { display: flex; gap: 4px; width: 100%; margin-bottom: 10px; } .hh-bars i { height: 16px; border-radius: 999px; flex-basis: 0; }
+.hh-l { font-size: 14px; color: #a1a1aa; margin-top: 10px; }
+.hh-v { font-size: clamp(20px, 3.2vw, 26px); font-weight: 600; letter-spacing: -.02em; color: #fafafa; margin-top: 2px; }
+.hh-s { font-size: 14px; color: #a1a1aa; margin-top: 2px; }
+.hh-wide { grid-column: 1 / -1; min-height: 0; }
+@media (min-width: 1024px) { .hh-wide { grid-column: auto; } }
+.hh-grid { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 5px; margin-top: 14px; }
+.hh-grid i { aspect-ratio: 1; border-radius: 4px; background: #1c1c1f; }
+.hh-grid i.on { background: #5ec8ff; box-shadow: 0 0 10px -2px #5ec8ff99; }
+.hh-grid i.today { outline: 1px solid #fafafa88; outline-offset: 1px; }
