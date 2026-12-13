@@ -24,12 +24,8 @@ import { signedPhoto } from "@/lib/storage";
 import { goalStats, AREAS, type GoalRow } from "@/lib/goals";
 import { createClient } from "@/lib/supabase/server";
 import { loadGame } from "@/lib/game-data";
-import { ATTRS, type Attr } from "@/lib/game";
 import { XpProvider } from "@/components/game/xp";
-import { HeroPlayer, ProfileBadge, QuickActions } from "@/components/home/hero";
-import { NextMedals } from "@/components/game/next-medals";
-import { EventCard } from "@/components/events/event-ui";
-import { PetCard, type PetView } from "@/components/pet/pet";
+import { QuickActions } from "@/components/home/hero";
 import { isOwner } from "@/lib/edition";
 
 export const dynamic = "force-dynamic";
@@ -164,12 +160,11 @@ export default async function Hoje() {
     <XpProvider initialTotal={game.total} initialToday={game.today}>
       <HomeHero name={firstName} subtitle={sisLine} rank={sisRankLetter} month={monthLabel(month)} grid={heat}
         cards={[
-          { href: "/financas", label: "Sobra do mês", value: brl(left), sub: `${brl(income)} entrou`, dots: ["#7c3aed", "#30d158", "#ff7a1a"] },
+          { href: "/financas", label: "Sobra do mês", value: brl(left), sub: `${brl(income)} entrou` },
           { href: "/financas", label: `Gastos · ${monthLabel(month).split(" ")[0]}`, value: brl(spent), sub: `${topCats.length} ${topCats.length === 1 ? "categoria" : "categorias"}`, bars: (topCats.length ? topCats : [["", 1]] as [string, number][]).map(([k, v]) => ({ color: catMap.get(k)?.color ?? "#3f3f46", w: spent ? v / spent : 1 })) },
         ]} />
       <div className="stagger home-dash">
       <div className="dash-main min-w-0">
-      <ProfileBadge name={firstName} />
       {full && <section className="rise mt-4" aria-label="Quadro dos sonhos">
         <div className="flex items-end justify-between mb-2"><p className="label">Quadro dos sonhos · por quem você caça</p><Link href="/sonhos" className="label !text-[10px] underline underline-offset-4 min-h-11 inline-flex items-center">ver tudo</Link></div>
         <div className="flex gap-2 overflow-x-auto snap-x pb-1 -mx-1 px-1">
@@ -188,9 +183,6 @@ export default async function Hoje() {
         </div>
       </section>}
 
-      <HeroPlayer attrs={(Object.keys(ATTRS) as Attr[]).map((k) => ({ key: k, label: ATTRS[k].label, color: ATTRS[k].color, value: game.attrs[k] }))} />
-      <NextMedals list={game.achievements} />
-      {full && (() => { const ev = game.events.find((e) => e.stage === "ativo" || e.stage === "contagem"); return ev ? <Link href="/eventos" className="block mt-4"><EventCard e={ev} compact /></Link> : null; })()}
       <div className="mt-4"><QuickActions today={today} contacts={contactsQ.error ? [] : contactsQ.data ?? []} waterMl={ml} waterGoal={s.water_goal_ml} /></div>
       <div className="mt-4"><Checklist date={today} items={s.checklist} done={[...(byDay.get(today) ?? [])]} streak={count} best={best} agenda={agendaAll} google={googleOn} quest={((s.prefs as { quest?: QuestPrefs } | undefined)?.quest) ?? {}}
         training={training}
@@ -198,7 +190,6 @@ export default async function Hoje() {
         custom={((s.prefs as { challenges?: ChallengesPrefs } | undefined)?.challenges?.custom) ?? []} /></div>
       </div>
       <div className="dash-side min-w-0">
-      {full && game.petReady && <PetCard p={(game.pet as PetView | null) ?? null} />}
       {full && <Streak count={clean.count} best={clean.best} todayDone={clean.todayDone} week={week} next={clean.next} ready={!cleanQ.error} started={clean.started} nextAt={clean.nextAt}
         challenge={((s.prefs as { clean?: CleanPrefs } | undefined)?.clean) ?? {}} history={{ clean: [...cleanSet], relapses: marks.filter((m) => m.kind === "recaida").map((m) => m.date) }} />}
       <div className={`grid ${owner ? "grid-cols-3" : "grid-cols-2"} gap-3 mt-4`}>

@@ -23,13 +23,11 @@ export function HomeHero({ name, subtitle, rank, cards, month, grid }: {
       <div className="hh-art" aria-hidden />
       <div className="hh-top">
         <Link href="/status" className="hh-avatar" aria-label="Perfil">{name.slice(0, 2).toUpperCase()}</Link>
-        {rank && <Link href="/sistema" className="hh-rank" aria-label={`Rank ${rank}`}><b>{rank}</b><span>Sistema</span></Link>}
+        {rank && <Link href="/sistema" className="hh-rank" aria-label={`Rank ${rank}`}><b>{rank}</b></Link>}
       </div>
       <nav className="hh-pills" aria-label="Atalhos">
-        <Link href="/sistema" className="on">Sistema</Link>
-        <Link href="/financas">Finanças</Link>
-        <Link href="/status">Status</Link>
-        <Link href="/agenda">Agenda</Link>
+        <Link href="/" className="on">Hoje</Link>
+        <Link href="/sonhos">Sonhos</Link>
       </nav>
       <div className="hh-hello">
         <h1>{g}, {name}</h1>
