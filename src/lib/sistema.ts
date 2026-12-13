@@ -18,7 +18,8 @@ export type Mission = {
   id: string; kind: Kind; title: string; detail: string; target: number; unit: string; attr: Attr; xp: number;
   deadline: string; source: "base" | "correcao" | "oculta" | "prova"; href?: string;
 };
-export type Day = { missions: Mission[]; manual: string[]; done: string[]; gen: "ia" | "regras"; briefing: string };
+export type Note = { area: string; level: "cobranca" | "alerta" | "elogio"; text: string; href: string };
+export type Day = { missions: Mission[]; manual: string[]; done: string[]; gen: "ia" | "regras"; briefing: string; vigia?: { at: string; notes: Note[]; gen: "ia" | "regras" } };
 export type Feedback = "leve" | "justa" | "pesada";
 export type SistemaPrefs = { profile?: Profile; days?: Record<string, Day>; difficulty?: number; feedback?: Record<string, Feedback>; recal?: Record<string, number>; push?: boolean };
 export type Facts = { treino: number; biblia: number; estudo: number; agua: number; sono: number; leitura: number; refeicoes: number; pioneiro: number; financas: number; agenda: number; agendaTotal: number };
@@ -209,3 +210,33 @@ export function sistemaXp(s: SistemaPrefs) {
 
 /** Atributos iniciais da avaliação (1–5 → 10–50), só para a revelação do Despertar. */
 export const awakenStats = (p: Pick<Profile, "levels">) => ({ Corpo: p.levels.corpo * 10, Mente: p.levels.mente * 10, Espírito: p.levels.espirito * 10, Finanças: p.levels.financas * 10 });
+
+/** Áreas que o Sistema vigia sozinho. */
+export const WATCH: { key: keyof Facts; area: string; href: string; what: string }[] = [
+  { key: "treino", area: "Corpo", href: "/treino", what: "treinar" },
+  { key: "estudo", area: "Mente", href: "/estudos", what: "estudar" },
+  { key: "leitura", area: "Mente", href: "/livros", what: "ler um livro" },
+  { key: "biblia", area: "Espírito", href: "/espiritual?aba=biblia", what: "ler a Bíblia" },
+  { key: "sono", area: "Corpo", href: "/status?aba=corpo", what: "registrar o sono" },
+  { key: "agua", area: "Corpo", href: "/dieta", what: "beber água" },
+  { key: "financas", area: "Finanças", href: "/financas?aba=lancamentos", what: "lançar gastos" },
+];
+
+/** Há quantos dias cada área está parada (0 = feito hoje). Olha até 14 dias para trás; null = nada em 14 dias. */
+export function gaps(facts: Map<string, Facts>, today: string, watch = WATCH) {
+  return watch.map((w) => {
+    let n: number | null = null;
+    for (let i = 0; i <= 14; i++) { const f = facts.get(day(today, -i)); if (f && f[w.key] > 0) { n = i; break; } }
+    return { ...w, idle: n };
+  });
+}
+
+/** Cobrança por regras (sem IA): o que está parado há 2+ dias, do mais esquecido para o menos. */
+export function ruleNotes(g: ReturnType<typeof gaps>, tone: Profile["tone"], doneToday: number, total: number): Note[] {
+  const out: Note[] = g.filter((x) => x.idle == null || x.idle >= 2).sort((a, b) => (b.idle ?? 99) - (a.idle ?? 99)).slice(0, 3).map((x) => ({
+    area: x.area, level: (x.idle == null || x.idle >= 4) ? "cobranca" : "alerta", href: x.href,
+    text: x.idle == null ? `Nada de ${x.what} nas últimas duas semanas. ${tone === "duro" ? "Isso não é falta de tempo, é falta de decisão." : "Comece pequeno hoje."}`
+      : `${x.idle} dias sem ${x.what}. ${tone === "duro" ? "Hoje isso acaba." : "Volte hoje, mesmo que pouco."}` }));
+  if (total && doneToday === total) out.unshift({ area: "Sistema", level: "elogio", href: "/sistema", text: "Todas as missões de hoje cumpridas. Fiel no pouco." });
+  return out;
+}

@@ -1,7 +1,19 @@
 {
-  "regions": ["gru1"],
+  "regions": [
+    "gru1"
+  ],
   "crons": [
-    { "path": "/api/sistema/cron?slot=manha", "schedule": "30 10 * * *" },
-    { "path": "/api/sistema/cron?slot=noite", "schedule": "30 22 * * *" }
+    {
+      "path": "/api/sistema/cron?slot=manha",
+      "schedule": "30 10 * * *"
+    },
+    {
+      "path": "/api/sistema/cron?slot=noite",
+      "schedule": "30 22 * * *"
+    },
+    {
+      "path": "/api/sistema/cron?slot=tarde",
+      "schedule": "30 19 * * *"
+    }
   ]
 }

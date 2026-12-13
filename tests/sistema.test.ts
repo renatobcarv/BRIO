@@ -53,3 +53,16 @@ test("sugestão prioriza áreas mais fracas e respeita módulos", () => {
   const s = suggestAnchors({ corpo: 1, mente: 5, espirito: 2, financas: 4 }, { financas: false });
   assert.equal(s[0], "treino"); assert.ok(!s.includes("financas")); assert.ok(s.length <= 4);
 });
+
+test("vigia: dias parados por área e cobrança por regras", async () => {
+  const { gaps, ruleNotes, NO_FACTS } = await import("../src/lib/sistema.ts");
+  const f = new Map([["2026-12-13", { ...NO_FACTS, agua: 2000 }], ["2026-12-10", { ...NO_FACTS, treino: 1, estudo: 30 }]]);
+  const g = gaps(f, "2026-12-13");
+  assert.equal(g.find((x) => x.key === "agua")!.idle, 0);
+  assert.equal(g.find((x) => x.key === "estudo")!.idle, 3);
+  assert.equal(g.find((x) => x.key === "biblia")!.idle, null);
+  const n = ruleNotes(g, "duro", 0, 4);
+  assert.ok(n.length >= 1 && n.length <= 3);
+  assert.equal(n[0].level, "cobranca");
+  assert.ok(ruleNotes(g, "firme", 4, 4)[0].level === "elogio");
+});

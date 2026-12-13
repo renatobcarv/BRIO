@@ -4,8 +4,8 @@ import type { Settings } from "./settings";
 import { aiJSON } from "./ai/providers";
 import { questXp, type QuestPrefs } from "./quest.ts";
 import {
-  CATALOG, NO_FACTS, clampDiff, completionRate, corrections, hiddenMission, isDone, rankOf, recalibrate, ruleMissions, streakOf, trimDays, weekKey,
-  type Day, type Facts, type Mission, type Profile, type SistemaPrefs,
+  CATALOG, NO_FACTS, clampDiff, completionRate, corrections, gaps, hiddenMission, isDone, rankOf, recalibrate, ruleMissions, ruleNotes, streakOf, trimDays, weekKey,
+  type Day, type Facts, type Mission, type Note, type Profile, type SistemaPrefs,
 } from "./sistema.ts";
 
 const shift = (d: string, n: number) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
@@ -59,6 +59,23 @@ Regras: mantenha os mesmos ids; a meta pode variar no máximo 25% da sugerida; p
     missoes: base.map((m) => ({ id: m.id, tipo: m.kind, titulo: m.title, meta: m.target, unidade: m.unit, prazo: m.deadline, origem: m.source })) });
   const r = await aiJSON<AiOut>(provider, sys, user, { type: "object", properties: { briefing: { type: "string" }, missions: { type: "array", items: { type: "object", properties: { id: { type: "string" }, title: { type: "string" }, detail: { type: "string" }, target: { type: "number" }, deadline: { type: "string" } }, required: ["id", "title", "detail", "target", "deadline"] } } }, required: ["briefing", "missions"] }, 1500).catch(() => null);
   return r && !("error" in r) ? r : null;
+}
+
+type VigiaOut = { notes: Note[] };
+/** O Vigia: lê tudo o que a pessoa fez (ou deixou de fazer) e fala com ela. Roda sozinho algumas vezes por dia. */
+async function vigiar(p: Profile, g: ReturnType<typeof gaps>, ctx: { hora: string; feitas: number; total: number; pendentes: string[]; rate: number | null; streak: number }): Promise<Note[] | null> {
+  const sys = `Você é o SISTEMA do BRIO, acompanhante autônomo que vigia a vida da pessoa e cobra, em português do Brasil. Tom ${p.tone === "duro" ? "direto e exigente, sem ofender" : "firme e encorajador"}.
+Com base nos dados, escreva de 1 a 4 avisos curtos (até 160 caracteres cada), do mais urgente ao menos:
+- "cobranca": área parada há vários dias ou padrão ruim (ex.: "3 dias sem estudar..."). Seja específico com números.
+- "alerta": algo que ainda dá para salvar hoje (missões pendentes perto do prazo, hora avançada).
+- "elogio": só se houver algo real para reconhecer.
+Ligue ao propósito da pessoa quando fizer sentido. Use o href da área correspondente. Sem emojis, sem símbolos religiosos, signos ou superstição.`;
+  const user = JSON.stringify({ hora: ctx.hora, proposito: p.purpose, pontosFracos: p.weak, missoesHoje: { feitas: ctx.feitas, total: ctx.total, pendentes: ctx.pendentes }, cumprimento7dias: ctx.rate, sequencia: ctx.streak,
+    areas: g.map((x) => ({ area: x.area, acao: x.what, diasParado: x.idle ?? "14+", href: x.href })) });
+  const r = await aiJSON<VigiaOut>("gemini", sys, user, { type: "object", properties: { notes: { type: "array", items: { type: "object", properties: { area: { type: "string" }, level: { type: "string", enum: ["cobranca", "alerta", "elogio"] }, text: { type: "string" }, href: { type: "string" } }, required: ["area", "level", "text", "href"] } } }, required: ["notes"] }, 800).catch(() => null);
+  if (!r || "error" in r || !Array.isArray(r.notes) || !r.notes.length) return null;
+  const hrefs = new Set([...g.map((x) => x.href), "/sistema", "/agenda"]);
+  return r.notes.slice(0, 4).map((n) => ({ area: String(n.area).slice(0, 20), level: (["cobranca", "alerta", "elogio"].includes(n.level) ? n.level : "alerta") as Note["level"], text: String(n.text).slice(0, 200), href: hrefs.has(n.href) ? n.href : "/sistema" }));
 }
 
 function merge(base: Mission[], ai: AiOut | null, sleep: string): Mission[] {
@@ -118,6 +135,16 @@ export async function loadSistema(sb: SupabaseClient, s: Settings, today: string
       agenda: (ag.data ?? []).map((e) => `${(e.start_time as string | null)?.slice(0, 5) ?? "dia todo"} ${e.title}`) });
     ms = merge(ms, ai, p.sleep);
     days[today] = { missions: ms, manual: [], done: ms.filter((m) => isDone(m, f, [])).map((m) => m.id), gen: ai ? "ia" : "regras", briefing: ai?.briefing?.slice(0, 400) || ruleBriefing(p, ms.filter((m) => m.source !== "oculta").length, r.streak) };
+    changed = true;
+  }
+
+  // Vigia: reavalia sozinho a cada 3 horas (missões pendentes, áreas paradas) e fala com a pessoa.
+  const td = days[today];
+  if (td && opts.generate !== false && (!td.vigia || Date.now() - Date.parse(td.vigia.at) > 3 * 3600_000)) {
+    const g = gaps(facts, today), req = td.missions.filter((m) => m.source !== "oculta"), feitas = req.filter((m) => td.done.includes(m.id)).length;
+    const hora = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(new Date());
+    const ai = await vigiar(p, g, { hora, feitas, total: req.length, pendentes: req.filter((m) => !td.done.includes(m.id)).map((m) => `${m.title} (até ${m.deadline})`), rate: completionRate(days, today), streak: rankOf(days, today).streak });
+    days[today] = { ...td, vigia: { at: new Date().toISOString(), notes: ai ?? ruleNotes(g, p.tone, feitas, req.length), gen: ai ? "ia" : "regras" } };
     changed = true;
   }
 

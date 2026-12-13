@@ -1,6 +1,7 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-13-vigia", date: "2026-12-13", title: "O Sistema agora vigia e cobra", items: ["Novo bloco \"O Sistema diz\": o Gemini lê todas as áreas (treino, estudo, leitura, Bíblia, sono, água, finanças) e cobra o que está parado", "Reavalia sozinho a cada 3 horas, com missões em risco e áreas esquecidas", "Nova notificação às 16h30 com a cobrança mais urgente"] },
   { id: "2026-12-13-sistema-gemini", date: "2026-12-13", title: "O Sistema agora pensa com o Gemini", items: ["Missões do dia e briefing personalizados pelo Gemini (Claude entra como reserva se o Gemini falhar)"] },
   { id: "2026-12-13-rotina-sistema", date: "2026-12-13", title: "Hábitos e rotina dentro do Sistema", items: ["A Missão diária (hábitos + rotina do Google Agenda) agora fica na tela do Sistema, junto das missões", "Na Home fica só um resumo que leva até ela", "Perfil sem título duplicado no topo"] },
   { id: "2026-12-13-corpo-visual", date: "2026-12-13", title: "Corpo no visual novo", items: ["Treino, Dieta, Estudos e Livros com cartões de vidro e abas em pílula", "Placares de todas as telas no mesmo padrão da Home"] },

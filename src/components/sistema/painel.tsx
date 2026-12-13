@@ -39,6 +39,19 @@ export function Painel({ profile, day, facts, rank, rate, difficulty, needFeedba
         </div>
       </section>
 
+      {/* O Sistema diz: avisos e cobranças autônomas */}
+      {day?.vigia && day.vigia.notes.length > 0 && <section className="space-y-2.5" aria-label="O Sistema diz">
+        <div className="flex items-baseline justify-between"><h2 className="text-[20px] font-semibold tracking-[-.02em]">O Sistema diz</h2>
+          <span className="text-[12px] text-muted">atualizado às {new Date(day.vigia.at).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}</span></div>
+        {day.vigia.notes.map((n, i) => (
+          <Link key={i} href={n.href} className="hh-card !min-h-0 !flex-row items-center gap-3 !p-4">
+            <span className="h-10 w-1 shrink-0 rounded-full" style={{ background: n.level === "cobranca" ? "#ff453a" : n.level === "alerta" ? "#ff9f0a" : "#30d158" }} />
+            <span className="min-w-0 flex-1"><span className="block text-[12px] text-muted">{n.area} · {n.level === "cobranca" ? "Cobrança" : n.level === "alerta" ? "Atenção" : "Reconhecimento"}</span>
+              <span className="mt-0.5 block text-[15px] leading-snug">{n.text}</span></span>
+            <span className="text-lg text-muted">›</span>
+          </Link>))}
+      </section>}
+
       {/* Briefing */}
       {day?.briefing && <section className="sis-win p-4">
         <p className="hh-l !mt-0">Briefing do dia</p>

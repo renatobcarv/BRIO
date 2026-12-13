@@ -15,7 +15,7 @@ export async function GET(req: Request) {
   const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY, priv = process.env.VAPID_PRIVATE_KEY;
   if (!url || !key || !pub || !priv) return Response.json({ ok: false, falta: [!key && "SUPABASE_SERVICE_ROLE_KEY", !pub && "NEXT_PUBLIC_VAPID_PUBLIC_KEY", !priv && "VAPID_PRIVATE_KEY"].filter(Boolean) });
   webpush.setVapidDetails("https://brio-steel.vercel.app", pub, priv);
-  const slot = new URL(req.url).searchParams.get("slot") === "noite" ? "noite" : "manha";
+  const q = new URL(req.url).searchParams.get("slot"), slot = q === "noite" ? "noite" : q === "tarde" ? "tarde" : "manha";
   const sb = createClient(url, key, { auth: { persistSession: false } });
   const { data: subs } = await sb.from("push_subscriptions").select("user_id,endpoint,p256dh,auth");
   if (!subs?.length) return Response.json({ ok: true, sent: 0 });
@@ -32,11 +32,18 @@ export async function GET(req: Request) {
     if (slot === "manha") {
       title = "SISTEMA · Novo dia";
       body = d ? `${d.missions.filter((m) => m.source !== "oculta").length} missões aguardando. ${d.briefing.slice(0, 120)}` : "Suas missões de hoje estão prontas. Abra para recebê-las.";
+    } else if (slot === "tarde") {
+      // Cobrança do meio da tarde: a fala mais urgente do Vigia (área parada ou missão em risco).
+      const n = d?.vigia?.notes.find((x) => x.level === "cobranca") ?? d?.vigia?.notes.find((x) => x.level === "alerta");
+      if (!n && d && fullDay(d)) return;
+      title = n ? `SISTEMA · ${n.area}` : "SISTEMA · Acompanhamento";
+      body = n?.text ?? (d ? `${d.done.length} de ${d.missions.filter((m) => m.source !== "oculta").length} missões feitas. Ainda dá tempo.` : "Você ainda não abriu o Sistema hoje. Ele está esperando.");
     } else {
       if (d && fullDay(d)) return;
+      const cob = d?.vigia?.notes.find((x) => x.level === "cobranca");
       const pend = d ? d.missions.filter((m) => m.source !== "oculta" && !d.done.includes(m.id)) : [];
-      title = "⚠ SISTEMA · Prazo se encerrando";
-      body = d ? `Faltam ${pend.length}: ${pend.slice(0, 3).map((m) => m.title).join(" · ")}. O que ficar pendente volta amanhã como Correção.` : "Você ainda não abriu suas missões hoje. O dia não acabou.";
+      title = "SISTEMA · Prazo se encerrando";
+      body = d ? `Faltam ${pend.length}: ${pend.slice(0, 3).map((m) => m.title).join(" · ")}. O que ficar pendente volta amanhã como Correção.${cob ? ` ${cob.text}` : ""}`.slice(0, 230) : "Você ainda não abriu suas missões hoje. O dia não acabou.";
     }
     try { await webpush.sendNotification({ endpoint: s.endpoint as string, keys: { p256dh: s.p256dh as string, auth: s.auth as string } }, JSON.stringify({ title, body, url: "/sistema", tag: `sistema-${slot}` })); sent++; }
     catch (e) { const c = (e as { statusCode?: number }).statusCode; if (c === 404 || c === 410) await sb.from("push_subscriptions").delete().eq("endpoint", s.endpoint); }
