@@ -3,7 +3,7 @@ import { verseFor, type Area } from "@/lib/verses";
 
 export function PageHeader({ eyebrow, title, color = "#ffb21e", line, icon }: { eyebrow: string; title: string; color?: string; line?: string; icon?: React.ReactNode }) {
   return (
-    <header className="rise mb-5 span-all">
+    <header className="page-header rise mb-5 span-all">
       <p className="label flex items-center gap-2" style={{ color }}>{icon ? (typeof icon === "string" ? <Ico d={icon} size={13} /> : icon) : <span className="h-1.5 w-1.5 war-pulse" style={{ background: color, boxShadow: `0 0 10px ${color}` }} />}{eyebrow}</p>
       <h1 className="font-display text-5xl mt-2">{title}<span style={{ color: color === "#ffb21e" ? "#ffb21e" : color }}>.</span></h1>
       {line && <p className="text-sm text-muted mt-2">{line}</p>}

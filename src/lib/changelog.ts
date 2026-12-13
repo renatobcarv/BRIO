@@ -1,6 +1,7 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-13-pilares", date: "2026-12-13", title: "Menu em 6 pilares", items: ["Início, Sistema, Corpo, Espírito, Finanças e Agenda", "Cada pilar tem um topo com arte e pílulas para as suas páginas", "Desafios e Metas ficam no Sistema; Treino, Dieta, Status, Estudos e Livros no Corpo; Pioneiro no Espírito; Sonhos, Mascote e Eventos no Início"] },
   { id: "2026-12-13-visual", date: "2026-12-13", title: "Visual novo no app inteiro", items: ["Fundo preto profundo, cartões de vidro e botões em pílula em todas as telas", "Menu com item ativo em destaque branco", "Topo da Home ocupa a tela toda"] },
   { id: "2026-12-13-home-nova", date: "2026-12-13", title: "Nova Home", items: ["Topo com arte, atalhos em pílula e saudação", "Cartões de vidro com a sobra e os gastos do mês", "Mapa de constância dos dias completos do mês"] },
   { id: "2026-12-12-sistema", date: "2026-12-12", title: "O Sistema", items: [

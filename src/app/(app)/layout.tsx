@@ -1,5 +1,6 @@
 import { Nav } from "@/components/nav";
 import { UpdatesBell } from "@/components/updates-bell";
+import { SectionHero } from "@/components/section-hero";
 import { XpProvider } from "@/components/game/xp";
 import { createClient } from "@/lib/supabase/server";
 import { MODULES, getSettings, moduleOn, type ModuleKey } from "@/lib/settings";
@@ -17,7 +18,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <Nav off={off} hide={hide} />
       <UpdatesBell />
       <main className="md:pl-60 pb-32 md:pb-10">
-        <div className="app-shell mx-auto max-w-3xl px-4 pt-[calc(env(safe-area-inset-top)+2rem)] md:pt-12">{children}</div>
+        <div className="app-shell mx-auto max-w-3xl px-4 pt-[calc(env(safe-area-inset-top)+2rem)] md:pt-12"><SectionHero hide={hide} />{children}</div>
       </main>
       </XpProvider>
     </>

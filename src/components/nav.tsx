@@ -2,6 +2,7 @@
 import { BrioWordmark } from "@/components/brand";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { SECTIONS, sectionOf } from "@/lib/sections";
 
 type Item = { href: string; label: string; color: string; icon: React.ReactNode };
 const I = (d: string) => (
@@ -25,38 +26,22 @@ const dreamI = I("M12 3l2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 15.4 7.2 17.9l.9-5.4-3.9-
 const trophy = I("M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4");
 const gear = I("M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 2.9-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z");
 
-const PRIMARY: Item[] = [
-  { href: "/", label: "Início", color: "#ffb21e", icon: home },
-  { href: "/sistema", label: "Sistema", color: "#5ec8ff", icon: sysI },
-  { href: "/metas", label: "Metas", color: "#ff9f0a", icon: goals },
-  { href: "/treino", label: "Treino", color: "#ffb21e", icon: dumbbell },
-  { href: "/desafios", label: "Desafios", color: "#ffb21e", icon: trophy },
-  { href: "/dieta", label: "Dieta", color: "#30d158", icon: fork },
-  { href: "/espiritual", label: "Espiritual", color: "#ffb21e", icon: spirit },
-  { href: "/pioneiro", label: "Pioneiro", color: "#f5f5f7", icon: pioneer },
-];
+const ICON: Record<string, React.ReactNode> = { inicio: home, sistema: sysI, corpo: dumbbell, espirito: spirit, financas: money, agenda: cal };
+const PRIMARY: Item[] = SECTIONS.map((x) => ({ href: x.href, label: x.label, color: "#09090b", icon: ICON[x.key] }));
 const SECONDARY: Item[] = [
-  { href: "/status", label: "Status", color: "#ffb21e", icon: body },
-  { href: "/mascote", label: "Mascote", color: "#ffb21e", icon: flame },
-  { href: "/agenda", label: "Agenda", color: "#f5f5f7", icon: cal },
-  { href: "/sonhos", label: "Sonhos", color: "#ff9f0a", icon: dreamI },
-  { href: "/estudos/noema", label: "Estudos", color: "#ff9f0a", icon: studyI },
-  { href: "/eventos", label: "Eventos", color: "#ffb21e", icon: flame },
-  { href: "/financas", label: "Finanças", color: "#ffb21e", icon: money },
-  { href: "/livros", label: "Livros", color: "#ffcc66", icon: book },
   { href: "/configuracoes", label: "Configurações", color: "#9a978f", icon: gear },
 ];
-
-const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href) || (href.startsWith("/estudos") && path.startsWith("/estudos")));
+void [pioneer, body, fork, goals, book, flame, studyI, dreamI, trophy];
+const isActive = (path: string, href: string) => { const sec = sectionOf(path); return sec ? sec.href === href : href !== "/" && path.startsWith(href); };
 
 /** Rotas que dependem de um módulo: somem do menu se a conta desligou o módulo. */
 const NEEDS: Record<string, string> = { "/espiritual": "espiritual", "/pioneiro": "pioneiro", "/treino": "treino", "/dieta": "dieta", "/financas": "financas", "/estudos": "estudos", "/agenda": "agenda", "/livros": "livros", "/sonhos": "sonhos", "/mascote": "mascote" };
 export function Nav({ off = [], hide = [] }: { off?: string[]; hide?: string[] }) {
   const path = usePathname();
   const show = (it: Item) => !off.includes(NEEDS[it.href] ?? "") && !hide.includes(it.href);
-  const primary = PRIMARY.filter(show), secondary = SECONDARY.filter(show);
-  // Celular: 3 atalhos + "Mais" (4 no total). O resto fica na tela Mais.
-  const MOBILE = ["/", "/treino", "/dieta"];
+  const primary = PRIMARY.filter((it) => { const sec = SECTIONS.find((x) => x.href === it.href)!; return sec.members.some((m) => show({ ...it, href: m.href })); }), secondary = SECONDARY.filter(show);
+  // Celular: 3 pilares + "Mais" (4 no total). O resto fica na tela Mais.
+  const MOBILE = ["/", "/sistema", "/treino"];
   const mobile = primary.filter((it) => MOBILE.includes(it.href)).slice(0, 3);
   const moreActive = ["/mais", ...[...primary, ...secondary].filter((it) => !MOBILE.includes(it.href)).map((s) => s.href)].some((h) => path.startsWith(h));
   return (
@@ -64,11 +49,11 @@ export function Nav({ off = [], hide = [] }: { off?: string[]; hide?: string[] }
       {/* Desktop */}
       <aside className="side-nav hidden md:flex fixed inset-y-0 left-0 w-60 flex-col gap-1 p-5 border-r border-white/5 overflow-y-auto overscroll-contain z-30">
         <Link href="/" className="text-ink mb-8 px-3 block w-fit" aria-label="Início — brio"><BrioWordmark height={26} /></Link>
-        {[...primary, ...secondary].map((it) => {
+        {[...primary, ...secondary].map((it, i) => {
           const on = isActive(path, it.href);
           return (
             <Link key={it.href} href={it.href} aria-current={on ? "page" : undefined}
-              className={`flex items-center gap-3 rounded-full px-4 min-h-11 text-sm transition-colors ${on ? "bg-[#fafafa] text-[#09090b] font-medium" : "text-muted hover:text-ink hover:bg-white/[.04]"}`}>
+              className={`${i === primary.length ? "mt-auto " : ""}flex items-center gap-3 rounded-full px-4 min-h-11 text-sm transition-colors ${on ? "bg-[#fafafa] text-[#09090b] font-medium" : "text-muted hover:text-ink hover:bg-white/[.04]"}`}>
               <span style={{ color: on ? it.color : undefined }}>{it.icon}</span>{it.label}
             </Link>
           );
