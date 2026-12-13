@@ -97,7 +97,7 @@ function ruleBriefing(p: Profile, n: number, streak: number) {
 }
 
 /** Garante as missões de hoje, confere tudo com os registros e salva. Devolve o estado completo do Sistema. */
-export async function loadSistema(sb: SupabaseClient, s: Settings, today: string, opts: { generate?: boolean } = { generate: true }) {
+export async function loadSistema(sb: SupabaseClient, s: Settings, today: string, opts: { generate?: boolean; forceVigia?: boolean } = { generate: true }) {
   const sp = ((s.prefs as { sistema?: SistemaPrefs }).sistema ?? {}) as SistemaPrefs;
   const p = sp.profile;
   if (!p) return null;
@@ -140,7 +140,7 @@ export async function loadSistema(sb: SupabaseClient, s: Settings, today: string
 
   // Vigia: reavalia sozinho a cada 3 horas (missões pendentes, áreas paradas) e fala com a pessoa.
   const td = days[today];
-  if (td && opts.generate !== false && (!td.vigia || Date.now() - Date.parse(td.vigia.at) > 3 * 3600_000)) {
+  if (td && opts.generate !== false && (opts.forceVigia || !td.vigia || Date.now() - Date.parse(td.vigia.at) > 3 * 3600_000)) {
     const g = gaps(facts, today), req = td.missions.filter((m) => m.source !== "oculta"), feitas = req.filter((m) => td.done.includes(m.id)).length;
     const hora = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(new Date());
     const ai = await vigiar(p, g, { hora, feitas, total: req.length, pendentes: req.filter((m) => !td.done.includes(m.id)).map((m) => `${m.title} (até ${m.deadline})`), rate: completionRate(days, today), streak: rankOf(days, today).streak });

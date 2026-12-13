@@ -4,9 +4,12 @@ import { createClient } from "@supabase/supabase-js";
 import webpush from "web-push";
 import { todayISO } from "@/lib/date";
 import { fullDay, type SistemaPrefs } from "@/lib/sistema";
+import { loadSistema } from "@/lib/sistema-data";
+import { getSettings } from "@/lib/settings";
+import { scopedDb } from "@/lib/scoped-db";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
@@ -23,6 +26,14 @@ export async function GET(req: Request) {
   const { data: sets } = await sb.from("settings").select("user_id,prefs").in("user_id", users);
   const by = new Map((sets ?? []).map((s) => [s.user_id as string, ((s.prefs as { sistema?: SistemaPrefs } | null)?.sistema ?? {}) as SistemaPrefs]));
   const today = todayISO();
+  // Análise no servidor, mesmo com o app fechado: gera as missões do dia (se faltar), confere os registros e o Vigia fala de novo.
+  await Promise.all(users.filter((u) => by.get(u)?.profile).map(async (u) => {
+    try {
+      const db = scopedDb(sb, u);
+      const v = await loadSistema(db, await getSettings(db), today, { generate: true, forceVigia: true });
+      if (v) by.set(u, v.sp);
+    } catch { /* falha de um usuário não derruba os outros */ }
+  }));
   let sent = 0;
   await Promise.all(subs.map(async (s) => {
     const sp = by.get(s.user_id as string);
