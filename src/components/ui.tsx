@@ -19,19 +19,18 @@ export function Board({ icon, label, big, unit, sub, bar, stats = [], note, chil
 }) {
   const R = accent;
   return (
-    <section className="hunt-card rise relative isolate overflow-hidden p-5 mb-4 span-all board">
+    <section className="board-v2 rise relative isolate overflow-hidden mb-5 span-all">
       {art}
-      <span aria-hidden className="absolute left-0 top-0 bottom-0 w-[2px]" style={{ background: R, boxShadow: `0 0 18px ${R}` }} />
-      <p className="label flex items-center gap-1.5">{typeof icon === "string" ? <Ico d={icon} size={13} /> : icon}{label}</p>
-      <p className="num text-6xl leading-none mt-2">{big}{unit && <span className="text-xl text-white/40"> {unit}</span>}</p>
-      {sub && <p className="text-[12px] text-white/55 mt-2">{sub}</p>}
-      {bar != null && <div className="flex gap-[3px] mt-4" aria-hidden>{Array.from({ length: 20 }, (_, i) => <i key={i} className="h-[5px] flex-1" style={{ background: i < Math.round(Math.max(0, Math.min(1, bar)) * 20) ? R : "rgba(255,255,255,.08)" }} />)}</div>}
+      <p className="hh-l !mt-0 flex items-center gap-1.5">{typeof icon === "string" ? <Ico d={icon} size={13} /> : icon}{label}</p>
+      <p className="num text-[clamp(36px,6vw,52px)] font-semibold leading-none tracking-[-.03em] mt-2">{big}{unit && <span className="text-xl font-normal text-[#71717a]"> {unit}</span>}</p>
+      {sub && <p className="text-[14px] text-[#a1a1aa] mt-2">{sub}</p>}
+      {bar != null && <div className="mt-4 h-2 overflow-hidden rounded-full bg-[#27272a]" aria-hidden><i className="block h-full rounded-full" style={{ width: `${Math.max(0, Math.min(1, bar)) * 100}%`, background: R === "#ffb21e" ? "#fafafa" : R }} /></div>}
       {stats.length > 0 && (
-        <div className="grid mt-5 border-t border-white/[.06] divide-x divide-white/[.06]" style={{ gridTemplateColumns: `repeat(${stats.length}, minmax(0,1fr))` }}>
+        <div className="grid gap-2.5 mt-5" style={{ gridTemplateColumns: `repeat(${stats.length}, minmax(0,1fr))` }}>
           {stats.map(([ic, l, v, u]) => (
-            <div key={l} className="pt-3 text-center min-w-0"><p className="label !text-[9px] flex items-center justify-center gap-1">{typeof ic === "string" ? <Ico d={ic} size={11} /> : ic}{l}</p><p className="num text-2xl mt-1 truncate" style={{ color: accent2 }}>{v}</p>{u && <p className="text-[10px] text-white/45 truncate">{u}</p>}</div>))}
+            <div key={l} className="min-w-0 rounded-[16px] bg-[#09090b]/60 border border-white/[.06] p-3"><p className="text-[12px] text-[#a1a1aa] flex items-center gap-1">{typeof ic === "string" ? <Ico d={ic} size={11} /> : ic}{l}</p><p className="num text-[20px] font-semibold mt-1 truncate" style={{ color: accent2 === "#ffb21e" ? "#fafafa" : accent2 }}>{v}</p>{u && <p className="text-[11px] text-[#71717a] truncate">{u}</p>}</div>))}
         </div>)}
-      {note && <div className="text-[12px] text-white/60 mt-4">{note}</div>}
+      {note && <div className="text-[13px] text-[#a1a1aa] mt-4">{note}</div>}
       {children}
     </section>
   );
