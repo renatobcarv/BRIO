@@ -1,0 +1,33 @@
+/* Campanha: preto profundo, vidro, luz dos quatro pilares em movimento lento */
+.cp-hero { background: rgba(14,14,16,.86); box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 40px 120px -60px rgba(0,0,0,.9); isolation: isolate; }
+.cp-aurora { position: absolute; inset: -40%; z-index: -1; opacity: .5; filter: blur(60px);
+  background: radial-gradient(30% 30% at 20% 30%, rgba(255,107,74,.35), transparent 70%), radial-gradient(28% 28% at 80% 20%, rgba(90,200,250,.28), transparent 70%),
+    radial-gradient(30% 30% at 70% 80%, rgba(48,209,88,.22), transparent 70%), radial-gradient(26% 26% at 25% 85%, rgba(199,166,255,.28), transparent 70%);
+  animation: cpAurora 22s ease-in-out infinite alternate; }
+@keyframes cpAurora { 0% { transform: rotate(0deg) scale(1); } 100% { transform: rotate(25deg) scale(1.12); } }
+.cp-chip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08); font-size: 13px; color: #d4d4d8; }
+.cp-chip b { color: #fafafa; font-weight: 600; }
+.cp-pulse { animation: cpPulse 1.8s ease-in-out infinite; }
+@keyframes cpPulse { 0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(250,250,250,.35); } 50% { opacity: .75; box-shadow: 0 0 0 6px rgba(250,250,250,0); } }
+.cp-goal { transition: transform .4s cubic-bezier(.25,.46,.45,.94), border-color .3s; }
+.cp-goal:hover { transform: translateY(-3px); border-color: rgba(255,255,255,.16) !important; }
+.cp-goal-glow { position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; opacity: .5;
+  background: radial-gradient(60% 50% at 100% 0%, color-mix(in srgb, var(--pc) 22%, transparent), transparent 70%); }
+.cp-h { font-size: clamp(28px, 5.5vw, 44px); font-weight: 600; letter-spacing: -.04em; line-height: 1.05; }
+.cp-sub { margin-top: 10px; font-size: 16px; color: #a1a1aa; max-width: 36rem; }
+.cp-big-input { width: 100%; background: transparent; border: 0; border-bottom: 1px solid rgba(255,255,255,.14); padding: 8px 0 14px; font-size: clamp(30px, 6vw, 48px); font-weight: 600; letter-spacing: -.04em; color: #fafafa; outline: none; transition: border-color .3s; }
+.cp-big-input:focus { border-color: #fafafa; }
+.cp-big-input::placeholder, .cp-mid-input::placeholder { color: #3f3f46; }
+.cp-mid-input { width: 100%; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.08); border-radius: 18px; padding: 14px 16px; font-size: 17px; color: #fafafa; outline: none; resize: none; }
+.cp-mid-input:focus { border-color: rgba(255,255,255,.3); }
+.cp-cave { background: linear-gradient(160deg, rgba(255,69,58,.12), rgba(18,18,20,.9)) !important; border-color: #ff453a !important; }
+.cp-contract { background: radial-gradient(80% 60% at 50% 0%, rgba(255,255,255,.07), transparent 70%), rgba(14,14,16,.9); box-shadow: inset 0 1px 0 rgba(255,255,255,.1); }
+.cp-hold { transition: transform .2s; } .cp-hold:active { transform: scale(.97); }
+.cp-hold:focus-visible { outline: 2px solid #fafafa; outline-offset: 4px; }
+.cp-orbit { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.cp-orbit span { position: absolute; width: 380px; height: 380px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--c) 40%, transparent);
+  box-shadow: 0 0 40px -10px var(--c); animation: cpSpin 10s linear infinite; animation-delay: var(--d); opacity: .45; }
+.cp-orbit span:nth-child(2) { width: 320px; height: 320px; } .cp-orbit span:nth-child(3) { width: 260px; height: 260px; } .cp-orbit span:nth-child(4) { width: 200px; height: 200px; }
+@keyframes cpSpin { from { transform: rotate(0deg) scaleY(.35); } to { transform: rotate(360deg) scaleY(.35); } }
+@media (max-width: 480px) { .cp-orbit span { width: 300px; height: 300px; } }
+@media (prefers-reduced-motion: reduce) { .cp-aurora, .cp-pulse, .cp-orbit span { animation: none; } }

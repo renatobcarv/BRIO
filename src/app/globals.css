@@ -1035,3 +1035,10 @@ html, body { overflow-x: clip; }
 .app-shell { min-width: 0; }
 img, video { max-width: 100%; }
 @media (min-width: 1024px) { .hh-cards.hh-four { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; } } .hh-four .hh-card { min-height: 150px; }
+/* Cartão da Campanha (Home e Sistema) */
+.cp-mini .cp-rings p:first-child { font-size: 20px !important; }
+.cp-mini .cp-rings p:last-child { font-size: 9px; letter-spacing: .14em; }
+.cp-mini-orb { position: absolute; right: -60px; top: -60px; width: 220px; height: 220px; border-radius: 50%; filter: blur(40px); opacity: .45;
+  background: conic-gradient(from 0deg, #ff6b4a, #5ac8fa, #30d158, #c7a6ff, #ff6b4a); animation: cpOrb 14s linear infinite; }
+@keyframes cpOrb { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .cp-mini-orb { animation: none; } }

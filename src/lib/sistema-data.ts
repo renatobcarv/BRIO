@@ -3,9 +3,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Settings } from "./settings";
 import { aiJSON } from "./ai/providers";
 import { accessToken, googleReady, listAll } from "./google";
+import { campaignBrief, campaignView, dailyNeeds, daysBetween as cDays, type Campaign, type CampaignView } from "./campaign.ts";
 import { questXp, type QuestPrefs } from "./quest.ts";
 import {
-  CATALOG, NO_FACTS, clampDiff, completionRate, corrections, gaps, hiddenMission, isDone, rankOf, recalibrate, ruleMissions, ruleNotes, streakOf, trimDays, weekKey,
+  CATALOG, NO_FACTS, clampDiff, deadlineOf, completionRate, corrections, gaps, hiddenMission, isDone, rankOf, recalibrate, ruleMissions, ruleNotes, streakOf, trimDays, weekKey,
   type Day, type Facts, type Mission, type Note, type Profile, type SistemaPrefs,
 } from "./sistema.ts";
 
@@ -44,6 +45,27 @@ export async function factsByDay(sb: SupabaseClient, s: Settings, today: string,
   // Compromissos do Google marcados como feitos no BRIO
   for (const [d, ids] of Object.entries(((s.prefs as { gdone?: Record<string, string[]> }).gdone) ?? {})) if (d >= from && Array.isArray(ids)) at(d).agenda += ids.length;
   return m;
+}
+
+/** Lê a Campanha ativa e mede tudo pelos registros. null = ainda não há Campanha. */
+export async function loadCampaign(sb: SupabaseClient, s: Settings, today: string): Promise<CampaignView | null> {
+  const c = ((s.prefs as { sistema?: SistemaPrefs & { campaign?: Campaign } }).sistema)?.campaign;
+  if (!c?.startDate || !c.goals?.length) return null;
+  const n = Math.min(200, Math.max(1, cDays(today, c.startDate) + 1));
+  const [facts, w, sv, fi] = await Promise.all([
+    factsByDay(sb, s, today, n),
+    sb.from("weight_logs").select("date,kg").gte("date", c.startDate).order("date"),
+    sb.from("savings_boxes").select("saved"),
+    sb.from("finance_items").select("date,amount,kind").gte("date", c.startDate).neq("kind", "receita"),
+  ]);
+  const spendByDay = new Map<string, number>();
+  for (const r of (fi.error ? [] : fi.data ?? []) as { date: string | null; amount: number }[]) if (r.date) spendByDay.set(r.date, (spendByDay.get(r.date) ?? 0) + Number(r.amount));
+  return campaignView(c, {
+    facts,
+    weights: ((w.error ? [] : w.data ?? []) as { date: string; kg: number }[]).map((x) => ({ date: x.date, kg: Number(x.kg) })),
+    savedNow: ((sv.error ? [] : sv.data ?? []) as { saved: number }[]).reduce((a, x) => a + Number(x.saved || 0), 0),
+    spendByDay,
+  }, today);
 }
 
 type AiOut = { briefing: string; missions: { id: string; title: string; detail: string; target: number; deadline: string }[] };
@@ -92,18 +114,18 @@ async function contextToday(sb: SupabaseClient, s: Settings, today: string) {
 
 type VigiaOut = { notes: Note[] };
 /** O Vigia: lê tudo o que a pessoa fez (ou deixou de fazer) e fala com ela. Roda sozinho algumas vezes por dia. */
-async function vigiar(p: Profile, g: ReturnType<typeof gaps>, ctx: { hora: string; feitas: number; total: number; pendentes: string[]; rate: number | null; streak: number; agenda: string[]; diaSemana: string; treino: string | null; treinou: boolean }): Promise<Note[] | null> {
+async function vigiar(p: Profile, g: ReturnType<typeof gaps>, ctx: { hora: string; feitas: number; total: number; pendentes: string[]; rate: number | null; streak: number; agenda: string[]; diaSemana: string; treino: string | null; treinou: boolean; campanha: ReturnType<typeof campaignBrief> | null }): Promise<Note[] | null> {
   const sys = `Você é o SISTEMA do BRIO, acompanhante autônomo que vigia a vida da pessoa e cobra, em português do Brasil. Tom ${p.tone === "duro" ? "direto e exigente, sem ofender" : "firme e encorajador"}.
 Com base nos dados, escreva de 1 a 4 avisos curtos (até 160 caracteres cada), do mais urgente ao menos:
 - "cobranca": área parada há vários dias ou padrão ruim (ex.: "3 dias sem estudar..."). Seja específico com números.
 - "alerta": algo que ainda dá para salvar hoje (missões pendentes perto do prazo, hora avançada).
 - "elogio": só se houver algo real para reconhecer.
-Considere a hora atual: nunca sugira horário que já passou. Considere a agenda do dia (trabalho e compromissos ocupam o tempo; sugira as janelas livres). Treino: se hoje é descanso no plano, não cobre treino de hoje; se é dia de treino e ainda não treinou, diga qual treino é. Ligue ao propósito da pessoa quando fizer sentido. Use o href da área correspondente. Sem emojis, sem símbolos religiosos, signos ou superstição.`;
-  const user = JSON.stringify({ agora: ctx.hora, diaSemana: ctx.diaSemana, agendaHoje: ctx.agenda.slice(0, 15), treinoPlanejadoHoje: ctx.treino ?? "descanso", jaTreinouHoje: ctx.treinou, proposito: p.purpose, pontosFracos: p.weak, missoesHoje: { feitas: ctx.feitas, total: ctx.total, pendentes: ctx.pendentes }, cumprimento7dias: ctx.rate, sequencia: ctx.streak,
+Se houver campanha, ela é o objetivo principal: cobre pelo placar da semana dela (ex.: "faltam 2 treinos e restam 3 dias"). Considere a hora atual: nunca sugira horário que já passou. Considere a agenda do dia (trabalho e compromissos ocupam o tempo; sugira as janelas livres). Treino: se hoje é descanso no plano, não cobre treino de hoje; se é dia de treino e ainda não treinou, diga qual treino é. Ligue ao propósito da pessoa quando fizer sentido. Use o href da área correspondente. Sem emojis, sem símbolos religiosos, signos ou superstição.`;
+  const user = JSON.stringify({ agora: ctx.hora, diaSemana: ctx.diaSemana, agendaHoje: ctx.agenda.slice(0, 15), treinoPlanejadoHoje: ctx.treino ?? "descanso", jaTreinouHoje: ctx.treinou, proposito: p.purpose, pontosFracos: p.weak, missoesHoje: { feitas: ctx.feitas, total: ctx.total, pendentes: ctx.pendentes }, cumprimento7dias: ctx.rate, sequencia: ctx.streak, campanha: ctx.campanha,
     areas: g.map((x) => ({ area: x.area, acao: x.what, diasParado: x.idle ?? "14+", href: x.href })) });
   const r = await within(aiJSON<VigiaOut>("gemini", sys, user, { type: "object", properties: { notes: { type: "array", items: { type: "object", properties: { area: { type: "string" }, level: { type: "string", enum: ["cobranca", "alerta", "elogio"] }, text: { type: "string" }, href: { type: "string" } }, required: ["area", "level", "text", "href"] } } }, required: ["notes"] }, 800), 12000);
   if (!r || "error" in r || !Array.isArray(r.notes) || !r.notes.length) return null;
-  const hrefs = new Set([...g.map((x) => x.href), "/sistema", "/agenda"]);
+  const hrefs = new Set([...g.map((x) => x.href), "/sistema", "/agenda", "/sistema/campanha", "/financas?aba=caixinhas", "/financas?aba=lancamentos", "/pioneiro", "/status?aba=corpo&sub=peso"]);
   return r.notes.slice(0, 4).map((n) => ({ area: String(n.area).slice(0, 20), level: (["cobranca", "alerta", "elogio"].includes(n.level) ? n.level : "alerta") as Note["level"], text: String(n.text).slice(0, 200), href: hrefs.has(n.href) ? n.href : "/sistema" }));
 }
 
@@ -168,7 +190,16 @@ export async function loadSistema(sb: SupabaseClient, s: Settings, today: string
     if (hid && !ms.some((m) => m.kind === hid.kind && m.source !== "oculta")) ms.push(hid);
     const r = rankOf(days, today);
     ctxDay = await contextToday(sb, s, today);
-    if (!ctxDay.treino && !f.treino) ms = ms.filter((m) => !(m.kind === "treino" && m.source === "base"));
+    // Cascata da Campanha: o que falta na semana vira a meta de hoje.
+    const cv = await loadCampaign(sb, s, today).catch(() => null);
+    const needs = cv ? dailyNeeds(cv) : {};
+    const mustTrain = !!cv?.goals.find((x) => x.goal.kind === "treinos" && x.left >= cv.daysLeftWeek);
+    if (!ctxDay.treino && !f.treino && !mustTrain) { ms = ms.filter((m) => !(m.kind === "treino" && m.source === "base")); delete needs.treino; }
+    for (const [k, n] of Object.entries(needs) as [keyof typeof needs, { target: number; why: string }][]) {
+      const c = CATALOG[k], i = ms.findIndex((m) => m.kind === k && m.source === "base");
+      if (i >= 0) ms[i] = { ...ms[i], target: Math.max(ms[i].target, n.target), title: c.title(Math.max(ms[i].target, n.target)), detail: n.why };
+      else if (ms.length < 6) ms.push({ id: k, kind: k, title: c.title(n.target), detail: n.why, target: n.target, unit: c.unit, attr: c.attr, xp: Math.round(c.xp * diff * 1.2), deadline: deadlineOf(k, p, today), source: "base", href: c.href });
+    }
     const agora = nowSP();
     const ai = await personalize("gemini", p, ms, { today, rate: completionRate(days, today), streak: r.streak, rank: r.rank.id, agenda: ctxDay.agenda, agora, diaSemana: ctxDay.diaSemana, treino: ctxDay.treino });
     ms = merge(ms, ai, p.sleep).map((m) => (m.deadline <= agora && m.kind !== "sono" ? { ...m, deadline: laterOf(agora, p.sleep) } : m));
@@ -182,7 +213,7 @@ export async function loadSistema(sb: SupabaseClient, s: Settings, today: string
     const g = gaps(facts, today), req = td.missions.filter((m) => m.source !== "oculta"), feitas = req.filter((m) => td.done.includes(m.id)).length;
     const hora = nowSP(), cx = ctxDay ?? await contextToday(sb, s, today);
     const ai = await vigiar(p, g, { hora, feitas, total: req.length, pendentes: req.filter((m) => !td.done.includes(m.id)).map((m) => `${m.title} (até ${m.deadline}${m.deadline <= hora ? ", prazo já passou" : ""})`), rate: completionRate(days, today), streak: rankOf(days, today).streak,
-      agenda: cx.agenda, diaSemana: cx.diaSemana, treino: cx.treino, treinou: F(today).treino > 0 });
+      agenda: cx.agenda, diaSemana: cx.diaSemana, treino: cx.treino, treinou: F(today).treino > 0, campanha: await loadCampaign(sb, s, today).then((v) => (v ? campaignBrief(v) : null)).catch(() => null) });
     days[today] = { ...td, vigia: { at: new Date().toISOString(), notes: ai ?? ruleNotes(g, p.tone, feitas, req.length), gen: ai ? "ia" : "regras", v: 2 } };
     changed = true;
   }

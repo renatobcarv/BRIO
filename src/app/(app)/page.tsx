@@ -6,6 +6,8 @@ import type { Mission } from "@/components/home/missions";
 import { accessToken, googleReady, list as listGoogle } from "@/lib/google";
 import { DailyText } from "@/components/home/daily-text";
 import { HomeHero } from "@/components/home/home-hero";
+import { CampanhaCard } from "@/components/campanha/card";
+import { loadCampaign } from "@/lib/sistema-data";
 import { rankOf as sisRank, type SistemaPrefs } from "@/lib/sistema";
 import { addDays, brl, monthLabel, monthStart, todayISO } from "@/lib/date";
 import { getSettings } from "@/lib/settings";
@@ -115,7 +117,7 @@ export default async function Hoje() {
   const dSigned = dPaths.length ? (await sb.storage.from("privado").createSignedUrls(dPaths, 3600)).data ?? [] : [];
   const dUrl = (p: string | null) => (p ? dSigned.find((x) => x.path === p)?.signedUrl ?? null : null);
   const dailyText = s.daily_text_date === today ? s.daily_text ?? "" : "";
-  const game = await loadGame(sb, s, today);
+  const [game, camp] = await Promise.all([loadGame(sb, s, today), loadCampaign(sb, s, today).catch(() => null)]);
 
 
   const sy = (s.prefs as { sistema?: SistemaPrefs }).sistema, sd = sy?.days?.[today];
@@ -147,6 +149,7 @@ export default async function Hoje() {
         ]} />
       <div className="stagger home-dash">
       <div className="dash-main min-w-0">
+      <div className="rise mb-4"><CampanhaCard v={camp} /></div>
       {/* Agora: o próximo passo */}
       <section className="rise" aria-label="Agora">
         {agora ? <Link href={agora.href} className="glass block p-5">
