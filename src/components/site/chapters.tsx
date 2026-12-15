@@ -3,7 +3,7 @@ import { MuscleMap } from "@/components/body/muscle-map";
 import Image from "next/image";
 import { SPECIES } from "@/lib/pet";
 
-const A = "#ffb21e";
+const A = "#fafafa";
 
 /** Capítulo em tela cheia: título grande + prévia grande da tela real, alternando lados. */
 export function Chapter({ kicker, title, text, visual, flip = false }: { kicker: string; title: React.ReactNode; text: string; visual: React.ReactNode; flip?: boolean }) {
@@ -85,9 +85,9 @@ export function StudyMock() {
         <p className="justify-self-end max-w-[80%] rounded-[16px] rounded-br-[4px] bg-white/[.08] px-4 py-2.5">Quero entender recursão de verdade.</p>
         <div className="max-w-[90%]"><p className="text-[11px] text-white/40 mb-1">Tutor</p><p className="text-white/85">Antes de explicar: o que <b>impede</b> uma função de chamar a si mesma para sempre?</p></div>
         <p className="justify-self-end max-w-[80%] rounded-[16px] rounded-br-[4px] bg-white/[.08] px-4 py-2.5">Uma condição que para, o caso base.</p>
-        <div className="max-w-[90%]"><p className="text-[11px] text-white/40 mb-1">Tutor</p><p className="text-white/85">Isso. Agora me diga, com suas palavras, o que muda se o <code className="text-[#ffb21e]">log</code> vier depois da chamada.</p></div>
+        <div className="max-w-[90%]"><p className="text-[11px] text-white/40 mb-1">Tutor</p><p className="text-white/85">Isso. Agora me diga, com suas palavras, o que muda se o <code className="text-[#fafafa]">log</code> vier depois da chamada.</p></div>
       </div>
-      <div className="mt-5 rounded-[14px] border border-[#ffb21e44] bg-[#ffb21e0d] p-3 text-[13px]"><span style={{ color: A }}>Domínio · nível 3/5</span><span className="text-white/60"> · resolve problemas sozinho</span></div>
+      <div className="mt-5 rounded-[14px] border border-[#fafafa44] bg-[#fafafa0d] p-3 text-[13px]"><span style={{ color: A }}>Domínio · nível 3/5</span><span className="text-white/60"> · resolve problemas sozinho</span></div>
     </Screen>
   );
 }

@@ -6,7 +6,7 @@ import { useXp } from "@/components/game/xp";
 import { Sheet } from "@/components/kit";
 import { GOALS, PLACES, PLEDGE_XP, TRIGGERS, URGE_SECONDS, URGE_XP, goalProgress, pattern, type CleanPrefs, type Goal } from "@/lib/challenge";
 
-const A = "#ffb21e";
+const A = "#fafafa";
 const spring = { type: "spring", stiffness: 260, damping: 26 } as const;
 
 /** Anel de progresso rumo à meta, desenhado com mola. */
@@ -50,7 +50,7 @@ function Sos({ open, onClose, why, plan }: { open: boolean; onClose: (won: boole
       {open && (
         <motion.div role="dialog" aria-modal aria-label="Botão de emergência" className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto px-6 py-10"
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}
-          style={{ background: "radial-gradient(70% 55% at 50% 40%, #2a1800, #050505 70%)" }}>
+          style={{ background: "radial-gradient(70% 55% at 50% 40%, #2a1800, #09090b 70%)" }}>
           <motion.div className="w-full max-w-sm text-center" initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 20, opacity: 0 }} transition={spring}>
             <p className="label" style={{ color: A }}>A onda passa</p>
             <h2 className="font-display text-3xl mt-2 leading-tight">Você não precisa obedecer.<br />Só observar.</h2>
@@ -128,7 +128,7 @@ export function CleanChallenge({ count, today, data, embedded = false }: { count
       </div>
 
       {!c.goal ? (
-        <motion.button whileTap={{ scale: 0.98 }} className="mt-3 w-full rounded-[12px] border border-dashed border-[#ffb21e66] p-5 text-left" onClick={() => setSetup(true)}>
+        <motion.button whileTap={{ scale: 0.98 }} className="mt-3 w-full rounded-[12px] border border-dashed border-[#fafafa66] p-5 text-left" onClick={() => setSetup(true)}>
           <p className="font-display text-2xl">Assuma um desafio.</p>
           <p className="text-[13px] text-white/60 mt-1">Escolha 7, 30, 90 ou 365 dias, escreva o seu porquê e um plano para a hora difícil.</p>
         </motion.button>

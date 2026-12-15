@@ -5,9 +5,9 @@ export type Mastery = "nao_estudado" | "contato" | "compreensao" | "pratica" | "
 export const MASTERY: Record<Mastery, { label: string; color: string; hint: string }> = {
   nao_estudado: { label: "Não estudado", color: "#6b6b70", hint: "Ainda sem contato." },
   contato: { label: "Em contato", color: "#a1a1a6", hint: "Reconhece o assunto, não explica." },
-  compreensao: { label: "Em compreensão", color: "#ffb21e", hint: "Explica com as próprias palavras." },
+  compreensao: { label: "Em compreensão", color: "#fafafa", hint: "Explica com as próprias palavras." },
   pratica: { label: "Em prática", color: "#ffd28a", hint: "Resolve problemas com o conceito." },
-  dominado: { label: "Dominado", color: "#ffb21e", hint: "Aplica e ensina sem ajuda." },
+  dominado: { label: "Dominado", color: "#fafafa", hint: "Aplica e ensina sem ajuda." },
   revisar: { label: "Precisa revisar", color: "#ff453a", hint: "Errou na recuperação recente." },
 };
 

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useOptimistic, useState, useTransition } from "react";
 import { addTask, setEventDone } from "@/app/(app)/agenda/actions";
 
-const A = "#ffb21e";
+const A = "#fafafa";
 /** source: brio (evento do BRIO), google (evento do Google Agenda), refeicao (refeição do plano; `slot` é a chave). */
 export type Mission = { id: string; title: string; start_time: string | null; end_time: string | null; done: boolean; kind: string; google: boolean; source?: "brio" | "google" | "refeicao"; slot?: string };
 

@@ -11,7 +11,7 @@ type Xp = { date: string; attr: Attr; xp: number; label: string };
 const WD = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 const add = (iso: string, n: number) => new Date(Date.parse(iso + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 const hm = (t: string | null) => (t ? t.slice(0, 5) : "");
-const A = "#ffb21e", G = "#30d158";
+const A = "#fafafa", G = "#30d158";
 
 /**
  * Planejador da semana (time blocking + revisão semanal): cada dia é um bloco com o que estava planejado e o que foi feito;

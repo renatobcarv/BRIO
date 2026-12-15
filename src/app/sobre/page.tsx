@@ -12,34 +12,34 @@ import { missionArt } from "@/components/site/showcase-art";
 
 export const metadata: Metadata = { title: "BRIO · Constância com propósito", description: "Fé, corpo, dinheiro e estudos num só lugar. Missões diárias, sequência e XP que vêm do que você faz de verdade. A partir de R$ 0." };
 
-const FIRE = "linear-gradient(135deg,#ffd28a,#ffb21e 55%,#ff9f0a)";
+const FIRE = "linear-gradient(135deg,#ffd28a,#fafafa 55%,#ff9f0a)";
 
 /** Celular com uma miniatura do app (desenhada em código, mostra o que o app faz de verdade). */
 function Phone() {
   return (
     <div className="hero-stage" style={{ perspective: "1400px" }}>
-      <div className="mx-auto w-[280px] sm:w-[310px] rounded-[10px] p-2.5 border border-white/15 bg-[#0b0b0d] shadow-[0_60px_120px_-40px_rgba(255,178,30,.6)]"
+      <div className="mx-auto w-[280px] sm:w-[310px] rounded-[10px] p-2.5 border border-white/15 bg-[#0b0b0d] shadow-[0_60px_120px_-40px_rgba(250,250,250,.6)]"
         style={{ transform: "rotateX(calc((1 - var(--p, 0)) * 18deg)) rotateZ(calc((1 - var(--p, 0)) * -4deg))", transition: "transform .1s linear" }}>
         <div className="rounded-[10px] overflow-hidden bg-black p-3.5 grid gap-2.5" aria-hidden>
           <div className="flex justify-between text-[10px] text-white/60 px-1"><span>9:41</span><span>●●● 5G</span></div>
           <div className="rounded-[8px] p-3 border" style={{ borderColor: "#ff9f0a99", background: "radial-gradient(90% 60% at 50% 0%, #3a0505, #0d0707)" }}>
             <div className="flex items-center gap-2">
               <Image src={missionArt} alt="" width={34} height={34} unoptimized />
-              <div><p className="text-[9px] tracking-[.3em] text-[#ffb21e] font-bold">MISSÃO DIÁRIA · CHAMA</p><p className="text-[12px] font-semibold">Treinamento para ficar mais forte</p></div>
+              <div><p className="text-[9px] tracking-[.3em] text-[#fafafa] font-bold">MISSÃO DIÁRIA · CHAMA</p><p className="text-[12px] font-semibold">Treinamento para ficar mais forte</p></div>
             </div>
             <div className="grid grid-cols-3 gap-1.5 mt-2.5 text-center">
-              {[["5", "dias 100%"], ["12", "recorde"], ["4/6", "hoje"]].map(([v, l]) => <div key={l} className="rounded-lg bg-white/5 py-1.5"><p className="num text-base text-[#ffb21e]">{v}</p><p className="text-[8px] text-white/60">{l}</p></div>)}
+              {[["5", "dias 100%"], ["12", "recorde"], ["4/6", "hoje"]].map(([v, l]) => <div key={l} className="rounded-lg bg-white/5 py-1.5"><p className="num text-base text-[#fafafa]">{v}</p><p className="text-[8px] text-white/60">{l}</p></div>)}
             </div>
             {["Revisar a agenda", "Treino feito", "Meta de água"].map((t, i) => (
-              <div key={t} className="flex items-center justify-between mt-1.5 rounded-lg px-2 py-1.5 bg-white/[.04] text-[11px]"><span className={i < 2 ? "line-through text-white/50" : ""}>{t}</span><span className="font-mono text-[10px]" style={{ color: i < 2 ? "#ffb21e" : "#ffffff66" }}>[{i < 2 ? 1 : 0}/1]</span></div>))}
+              <div key={t} className="flex items-center justify-between mt-1.5 rounded-lg px-2 py-1.5 bg-white/[.04] text-[11px]"><span className={i < 2 ? "line-through text-white/50" : ""}>{t}</span><span className="font-mono text-[10px]" style={{ color: i < 2 ? "#fafafa" : "#ffffff66" }}>[{i < 2 ? 1 : 0}/1]</span></div>))}
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div className="rounded-[8px] p-2.5 border border-[#b7791f66]" style={{ background: "linear-gradient(160deg,#250404,#0a0a0a)" }}>
-              <p className="text-[8px] tracking-[.25em] text-[#ffb21e] font-bold">COVIL</p><p className="text-[12px] font-semibold mt-0.5">Upper A</p>
+              <p className="text-[8px] tracking-[.25em] text-[#fafafa] font-bold">COVIL</p><p className="text-[12px] font-semibold mt-0.5">Upper A</p>
               <div className="flex gap-0.5 mt-2">{[1, 1, 1, 0, 0].map((x, i) => <i key={i} className="h-5 flex-1 rounded-sm" style={{ background: x ? "#ff9f0a" : "#ffffff14" }} />)}</div>
             </div>
             <div className="rounded-[8px] p-2.5 border border-white/10 bg-white/[.03]">
-              <p className="text-[8px] tracking-[.25em] text-[#ffb21e] font-bold">DIETA</p><p className="num text-[18px] mt-0.5">1.840</p><p className="text-[9px] text-white/60">de 2.500 kcal</p>
+              <p className="text-[8px] tracking-[.25em] text-[#fafafa] font-bold">DIETA</p><p className="num text-[18px] mt-0.5">1.840</p><p className="text-[9px] text-white/60">de 2.500 kcal</p>
             </div>
           </div>
           <div className="rounded-[8px] p-2.5 border border-[#ff9f0a44] bg-[#0d0707] flex items-center gap-2">
@@ -79,11 +79,11 @@ const FAQ = [
 ];
 
 export default function Site() {
-  const label = "in text-[11px] font-bold tracking-[.35em] uppercase text-[#ffb21e]";
+  const label = "in text-[11px] font-bold tracking-[.35em] uppercase text-[#fafafa]";
   const h2 = "in font-display text-[clamp(30px,5vw,52px)] leading-[1.05] mt-3";
-  const em = "bg-clip-text text-transparent [background-image:linear-gradient(90deg,#ffb21e,#ff9f0a)]";
+  const em = "bg-clip-text text-transparent [background-image:linear-gradient(90deg,#fafafa,#ff9f0a)]";
   return (
-    <main className="site min-h-dvh overflow-x-clip bg-[#050505]">
+    <main className="site min-h-dvh overflow-x-clip bg-[#09090b]">
       <SiteMotion />
       <a href="#conteudo" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 bg-white text-black px-3 py-2 rounded-lg">Pular para o conteúdo</a>
       <header className="sticky top-0 z-40 backdrop-blur-xl bg-black/70 border-b border-white/5">
@@ -103,24 +103,24 @@ export default function Site() {
       {/* hero com a pantera */}
       <section className="relative isolate">
         <img src="/pantera/olhar.webp" alt="" aria-hidden className="absolute right-[-18%] sm:right-0 top-0 h-full max-h-[900px] w-auto object-cover opacity-60 lg:opacity-90 -z-10 [mask-image:linear-gradient(90deg,transparent,#000_35%,#000_75%,transparent)]" />
-        <div className="absolute inset-0 -z-20" style={{ background: "radial-gradient(45% 50% at 75% 35%, rgba(255,178,30,.22), transparent 70%)" }} />
+        <div className="absolute inset-0 -z-20" style={{ background: "radial-gradient(45% 50% at 75% 35%, rgba(250,250,250,.22), transparent 70%)" }} />
         <div className="max-w-6xl mx-auto px-4 pt-14 sm:pt-24 pb-16 grid lg:grid-cols-[1.1fr_.9fr] gap-10 items-center">
           <div>
-            <span className="in inline-flex items-center gap-2 rounded-full border border-[#ff9f0a66] bg-black/60 px-3 py-1.5 text-xs text-white/80" data-i="0"><i className="h-2 w-2 rounded-full bg-[#ffb21e] shadow-[0_0_10px_#ffb21e]" />14 dias grátis · sem cartão</span>
-            <h1 className="in font-display text-[clamp(42px,8.5vw,84px)] leading-[.98] mt-5" data-i="1">Pare de começar.<br /><span className={em}>Comece a continuar</span><span className="text-[#ffb21e]">.</span></h1>
+            <span className="in inline-flex items-center gap-2 rounded-full border border-[#ff9f0a66] bg-black/60 px-3 py-1.5 text-xs text-white/80" data-i="0"><i className="h-2 w-2 rounded-full bg-[#fafafa] shadow-[0_0_10px_#fafafa]" />14 dias grátis · sem cartão</span>
+            <h1 className="in font-display text-[clamp(42px,8.5vw,84px)] leading-[.98] mt-5" data-i="1">Pare de começar.<br /><span className={em}>Comece a continuar</span><span className="text-[#fafafa]">.</span></h1>
             <p className="in text-lg text-white/75 mt-6 max-w-xl" data-i="2">Agenda num app, treino em outro, gastos numa planilha, anotações perdidas no celular. O BRIO junta agenda, metas, finanças, estudos, leitura, treino e dieta num lugar só e te mostra, todo dia, a próxima coisa a fazer.</p>
             <div className="in flex flex-col sm:flex-row gap-3 mt-8" data-i="3">
               <Link href="/cadastro?plano=essencial" className="min-h-14 px-8 rounded-[8px] grid place-items-center font-semibold text-black press" style={{ background: FIRE, boxShadow: "0 18px 40px -14px #ff9f0a" }}>Organizar minha vida →</Link>
               <a href="#produto" className="min-h-14 px-8 rounded-[8px] grid place-items-center border border-white/15 bg-black/40 press">Ver o que tem dentro</a>
             </div>
-            <ul className="in flex flex-wrap gap-x-5 gap-y-2 mt-6 text-sm text-white/65" data-i="4">{["Um app no lugar de seis", "Celular e computador", "Seus dados só seus"].map((t) => <li key={t} className="flex items-center gap-1.5"><span className="text-[#ffb21e]">✓</span>{t}</li>)}</ul>
+            <ul className="in flex flex-wrap gap-x-5 gap-y-2 mt-6 text-sm text-white/65" data-i="4">{["Um app no lugar de seis", "Celular e computador", "Seus dados só seus"].map((t) => <li key={t} className="flex items-center gap-1.5"><span className="text-[#fafafa]">✓</span>{t}</li>)}</ul>
           </div>
           <div className="in" data-i="2"><Phone /></div>
         </div>
         <div className="max-w-6xl mx-auto px-4 pb-14">
           <p className="text-center text-[11px] tracking-[.3em] uppercase text-white/50 mb-4">Tudo o que o seu dia pede, num lugar só</p>
           <div className="flex flex-wrap justify-center gap-2">
-            {["Agenda", "Leitura", "Treino", "Água", "Refeições", "Estudo", "Orçamento", "Metas"].map((p, i) => <span key={p} className="rounded-full border border-white/10 bg-white/[.04] px-4 py-2 text-sm" style={i === 2 ? { borderColor: "#ff9f0a", background: "#ff9f0a22" } : i === 5 ? { borderColor: "#ffb21e", color: "#ffb21e" } : undefined}>{p}</span>)}
+            {["Agenda", "Leitura", "Treino", "Água", "Refeições", "Estudo", "Orçamento", "Metas"].map((p, i) => <span key={p} className="rounded-full border border-white/10 bg-white/[.04] px-4 py-2 text-sm" style={i === 2 ? { borderColor: "#ff9f0a", background: "#ff9f0a22" } : i === 5 ? { borderColor: "#fafafa", color: "#fafafa" } : undefined}>{p}</span>)}
           </div>
         </div>
       </section>
@@ -128,7 +128,7 @@ export default function Site() {
       {/* marquee */}
       <div className="border-y border-white/5 py-4 overflow-hidden" aria-hidden>
         <div className="flex gap-10 whitespace-nowrap w-max animate-[marq_40s_linear_infinite] text-white/50 font-mono text-sm uppercase tracking-widest">
-          {[...FEATS, ...FEATS].map(([k], i) => <span key={i}><span className="text-[#ffb21e] mr-3">●</span>{k}</span>)}
+          {[...FEATS, ...FEATS].map(([k], i) => <span key={i}><span className="text-[#fafafa] mr-3">●</span>{k}</span>)}
         </div>
       </div>
 
@@ -143,9 +143,9 @@ export default function Site() {
           </div>
           <div className="in relative mx-auto w-full max-w-[440px] aspect-[4/5]">
             <img src="/pantera/sentada.webp" alt="Pantera negra sentada, olhar fixo: o símbolo do BRIO" loading="lazy" className="absolute inset-0 h-full w-full object-cover rounded-[10px] border border-white/10" />
-            <div className="absolute inset-0 rounded-[10px]" style={{ background: "radial-gradient(60% 40% at 50% 100%, rgba(255,178,30,.35), transparent 70%)" }} />
+            <div className="absolute inset-0 rounded-[10px]" style={{ background: "radial-gradient(60% 40% at 50% 100%, rgba(250,250,250,.35), transparent 70%)" }} />
             {[["21 dias", "sequência", "left-[-6%] top-[14%]"], ["+40 XP", "treino feito", "right-[-6%] top-[42%]"], ["6/6", "missões hoje", "left-[4%] bottom-[8%]"]].map(([b, t, pos]) => (
-              <span key={t} className={`absolute ${pos} rounded-[8px] border border-[#ff9f0a66] bg-black/75 backdrop-blur px-4 py-2.5`}><b className="num block text-xl text-[#ffb21e]">{b}</b><span className="text-xs text-white/70">{t}</span></span>))}
+              <span key={t} className={`absolute ${pos} rounded-[8px] border border-[#ff9f0a66] bg-black/75 backdrop-blur px-4 py-2.5`}><b className="num block text-xl text-[#fafafa]">{b}</b><span className="text-xs text-white/70">{t}</span></span>))}
           </div>
         </div>
       </section>

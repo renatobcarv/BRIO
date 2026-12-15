@@ -185,15 +185,15 @@ export default async function Hoje() {
       </div>
 
       {/* Relatório financeiro */}
-      <Link href="/financas" className="glass rise relative isolate overflow-hidden block p-5 mt-4" style={{ ["--accent" as string]: "#ffb21e" }}>
+      <Link href="/financas" className="glass rise relative isolate overflow-hidden block p-5 mt-4" style={{ ["--accent" as string]: "#fafafa" }}>
         <CardArt name="financas" />
-        <div className="flex items-center justify-between"><p className="label" style={{ color: "#ffb21e" }}>Finanças · <span className="capitalize">{monthLabel(month)}</span></p><span className="text-muted text-sm">ver ›</span></div>
+        <div className="flex items-center justify-between"><p className="label" style={{ color: "#fafafa" }}>Finanças · <span className="capitalize">{monthLabel(month)}</span></p><span className="text-muted text-sm">ver ›</span></div>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-3 mt-3">
           <div><p className="label">Entrou</p><p className="num text-lg md:text-xl" style={{ color: "#30d158" }}>{brl(income)}</p></div>
           <div><p className="label">Saiu</p><p className="num text-lg md:text-xl">{brl(spent)}</p></div>
           <div className="col-span-2 sm:col-span-1"><p className="label">Sobra</p><p className="num text-2xl md:text-xl" style={{ color: left >= 0 ? "#f5f5f7" : "#ff453a" }}>{brl(left)}</p></div>
         </div>
-        <div className="bar mt-4" style={{ height: 6 }}><i style={{ width: `${income ? Math.min(100, (spent / income) * 100) : 0}%`, background: spent > income ? "#ff453a" : "#ffb21e" }} /></div>
+        <div className="bar mt-4" style={{ height: 6 }}><i style={{ width: `${income ? Math.min(100, (spent / income) * 100) : 0}%`, background: spent > income ? "#ff453a" : "#fafafa" }} /></div>
         <div className="flex justify-between text-xs text-muted mt-1.5">
           <span>{income ? `${Math.round((spent / income) * 100)}% da renda usada` : "Sem receitas lançadas"}</span>
           <span>Poupança {income ? Math.round((left / income) * 100) : 0}%</span>

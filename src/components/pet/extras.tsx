@@ -7,7 +7,7 @@ import { CLASSES, SPIN_GOLD } from "@/lib/classes";
 import { ABYSS_BASE, abyss } from "@/lib/dungeon";
 import { Art } from "./art";
 
-const A = "#ffb21e";
+const A = "#fafafa";
 const RC = { comum: "#9ea3aa", raro: "#64d2ff", epico: "#ff9f0a" } as const;
 
 /** Missões do dia, Abismo infinito e sorteio de classes. */

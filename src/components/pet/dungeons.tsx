@@ -21,7 +21,7 @@ import { gearById } from "@/lib/items";
 import { MODES, weatherOf } from "@/lib/modes";
 const todayLocal = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
-const A = "#ffb21e", RED = "#ff453a", GREEN = "#30d158";
+const A = "#fafafa", RED = "#ff453a", GREEN = "#30d158";
 type D = { ready: boolean; stage: number; stats: Stats; hp: number; best: number; runsToday: number; skills?: string[] };
 
 function Bar({ v, max, color }: { v: number; max: number; color: string }) {
@@ -47,7 +47,7 @@ export function Dungeons({ d, pet, gear = [] }: { d: D; pet: { name: string; spe
         <p className="text-right text-[12px] text-white/55"><span className="text-[22px] font-bold" style={{ color: A }}>{p}</span> de poder<br />{left > 0 ? `${left} entrada(s) hoje` : "Volta amanhã"}</p>
       </div>
       {pending && !run && (
-        <div className="relative mt-3 flex items-center justify-between gap-3 rounded-[10px] border border-[#ffb21e55] bg-[#ffb21e14] p-3 text-[13px]">
+        <div className="relative mt-3 flex items-center justify-between gap-3 rounded-[10px] border border-[#fafafa55] bg-[#fafafa14] p-3 text-[13px]">
           <span>Ficou uma masmorra aberta (o app foi fechado no meio).</span>
           <button className="btn !min-h-9 text-xs" disabled={busy} onClick={() => start(async () => { await finishDungeon([]); setPending(false); router.refresh(); })}>Encerrar</button>
         </div>)}

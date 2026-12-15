@@ -7,7 +7,7 @@ import { ALL, FERAS, type BeastId } from "@/lib/bestiary";
 import { BEAST_ATTR, MAX_STARS, tameChance, tamedPct, type Tamed } from "@/lib/items";
 import { ATTRS } from "@/lib/game";
 
-const A = "#ffb21e";
+const A = "#fafafa";
 type Soldier = Tamed & { level: number };
 
 /** Exército de feras domadas: cada fera derrotada pode se levantar como sua aliada. */

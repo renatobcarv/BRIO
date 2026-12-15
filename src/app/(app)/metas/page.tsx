@@ -41,7 +41,7 @@ export default async function Page() {
   return (
     <div className="goals-page">
       <GoalGarden today={today} vigor={grassVigor(studyMin, activeDays)} studyH={studyMin / 60} activeDays={activeDays}
-        goals={list.map((g) => ({ id: g.id, title: g.title, pct: goalStats(g, today).pct, color: AREAS[g.area as AreaKey]?.color ?? "#ffb21e", area: String(g.area ?? "padrao"), deadline: g.deadline ?? null }))} />
+        goals={list.map((g) => ({ id: g.id, title: g.title, pct: goalStats(g, today).pct, color: AREAS[g.area as AreaKey]?.color ?? "#fafafa", area: String(g.area ?? "padrao"), deadline: g.deadline ?? null }))} />
       <Goals today={today} objectives={obj.data ?? []} goals={list} boxes={(boxes.data ?? []).map(({ id, name }) => ({ id, name }))} />
       <Verse area="metas" />
     </div>

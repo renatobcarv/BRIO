@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { getRanking } from "@/app/(app)/mascote-actions";
 
-const A = "#ffb21e", MEDAL = ["🥇", "🥈", "🥉"];
+const A = "#fafafa", MEDAL = ["🥇", "🥈", "🥉"];
 
 /** Ranking semanal: pontos = profundidade do Abismo ×100 + chefes ×30 + vitórias ×10. Zera toda segunda. */
 export function Ranking() {

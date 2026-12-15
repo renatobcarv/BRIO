@@ -321,7 +321,7 @@ export function Nutrition({ date, today, slots, items, doneSlots, foods, goals, 
   const off = items.filter((i) => isExtra(i.slot)).sort((a, b) => extraInfo(a.slot).time.localeCompare(extraInfo(b.slot).time));
   const offKcal = sum(off, "kcal");
 
-  const R = "#ffb21e";
+  const R = "#fafafa";
   const over = goals.kcal > 0 && remaining < 0;
   const energyColor = over ? "#ff998c" : "#a5ebae";
   const completed = slots.filter((slot) => doneSlots.includes(slot.key)).length;
@@ -330,9 +330,9 @@ export function Nutrition({ date, today, slots, items, doneSlots, foods, goals, 
   return (
     <div className="dash-auto" style={{ ["--accent" as string]: R }}>
       <nav className="span-all flex items-stretch gap-px mb-4 border border-white/[.08] rounded-[8px] overflow-hidden bg-white/[.08]" aria-label="Dia">
-        <Link className="grid place-items-center w-12 bg-[#080808] text-lg" href={`/dieta?sub=alimentacao&d=${addDays(date, -1)}`} aria-label="Dia anterior">‹</Link>
-        <div className="flex-1 bg-[#080808] px-3 py-2 text-center"><p className="label !text-[9px]">{isToday ? "Hoje" : weekdayShort[dow(date)]}</p><p className="num text-xl leading-tight">{date.split("-").reverse().slice(0, 2).join("/")}</p></div>
-        <Link className="grid place-items-center w-12 bg-[#080808] text-lg" href={`/dieta?sub=alimentacao&d=${addDays(date, 1)}`} aria-label="Próximo dia">›</Link>
+        <Link className="grid place-items-center w-12 bg-[#121214] text-lg" href={`/dieta?sub=alimentacao&d=${addDays(date, -1)}`} aria-label="Dia anterior">‹</Link>
+        <div className="flex-1 bg-[#121214] px-3 py-2 text-center"><p className="label !text-[9px]">{isToday ? "Hoje" : weekdayShort[dow(date)]}</p><p className="num text-xl leading-tight">{date.split("-").reverse().slice(0, 2).join("/")}</p></div>
+        <Link className="grid place-items-center w-12 bg-[#121214] text-lg" href={`/dieta?sub=alimentacao&d=${addDays(date, 1)}`} aria-label="Próximo dia">›</Link>
       </nav>
 
       <section className="hunt-card rise relative isolate overflow-hidden !border-[#84d6a645] bg-[#131a17] p-4 sm:p-5" aria-label="Resumo nutricional do dia">
@@ -487,7 +487,7 @@ function FoodSearch({ onPick }: { onPick: (x: { name: string; kcal: number; p: n
   }, [q]);
   const k = n(amount) / 100;
   if (sel) return (
-    <div className="border border-[#ffb21e55] p-3 rounded-[8px]">
+    <div className="border border-[#fafafa55] p-3 rounded-[8px]">
       <p className="font-semibold">{sel.name}{sel.brand ? <span className="text-white/50 font-normal"> · {sel.brand}</span> : null}</p>
       <p className="text-[11px] font-mono text-white/45 mt-0.5">por 100 {sel.unit}: {sel.kcal} kcal · P {sel.p} · C {sel.c} · G {sel.g} · {sel.source}</p>
       <div className="flex flex-wrap items-end gap-2 mt-3">

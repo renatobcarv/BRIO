@@ -4,7 +4,7 @@ import { getJournal, type Journal } from "@/app/(app)/mascote-actions";
 import { EVENTS, LORE, type EventKind } from "@/lib/combat";
 import { DUNGEONS } from "@/lib/dungeon";
 
-const A = "#ffb21e";
+const A = "#fafafa";
 
 /** Diário de descobertas: inscrições lidas por andar, eventos vividos e a história do explorador. */
 export function DiscoveryJournal({ best }: { best: number }) {
@@ -24,7 +24,7 @@ export function DiscoveryJournal({ best }: { best: number }) {
       </button>
       {open && (
         <div className="space-y-4 border-t border-white/10 p-3">
-          <div className="rounded-[10px] bg-[#ffb21e10] p-3">
+          <div className="rounded-[10px] bg-[#fafafa10] p-3">
             <p className="text-[10px] font-bold tracking-[.3em]" style={{ color: A }}>🧭 O EXPLORADOR</p>
             <p className="mt-1 text-[13px] leading-relaxed text-white/80">{story}</p>
           </div>

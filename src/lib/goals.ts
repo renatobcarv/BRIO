@@ -1,7 +1,7 @@
 import { diffDays } from "./date.ts";
 
 export const AREAS = {
-  espiritual: { label: "Espiritual", color: "#ffb21e" },
+  espiritual: { label: "Espiritual", color: "#fafafa" },
   financeira: { label: "Financeira", color: "#f5f5f7" },
   fisica: { label: "Física", color: "#30d158" },
   carreira: { label: "Carreira", color: "#f5f5f7" },

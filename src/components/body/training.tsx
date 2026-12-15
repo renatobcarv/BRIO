@@ -95,7 +95,7 @@ export function Training({ today, split, plan, workouts, program = null, program
       {(() => {
         const total = program ? weekDays.filter((w) => w.dp.list.length).length : planned, done = new Set(weekW.map((w) => w.date)).size;
         const prevStart = addDays(weekStart, -7), lastVol = workouts.filter((w) => w.date >= prevStart && w.date < weekStart).reduce((a, w) => a + volume(w.sets), 0);
-        const vol = weekW.reduce((a, w) => a + volume(w.sets), 0), R = "#ffb21e";
+        const vol = weekW.reduce((a, w) => a + volume(w.sets), 0), R = "#fafafa";
         const pos = program ? programPosition(program, today) : null, ph = program && pos ? program.phases[pos.phaseIndex] : null;
         return (<>
           <section className="span-all hunt-card rise relative overflow-hidden p-5">
@@ -120,7 +120,7 @@ export function Training({ today, split, plan, workouts, program = null, program
           </>);
       })()}
 
-      <nav aria-label="Ir para" className="span-all sticky top-14 md:top-0 z-20 -mx-4 px-4 py-2 mt-3 bg-[#050505]/90 backdrop-blur-xl md:static md:mx-0 md:px-0 md:bg-transparent">
+      <nav aria-label="Ir para" className="span-all sticky top-14 md:top-0 z-20 -mx-4 px-4 py-2 mt-3 bg-[#09090b]/90 backdrop-blur-xl md:static md:mx-0 md:px-0 md:bg-transparent">
         <div className="flex gap-1.5 overflow-x-auto">
           {[["tr-hoje", "Treino do dia"], ["tr-recordes", "Recordes"], ["tr-evolucao", "Evolução"], ["tr-frequencia", "Frequência"], ["tr-historico", "Histórico"]].map(([id, l]) => (
             <button key={id} className="chip shrink-0 !min-h-10" onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" })}>{l}</button>))}
@@ -150,12 +150,12 @@ export function Training({ today, split, plan, workouts, program = null, program
                   <button key={w.date} role="tab" onClick={() => setSelDate(w.date)} aria-selected={on} aria-label={`${weekdayShort[w.d]} ${Number(w.date.slice(8))}: ${w.status === "done" ? "feito" : w.status === "rest" ? "descanso" : w.title ?? w.label}`}
                     className={`press flex flex-col items-center pt-2 pb-2.5 rounded-[10px] transition-colors ${on ? "bg-[#f5f5f7] text-black" : "hover:bg-white/[.04]"}`}>
                     <span className={`text-[10.5px] uppercase tracking-wider ${on ? "text-black/60" : "text-white/45"}`}>{weekdayShort[w.d]}</span>
-                    <span className={`num text-[22px] leading-none mt-1 ${on ? "" : isToday ? "text-[#ffb21e]" : "text-white"}`}>{Number(w.date.slice(8))}</span>
+                    <span className={`num text-[22px] leading-none mt-1 ${on ? "" : isToday ? "text-[#fafafa]" : "text-white"}`}>{Number(w.date.slice(8))}</span>
                     <span className="h-1.5 mt-2 flex items-center">
                       {w.status === "done" ? <i className="h-1.5 w-1.5 rounded-full" style={{ background: on ? "#16a34a" : "#30d158" }} />
                         : w.status === "rest" ? <i className={`h-[2px] w-2.5 ${on ? "bg-black/30" : "bg-white/20"}`} />
                         : w.status === "missed" ? <i className="h-1.5 w-1.5 rounded-full border border-[#ff453a]" />
-                        : <i className="h-1.5 w-1.5 rounded-full" style={{ background: on ? "#ffb21e" : "rgba(255,178,30,.7)" }} />}
+                        : <i className="h-1.5 w-1.5 rounded-full" style={{ background: on ? "#fafafa" : "rgba(250,250,250,.7)" }} />}
                     </span>
                   </button>);
               })}
@@ -184,8 +184,8 @@ export function Training({ today, split, plan, workouts, program = null, program
   <a href="/bestiario" className="flex items-center gap-3 mt-3 max-w-sm rounded-[12px] bg-white/[.04] px-3 py-2 hover:bg-white/[.07]">
     <CreaturePortrait id={b.id} className="h-9 w-9 object-contain" />
     <span className="flex-1 min-w-0"><span className="block text-[12px] text-white/70 truncate">{b.angel ? `Virtude da semana: ${b.name}` : `Fera da semana: ${b.name}`}</span>
-      <span className="flex gap-0.5 mt-1">{Array.from({ length: planned }, (_, k) => <i key={k} className="h-1.5 flex-1 rounded-full" style={{ background: k < done ? "#ffb21e" : "rgba(255,255,255,.12)" }} />)}</span></span>
-    <span className="text-[11px] shrink-0" style={{ color: done ? "#ffb21e" : "rgba(255,255,255,.5)" }}>{done ? `abatido ${done}×` : "treine para abater"}</span>
+      <span className="flex gap-0.5 mt-1">{Array.from({ length: planned }, (_, k) => <i key={k} className="h-1.5 flex-1 rounded-full" style={{ background: k < done ? "#fafafa" : "rgba(255,255,255,.12)" }} />)}</span></span>
+    <span className="text-[11px] shrink-0" style={{ color: done ? "#fafafa" : "rgba(255,255,255,.5)" }}>{done ? `abatido ${done}×` : "treine para abater"}</span>
   </a>); })()}
                     </div>
                   </div>
@@ -205,7 +205,7 @@ export function Training({ today, split, plan, workouts, program = null, program
                                 <span className="flex-1 min-w-0">
                                   <span className="block text-[15px] font-semibold leading-snug">{x.name}</span>
                                   <span className="block text-[13px] text-white/55 mt-0.5">{timed ? `${x.reps} min` : `${x.sets} séries × ${x.reps} reps`}{!timed && kg ? ` · ${fmt(kg)} kg` : ""}{x.rpe ? ` · RPE ${fmt(x.rpe)}` : ""}</span>
-                                  {sg && !timed && <span className="block text-[11.5px] text-[#ffb21e] mt-0.5">Sugestão: {sg.reason}</span>}
+                                  {sg && !timed && <span className="block text-[11.5px] text-[#fafafa] mt-0.5">Sugestão: {sg.reason}</span>}
                                 </span>
                                 <span className="text-white/30 text-lg" aria-hidden>›</span>
                               </button>
@@ -242,14 +242,14 @@ export function Training({ today, split, plan, workouts, program = null, program
           const total = big.reduce((a, b) => a + (b.est || 0), 0);
           const others = plan.prs.filter((n) => bigRank(n) === 99);
           return (<>
-            <div className="rounded-[16px] p-4 border border-[#ffb21e44]" style={{ background: "radial-gradient(90% 120% at 50% 0%, rgba(255,178,30,.14), transparent 70%), #0b0b0c" }}>
-              <div className="flex items-baseline justify-between"><p className="text-[12px] uppercase tracking-[.25em] text-[#ffb21e] font-semibold">★ Os 3 grandes</p>
+            <div className="rounded-[16px] p-4 border border-[#fafafa44]" style={{ background: "radial-gradient(90% 120% at 50% 0%, rgba(250,250,250,.14), transparent 70%), #0b0b0c" }}>
+              <div className="flex items-baseline justify-between"><p className="text-[12px] uppercase tracking-[.25em] text-[#fafafa] font-semibold">★ Os 3 grandes</p>
                 <p className="text-[12px] text-white/55">Total <b className="text-[20px] text-white ml-1">{total ? `${fmt(total, 0)} kg` : "—"}</b></p></div>
               <div className="grid grid-cols-3 gap-2 mt-3">
                 {big.map((b) => (
-                  <button key={b.label} className="text-left rounded-[12px] bg-black/40 p-3 border border-white/[.06] hover:border-[#ffb21e66]" onClick={() => setExSel(b.ex)}>
+                  <button key={b.label} className="text-left rounded-[12px] bg-black/40 p-3 border border-white/[.06] hover:border-[#fafafa66]" onClick={() => setExSel(b.ex)}>
                     <p className="text-[12px] font-semibold text-white/80">{b.label}</p>
-                    <p className="text-[28px] font-bold mt-1 leading-none" style={{ color: "#ffb21e" }}>{b.top ? fmt(b.top.kg) : "—"}<span className="text-[13px] text-white/40"> kg</span></p>
+                    <p className="text-[28px] font-bold mt-1 leading-none" style={{ color: "#fafafa" }}>{b.top ? fmt(b.top.kg) : "—"}<span className="text-[13px] text-white/40"> kg</span></p>
                     {b.top ? <p className="text-[11px] text-white/50 mt-1">{b.top.reps} reps · 1RM {fmt(b.est, 0)} kg</p> : <p className="text-[11px] text-white/40 mt-1">sem registro</p>}
                   </button>))}
               </div>
@@ -283,14 +283,14 @@ export function Training({ today, split, plan, workouts, program = null, program
               <>
                 <div className="grid grid-cols-3 gap-2 mt-4 text-center">
                   {[["Força estimada", `${fmt(last, 0)} kg`, "última sessão"], ["Melhor", `${fmt(best, 0)} kg`, "recorde"], ["Evolução", series.length > 1 ? `${diff >= 0 ? "+" : ""}${fmt(diff, 0)} kg` : "—", series.length > 1 ? `em ${series.length} sessões` : "1 sessão"]].map(([l, v, u]) => (
-                    <div key={l} className="rounded-[12px] bg-white/[.04] py-3"><p className="text-[11px] text-white/45">{l}</p><p className="text-[20px] font-bold" style={{ color: l === "Evolução" && diff < 0 ? "#ff453a" : "#ffb21e" }}>{v}</p><p className="text-[10.5px] text-white/40">{u}</p></div>))}
+                    <div key={l} className="rounded-[12px] bg-white/[.04] py-3"><p className="text-[11px] text-white/45">{l}</p><p className="text-[20px] font-bold" style={{ color: l === "Evolução" && diff < 0 ? "#ff453a" : "#fafafa" }}>{v}</p><p className="text-[10.5px] text-white/40">{u}</p></div>))}
                 </div>
                 {series.length > 1 ? (
                   <svg viewBox={`0 0 ${W} ${H + 18}`} className="w-full mt-4" role="img" aria-label={`Evolução da força estimada em ${exSel}`}>
                     {[0, 0.5, 1].map((t) => { const v = smin + (smax - smin) * t; return <g key={t}><line x1={P} x2={W - P} y1={sy(v)} y2={sy(v)} stroke="rgba(255,255,255,.06)" /><text x={W - P + 4} y={sy(v) + 4} fontSize="11" fill="#6b6b70">{fmt(v, 0)}</text></g>; })}
-                    <path d={`${series.map((x, i) => `${i ? "L" : "M"}${sx(i)},${sy(x[1])}`).join(" ")} L${sx(series.length - 1)},${H - P} L${sx(0)},${H - P} Z`} fill="#ffb21e" opacity=".08" />
-                    <path d={series.map((x, i) => `${i ? "L" : "M"}${sx(i)},${sy(x[1])}`).join(" ")} fill="none" stroke="#ffb21e" strokeWidth="2.5" strokeLinejoin="round" />
-                    {series.map((x, i) => <circle key={x[0]} cx={sx(i)} cy={sy(x[1])} r={x[1] === best ? 5 : 3.5} fill={x[1] === best ? "#ffb21e" : "#0b0b0c"} stroke="#ffb21e" strokeWidth="2"><title>{`${shortDate(x[0])}: ${fmt(x[1], 0)} kg`}</title></circle>)}
+                    <path d={`${series.map((x, i) => `${i ? "L" : "M"}${sx(i)},${sy(x[1])}`).join(" ")} L${sx(series.length - 1)},${H - P} L${sx(0)},${H - P} Z`} fill="#fafafa" opacity=".08" />
+                    <path d={series.map((x, i) => `${i ? "L" : "M"}${sx(i)},${sy(x[1])}`).join(" ")} fill="none" stroke="#fafafa" strokeWidth="2.5" strokeLinejoin="round" />
+                    {series.map((x, i) => <circle key={x[0]} cx={sx(i)} cy={sy(x[1])} r={x[1] === best ? 5 : 3.5} fill={x[1] === best ? "#fafafa" : "#0b0b0c"} stroke="#fafafa" strokeWidth="2"><title>{`${shortDate(x[0])}: ${fmt(x[1], 0)} kg`}</title></circle>)}
                     {[0, series.length - 1].map((i) => <text key={i} x={sx(i)} y={H + 12} fontSize="11" fill="#8e8e93" textAnchor={i ? "end" : "start"}>{shortDate(series[i][0])}</text>)}
                   </svg>
                 ) : <p className="text-[13px] text-white/55 mt-4 rounded-[12px] border border-dashed border-white/10 p-4 text-center">Uma sessão registrada. Faça este exercício de novo para ver a linha de evolução.</p>}
@@ -365,7 +365,7 @@ function PlanVsDone({ w }: { w: Workout }) {
         const p = planned.find((x) => x.name === name), done = w.sets.filter((s) => s.exercise === name);
         const target = p ? firstNum(p.reps) : 0, top = done.reduce((a, s) => Math.max(a, Number(s.kg)), 0);
         const status = !p ? "extra" : done.length === 0 ? "não feito" : done.length < p.sets ? "parcial" : "completo";
-        const color = status === "completo" ? G : status === "parcial" ? "#ffb21e" : status === "extra" ? "#f5f5f7" : "#ff453a";
+        const color = status === "completo" ? G : status === "parcial" ? "#fafafa" : status === "extra" ? "#f5f5f7" : "#ff453a";
         const rpes = done.filter((s) => s.rpe).map((s) => Number(s.rpe));
         const timed = isTimed(name, p?.muscle);
         return (

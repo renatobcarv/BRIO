@@ -80,10 +80,10 @@ export function computeEvents(g: EvInput): GameEvent[] {
     // GENESIS: primeira semana do ciclo
     if (wins[0]) {
       const s = wins[0].start, e = add(s, 6), planned = plannedPerWeek(wins[0].days), done = inWin(s, e).length;
-      push({ id: `${p.id}:genesis`, type: "genesis", title: "GENESIS", tagline: "O primeiro passo de um novo ciclo.", color: "#ffb21e", start: s, end: e, program: p.name,
+      push({ id: `${p.id}:genesis`, type: "genesis", title: "GENESIS", tagline: "O primeiro passo de um novo ciclo.", color: "#fafafa", start: s, end: e, program: p.name,
         objectives: [{ label: "Cumprir as missões da primeira semana", value: done, target: Math.max(1, planned), done: done >= Math.max(1, planned) }],
         rewardXp: 200, boost: "+200 XP ao vencer", bonusXp: [],
-        glory: glory("first_blood", "FIRST BLOOD", "Primeiro sangue", "Começou o ciclo cumprindo cada missão da primeira semana.", "bolt", "#ffb21e"),
+        glory: glory("first_blood", "FIRST BLOOD", "Primeiro sangue", "Começou o ciclo cumprindo cada missão da primeira semana.", "bolt", "#fafafa"),
         scar: scar("false_start", "FALSE START", "Largada queimada", "O ciclo começou, mas a primeira semana ficou incompleta.") });
     }
     // HELL WEEK + WAR RATIONS: primeira semana de cada intensificação
@@ -101,7 +101,7 @@ export function computeEvents(g: EvInput): GameEvent[] {
         rewardXp: 500, boost: "XP de Força ×2 durante a semana · +500 ao vencer",
         bonusXp: ws.map((w) => ({ date: w.date, xp: Math.min(300, Math.round(vol(w) / 100)), label: "Hell Week · Força ×2" })).filter((b) => b.xp > 0),
         retro: { sessions: ws.length, volume: Math.round(ws.reduce((a, w) => a + vol(w), 0)), rpeShare: Math.round(rpeShare * 100) },
-        glory: glory("hellforged", "HELLFORGED", "Forjado no inferno", "Atravessou a Hell Week cumprindo tudo, com técnica e sem atalhos.", "flame", "#ffb21e"),
+        glory: glory("hellforged", "HELLFORGED", "Forjado no inferno", "Atravessou a Hell Week cumprindo tudo, com técnica e sem atalhos.", "flame", "#fafafa"),
         scar: scar("scarred", "SCARRED", "Cicatriz", "Entrou no fogo e não terminou. A cicatriz é lembrete, não sentença.") });
       const days = Array.from({ length: 7 }, (_, i) => add(s, i));
       const hit = days.filter((d) => g.proteinGoal > 0 && g.meals.filter((m) => m.date === d).reduce((a, m) => a + m.protein, 0) >= g.proteinGoal).length;

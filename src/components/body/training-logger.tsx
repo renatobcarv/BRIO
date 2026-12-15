@@ -36,7 +36,7 @@ export function RestTimer({ until, onDone, onAdd }: { until: number; onDone: () 
   return (
     <div className="fixed left-3 right-3 md:left-auto md:right-6 md:w-80 bottom-[calc(6.25rem+env(safe-area-inset-bottom))] md:bottom-6 z-40 sheet-up">
       <div className="rounded-[8px] border border-white/10 bg-[#111113]/95 backdrop-blur-xl p-3 flex items-center gap-3 shadow-2xl">
-        <div className="flex-1"><p className="label">{left ? "Descanso" : "Bora!"}</p><p className="num text-3xl" style={{ color: left ? G : "#ffb21e" }}>{mmss(left)}</p></div>
+        <div className="flex-1"><p className="label">{left ? "Descanso" : "Bora!"}</p><p className="num text-3xl" style={{ color: left ? G : "#fafafa" }}>{mmss(left)}</p></div>
         <button className="btn !px-3" onClick={() => onAdd(15)}>+15s</button>
         <button className="btn" onClick={onDone}>Pular</button>
       </div>
@@ -114,7 +114,7 @@ export function Logger({ s, setS, workouts, onSaved, split, plan, program }: {
                     {e.target ? `${e.target.sets}×${e.target.reps}${e.target.kg != null ? ` @ ${fmt(e.target.kg)} kg` : ""}${e.target.rpe ? ` · RPE ${fmt(e.target.rpe)}` : ""}${e.target.rir != null ? ` · RIR ${e.target.rir}` : ""}${e.target.rest ? ` · ${mmss(e.target.rest)}` : ""}` : "extra"}
                     {last && ` · última (${shortDate(last.date)}): ${last.sets.map((x) => `${fmt(Number(x.kg))}×${x.reps}`).join(", ")}`}
                   </p>
-                  {e.loadNote && <p className="text-[11px] mt-0.5" style={{ color: "#ffb21e" }}>{e.loadNote}</p>}
+                  {e.loadNote && <p className="text-[11px] mt-0.5" style={{ color: "#fafafa" }}>{e.loadNote}</p>}
                 </div>
                 <button className="btn !min-h-9 !px-3 text-[12px]" onClick={() => setSwap(ei)}>Trocar</button>
                 <button className="btn !min-h-9 !px-3 text-muted" aria-label={`Remover ${e.name}`} onClick={() => set({ exercises: s.exercises.filter((_, i) => i !== ei) })}>✕</button>
@@ -127,7 +127,7 @@ export function Logger({ s, setS, workouts, onSaved, split, plan, program }: {
               <div className="grid grid-cols-[1.5rem_1fr_1fr_3.25rem_2.75rem] gap-2 items-center mt-3 label"><span>#</span><span>kg</span><span>reps</span><span>RPE</span><span /></div>
               {e.sets.map((x, si) => (
                 <div key={si} className="grid grid-cols-[1.5rem_1fr_1fr_3.25rem_2.75rem] gap-2 items-center mt-1.5">
-                  <span className="num text-muted" title={x.warm ? "Aquecimento" : undefined} style={x.warm ? { color: "#ffb21e" } : undefined}>{x.warm ? "A" : si + 1 - e.sets.filter((y) => y.warm).length}</span>
+                  <span className="num text-muted" title={x.warm ? "Aquecimento" : undefined} style={x.warm ? { color: "#fafafa" } : undefined}>{x.warm ? "A" : si + 1 - e.sets.filter((y) => y.warm).length}</span>
                   {isTimed(e.name, e.target && "muscle" in e.target ? String((e.target as { muscle?: string }).muscle) : undefined)
                     ? <input className="field !min-h-11 text-center num" inputMode="decimal" placeholder="km" value={x.kg === "0" ? "" : x.kg} onChange={(ev) => updSet(ei, si, { kg: ev.target.value })} aria-label="Distância em km (opcional)" />
                     : <input className="field !min-h-11 text-center num" inputMode="decimal" value={x.kg} onChange={(ev) => updSet(ei, si, { kg: ev.target.value, auto: false })} aria-label={`Carga série ${si + 1}`} />}

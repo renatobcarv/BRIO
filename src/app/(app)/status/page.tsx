@@ -12,7 +12,7 @@ import { CorpoView } from "./corpo-view";
 import { MindView } from "./mind-view";
 
 export const dynamic = "force-dynamic";
-const A = "#ffb21e";
+const A = "#fafafa";
 const WD = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
 /** Perfil: quem você é no BRIO, tudo num lugar (nível, patente, semana, mascote, feras, itens, atributos e conquistas). */
@@ -59,7 +59,7 @@ export default async function Status({ searchParams }: { searchParams: Promise<{
       </div>
 
       </div>
-      <nav aria-label="Seções do perfil" className="perfil-tabs sticky top-0 z-20 -mx-4 px-4 py-2 mt-6 bg-[#050505]/90 backdrop-blur-xl">
+      <nav aria-label="Seções do perfil" className="perfil-tabs sticky top-0 z-20 -mx-4 px-4 py-2 mt-6 bg-[#09090b]/90 backdrop-blur-xl">
         <div className="max-w-xl mx-auto grid grid-cols-4 gap-1 p-1 rounded-[14px] bg-white/[.05]">
           {TABS.map(([k, l]) => <Link key={k} href={`/status?aba=${k}`} aria-current={tab === k ? "page" : undefined} className={`rounded-[11px] py-2.5 text-center text-[14px] font-semibold ${tab === k ? "bg-[#f5f5f7] text-black" : "text-white/65"}`}>{l}</Link>)}
         </div>

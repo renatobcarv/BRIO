@@ -58,10 +58,12 @@ Regras: mantenha os mesmos ids; a meta pode variar no máximo 25% da sugerida; p
   const user = JSON.stringify({ hoje: ctx.today, diaSemana: ctx.diaSemana, agora: ctx.agora, treinoPlanejadoHoje: ctx.treino ?? "descanso", proposito: p.purpose, identidade: p.identity, rotina: { acorda: p.wake, dorme: p.sleep, trabalho: [p.workStart, p.workEnd], minutosLivres: p.free },
     pontosFracos: p.weak, rank: ctx.rank, sequencia: ctx.streak, cumprimento7dias: ctx.rate, agendaHoje: ctx.agenda.slice(0, 12),
     missoes: base.map((m) => ({ id: m.id, tipo: m.kind, titulo: m.title, meta: m.target, unidade: m.unit, prazo: m.deadline, origem: m.source })) });
-  const r = await aiJSON<AiOut>(provider, sys, user, { type: "object", properties: { briefing: { type: "string" }, missions: { type: "array", items: { type: "object", properties: { id: { type: "string" }, title: { type: "string" }, detail: { type: "string" }, target: { type: "number" }, deadline: { type: "string" } }, required: ["id", "title", "detail", "target", "deadline"] } } }, required: ["briefing", "missions"] }, 1500).catch(() => null);
+  const r = await within(aiJSON<AiOut>(provider, sys, user, { type: "object", properties: { briefing: { type: "string" }, missions: { type: "array", items: { type: "object", properties: { id: { type: "string" }, title: { type: "string" }, detail: { type: "string" }, target: { type: "number" }, deadline: { type: "string" } }, required: ["id", "title", "detail", "target", "deadline"] } } }, required: ["briefing", "missions"] }, 1500), 18000);
   return r && !("error" in r) ? r : null;
 }
 
+/** Nunca deixa a IA ou o Google travarem a tela: passou do tempo, segue sem eles. */
+const within = <T,>(p: Promise<T>, ms: number): Promise<T | null> => Promise.race([p.catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), ms))]);
 const nowSP = () => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
 const DOW = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 
@@ -74,7 +76,8 @@ async function contextToday(sb: SupabaseClient, s: Settings, today: string) {
     try {
       const gc = await sb.from("google_calendar").select("refresh_token,calendar_id").maybeSingle();
       if (gc.data) {
-        const { events } = await listAll(await accessToken(gc.data.refresh_token as string), gc.data.calendar_id as string, today, today);
+        const got = await within((async () => listAll(await accessToken(gc.data!.refresh_token as string), gc.data!.calendar_id as string, today, today))(), 6000);
+        const events = got?.events ?? [];
         for (const g of events) if (!g.fromBrio && !g.cancelled && g.date === today && !items.some((x) => x.title === g.title && x.t === (g.start_time ?? "").slice(0, 5)))
           items.push({ t: (g.start_time ?? "").slice(0, 5), e: g.end_time?.slice(0, 5) ?? null, title: g.title });
       }
@@ -98,7 +101,7 @@ Com base nos dados, escreva de 1 a 4 avisos curtos (até 160 caracteres cada), d
 Considere a hora atual: nunca sugira horário que já passou. Considere a agenda do dia (trabalho e compromissos ocupam o tempo; sugira as janelas livres). Treino: se hoje é descanso no plano, não cobre treino de hoje; se é dia de treino e ainda não treinou, diga qual treino é. Ligue ao propósito da pessoa quando fizer sentido. Use o href da área correspondente. Sem emojis, sem símbolos religiosos, signos ou superstição.`;
   const user = JSON.stringify({ agora: ctx.hora, diaSemana: ctx.diaSemana, agendaHoje: ctx.agenda.slice(0, 15), treinoPlanejadoHoje: ctx.treino ?? "descanso", jaTreinouHoje: ctx.treinou, proposito: p.purpose, pontosFracos: p.weak, missoesHoje: { feitas: ctx.feitas, total: ctx.total, pendentes: ctx.pendentes }, cumprimento7dias: ctx.rate, sequencia: ctx.streak,
     areas: g.map((x) => ({ area: x.area, acao: x.what, diasParado: x.idle ?? "14+", href: x.href })) });
-  const r = await aiJSON<VigiaOut>("gemini", sys, user, { type: "object", properties: { notes: { type: "array", items: { type: "object", properties: { area: { type: "string" }, level: { type: "string", enum: ["cobranca", "alerta", "elogio"] }, text: { type: "string" }, href: { type: "string" } }, required: ["area", "level", "text", "href"] } } }, required: ["notes"] }, 800).catch(() => null);
+  const r = await within(aiJSON<VigiaOut>("gemini", sys, user, { type: "object", properties: { notes: { type: "array", items: { type: "object", properties: { area: { type: "string" }, level: { type: "string", enum: ["cobranca", "alerta", "elogio"] }, text: { type: "string" }, href: { type: "string" } }, required: ["area", "level", "text", "href"] } } }, required: ["notes"] }, 800), 12000);
   if (!r || "error" in r || !Array.isArray(r.notes) || !r.notes.length) return null;
   const hrefs = new Set([...g.map((x) => x.href), "/sistema", "/agenda"]);
   return r.notes.slice(0, 4).map((n) => ({ area: String(n.area).slice(0, 20), level: (["cobranca", "alerta", "elogio"].includes(n.level) ? n.level : "alerta") as Note["level"], text: String(n.text).slice(0, 200), href: hrefs.has(n.href) ? n.href : "/sistema" }));

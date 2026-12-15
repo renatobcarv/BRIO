@@ -7,7 +7,7 @@ import { useXp } from "@/components/game/xp";
 import { Sheet } from "@/components/kit";
 import { DEFAULT_QUEST, PENALTY_XP, QUEST_XP, questToday, type QuestItem, type QuestPrefs } from "@/lib/quest";
 
-const A = "#ffb21e";
+const A = "#fafafa";
 export const RED = "#ff453a";
 const spring = { type: "spring", stiffness: 300, damping: 28 } as const;
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace(".", ","));
@@ -80,7 +80,7 @@ export function QuestSection({ today, data, color }: { today: string; data: Ques
       </div>
       <ul className="grid gap-px bg-white/[.06] border border-white/[.06]">
         {t.items.map((it) => (
-          <li key={it.key} className="relative bg-[#080808] px-3 py-2 overflow-hidden">
+          <li key={it.key} className="relative bg-[#121214] px-3 py-2 overflow-hidden">
             <motion.span aria-hidden className="absolute inset-y-0 left-0" style={{ background: `${c}1a` }} initial={false} animate={{ width: `${it.pct * 100}%` }} transition={spring} />
             <div className="relative flex items-center gap-3 min-h-[38px]">
               <span className="grid h-6 w-6 shrink-0 place-items-center border" style={{ borderColor: it.done ? c : "rgba(255,255,255,.25)", background: it.done ? c : "transparent" }}>

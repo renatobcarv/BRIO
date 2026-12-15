@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import { saveMindSession } from "@/app/(app)/status/mind-actions";
 import { DOMAINS, ability, correctMemory, domainIndex, indexOf, make, mindXp, nextLevel, type Cell, type Domain } from "@/lib/mind";
 
-const A = "#ffb21e";
+const A = "#fafafa";
 type Session = { date: string; kind: "teste" | "treino"; score: number | null; domains: Partial<Record<Domain, number | null>> };
 type Ans = { domain: Domain; d: number; ok: boolean };
 const KEYS = Object.keys(DOMAINS) as Domain[];

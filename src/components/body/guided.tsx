@@ -13,7 +13,7 @@ import { MESTRE } from "@/lib/personas";
 import { briefing, reactSet, restLine, verdict, RPE_HINT } from "@/lib/mestre";
 import { waveOf } from "@/lib/master";
 
-const G = "#ffb21e";
+const G = "#fafafa";
 
 function Rest({ total, onDone }: { total: number; onDone: () => void }) {
   const [left, setLeft] = useState(total);
@@ -29,8 +29,8 @@ function Rest({ total, onDone }: { total: number; onDone: () => void }) {
       <div className="relative h-[180px] w-[180px] grid place-items-center">
         <svg width="180" height="180" className="-rotate-90 absolute" aria-hidden>
           <circle cx="90" cy="90" r={r} fill="none" stroke="rgba(255,255,255,.08)" strokeWidth="10" />
-          <circle cx="90" cy="90" r={r} fill="none" stroke={left ? G : "#ffb21e"} strokeWidth="10" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - p)}
-            style={{ transition: "stroke-dashoffset .25s linear", filter: `drop-shadow(0 0 10px ${left ? G : "#ffb21e"})` }} />
+          <circle cx="90" cy="90" r={r} fill="none" stroke={left ? G : "#fafafa"} strokeWidth="10" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - p)}
+            style={{ transition: "stroke-dashoffset .25s linear", filter: `drop-shadow(0 0 10px ${left ? G : "#fafafa"})` }} />
         </svg>
         <div className="text-center"><p className="text-xs text-muted">{left ? "Descanso" : "Bora!"}</p><p className="num text-5xl">{mmss(left)}</p></div>
       </div>
@@ -136,7 +136,7 @@ export function GuidedLogger({ s, setS, workouts, onSaved }: { s: Session; setS:
         <div className="rounded-[8px] bg-[#141416] p-3"><p className="num text-2xl"><CountUp value={finished.vol / 1000} format={(v) => v.toFixed(1).replace(".", ",")} /> t</p><p className="text-xs text-muted">volume</p></div>
         <div className="rounded-[8px] bg-[#141416] p-3"><p className="num text-2xl"><CountUp value={finished.min} /></p><p className="text-xs text-muted">minutos</p></div>
       </div>
-      {finished.prs.length > 0 && <p className="mt-4 rounded-[8px] p-3 text-sm font-semibold" style={{ background: "#ffb21e22", color: "#ffb21e", boxShadow: "0 0 24px -8px #ffb21e" }}>🏆 Recorde em {finished.prs.join(", ")}</p>}
+      {finished.prs.length > 0 && <p className="mt-4 rounded-[8px] p-3 text-sm font-semibold" style={{ background: "#fafafa22", color: "#fafafa", boxShadow: "0 0 24px -8px #fafafa" }}>🏆 Recorde em {finished.prs.join(", ")}</p>}
       <p className="mt-5"><span className="num text-5xl text-glow" style={{ color: G, ["--glow" as string]: G } as React.CSSProperties}>+<CountUp value={finished.xp} /></span> <span className="text-muted">XP de Força</span></p>
       <button className="btn btn-accent w-full mt-6 !min-h-12" onClick={() => { onSaved(); }}>Continuar</button>
     </div>
@@ -146,16 +146,16 @@ export function GuidedLogger({ s, setS, workouts, onSaved }: { s: Session; setS:
   return (
     <div>
       <div ref={top} className="flex items-center justify-between mb-3 scroll-mt-24">
-        <span className="flex items-center gap-2 text-xs text-muted"><span className="h-2 w-2 rounded-full war-pulse" style={{ background: "#ffb21e" }} />EM COMBATE</span>
+        <span className="flex items-center gap-2 text-xs text-muted"><span className="h-2 w-2 rounded-full war-pulse" style={{ background: "#fafafa" }} />EM COMBATE</span>
         <span className="num text-2xl tabular-nums" aria-label="Tempo de treino">{s.startedAt ? `${Math.floor(clock / 3600000) ? Math.floor(clock / 3600000) + ":" : ""}${String(Math.floor(clock / 60000) % 60).padStart(2, "0")}:${String(Math.floor(clock / 1000) % 60).padStart(2, "0")}` : "00:00"}</span>
       </div>
       <div className="flex gap-1 mb-4" aria-label={`${doneSets} de ${totalSets} séries`}>
         {s.exercises.flatMap((e, i) => e.sets.map((x, j) => <i key={`${i}-${j}`} className="h-1.5 flex-1 rounded-full transition-all duration-500" style={{ background: x.done ? G : i === cur.e && j === cur.k ? "rgba(48,209,88,.4)" : "rgba(255,255,255,.08)", boxShadow: x.done ? `0 0 8px ${G}` : "none" }} />))}
       </div>
 
-      <div className="flex items-start gap-3 mb-4 rounded-[16px] p-3 border" style={{ borderColor: "#ffb21e44", background: "linear-gradient(120deg,#ffb21e14,transparent 70%)" }} aria-live="polite">
-        <span className="grid place-items-center h-9 w-9 shrink-0 rounded-full border font-display" style={{ borderColor: "#ffb21e", color: "#ffb21e" }}>M</span>
-        <p className="text-[14px] leading-snug"><span className="block text-[10px] uppercase tracking-[.2em] text-[#ffb21e]">{MESTRE.short}</span>{say}</p>
+      <div className="flex items-start gap-3 mb-4 rounded-[16px] p-3 border" style={{ borderColor: "#fafafa44", background: "linear-gradient(120deg,#fafafa14,transparent 70%)" }} aria-live="polite">
+        <span className="grid place-items-center h-9 w-9 shrink-0 rounded-full border font-display" style={{ borderColor: "#fafafa", color: "#fafafa" }}>M</span>
+        <p className="text-[14px] leading-snug"><span className="block text-[10px] uppercase tracking-[.2em] text-[#fafafa]">{MESTRE.short}</span>{say}</p>
       </div>
       {allDone ? (
         <div className="chat-in rounded-[18px] border p-6 text-center" style={{ borderColor: G + "66", background: `radial-gradient(80% 90% at 50% 0%, ${G}1f, transparent 70%)` }}>

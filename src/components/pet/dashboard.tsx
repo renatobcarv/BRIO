@@ -12,7 +12,7 @@ import { weatherOf } from "@/lib/modes";
 import { Art } from "./art";
 import { SkillArt } from "./skill-art";
 
-const A = "#ffb21e", GREEN = "#30d158", RED = "#ff453a";
+const A = "#fafafa", GREEN = "#30d158", RED = "#ff453a";
 export type DashHud = {
   name: string; species: string; stageIdx: number; stageName: string; nextName: string | null; progress: number; essence: number;
   hp: number; maxHp: number; power: number; gold: number; mood: { emoji: string; label: string; color: string; line: string } | null;
@@ -21,7 +21,7 @@ export type DashHud = {
 type Tab = { key: string; label: string; node: React.ReactNode; badge?: string };
 const AESTHETICS = [
   { key: "reino", label: "Do mascote" },
-  { key: "ambar", label: "Âmbar", color: "#ffb21e" },
+  { key: "ambar", label: "Âmbar", color: "#fafafa" },
   { key: "violeta", label: "Violeta", color: "#c4a7ff" },
   { key: "esmeralda", label: "Esmeralda", color: "#63dfab" },
 ] as const;

@@ -12,6 +12,7 @@ export function SectionHero({ hide = [] }: { hide?: string[] }) {
   const cur = members.find((m) => matches(path, m.href));
   // Telas com cabeçalho próprio (Perfil): o topo mostra só as pílulas, para não ter dois títulos.
   const own = path.startsWith("/status");
+  if (own) return null;
   return (
     <section className={`hh sh ${own ? "sh-min" : ""}`} aria-label={s.label}>
       <div className="hh-art" aria-hidden style={{ ["--art" as string]: `url('/hero/${s.key}.webp')` }} />

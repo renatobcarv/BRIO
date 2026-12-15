@@ -8,7 +8,7 @@ export const STAGES: PetStage[] = [
   { key: "jovem", name: "Jovem", from: 400, buffChance: 0.14, buffMax: 0.15, scale: 0.68, aura: "#ff4d3d" },
   { key: "cacador", name: "Caçador", from: 1500, buffChance: 0.2, buffMax: 0.2, scale: 0.8, aura: "#ff2800" },
   { key: "alfa", name: "Alfa", from: 4000, buffChance: 0.26, buffMax: 0.25, scale: 0.9, aura: "#dc0000" },
-  { key: "sombra", name: "Sombra", from: 9000, buffChance: 0.32, buffMax: 0.3, scale: 1, aura: "#ffb21e" },
+  { key: "sombra", name: "Sombra", from: 9000, buffChance: 0.32, buffMax: 0.3, scale: 1, aura: "#fafafa" },
   { key: "lenda", name: "Lenda", from: 20000, buffChance: 0.38, buffMax: 0.4, scale: 1.06, aura: "#ffffff" },
 ];
 export const stageOf = (essence: number) => [...STAGES].reverse().find((s) => essence >= s.from) ?? STAGES[0];
@@ -71,7 +71,7 @@ export function petState(petId: string, adopted: string, events: Ev[], today: st
 // ── Espécies e sorteio ──
 export type Rarity = "comum" | "incomum" | "raro" | "epico" | "lendario";
 export const RARITY: Record<Rarity, { label: string; color: string; weight: number }> = {
-  comum: { label: "Comum", color: "#a1a1a6", weight: 52 }, incomum: { label: "Incomum", color: "#5ac8fa", weight: 28 }, raro: { label: "Raro", color: "#ffb21e", weight: 13 },
+  comum: { label: "Comum", color: "#a1a1a6", weight: 52 }, incomum: { label: "Incomum", color: "#5ac8fa", weight: 28 }, raro: { label: "Raro", color: "#fafafa", weight: 13 },
   epico: { label: "Épico", color: "#ff2d55", weight: 5.5 }, lendario: { label: "Lendário", color: "#ff2800", weight: 1.5 },
 };
 export const SPECIES: { key: string; name: string; glyph: string; rarity: Rarity; trait: string; exclusive?: boolean; base?: string; tint?: string }[] = [

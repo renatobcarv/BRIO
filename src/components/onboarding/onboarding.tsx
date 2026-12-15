@@ -16,7 +16,7 @@ import { SPECIES, STAGES } from "@/lib/pet";
 import type { FinCategory, ModuleKey } from "@/lib/settings";
 import styles from "./onboarding.module.css";
 
-const A = "#ffb21e";
+const A = "#fafafa";
 type Mode = "rapido" | "avancado";
 type Step = "modo" | "areas" | "metas" | "pessoa" | "sonhos" | "treino" | "financas" | "mascote" | "resumo" | "tutorial";
 const CHAPTERS: Record<Step, { label: string; color: string; art: string }> = {

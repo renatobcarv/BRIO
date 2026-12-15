@@ -115,7 +115,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
   const brl0 = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 
   return (
-    <div className="dash-auto" style={{ ["--accent" as string]: "#ffb21e" }}>
+    <div className="dash-auto" style={{ ["--accent" as string]: "#fafafa" }}>
       <PageHeader eyebrow="Finanças" title="Dinheiro com propósito" icon={HI.coin} line="Dinheiro é ferramenta. Ordem antes de conforto." />
       <section className="span-all mb-5">
         <h2 className="text-[clamp(24px,4vw,34px)] font-semibold tracking-[-.03em] num">{brl0(inc - exp)} <span className="text-[15px] font-normal text-muted tracking-normal">de saldo em {monthLabel(month)}</span></h2>

@@ -10,7 +10,7 @@ import { DUNGEON_LOOT, GEAR, SETS, SLOTS, TIER, gearById, gearCombat, gearEffect
 import { GearArt } from "./gear-ui";
 import { Art } from "./art";
 
-const A = "#ffb21e";
+const A = "#fafafa";
 
 /** Mochila: itens de uso (levados para a masmorra) e tudo o que você já tem. */
 export function Backpack({ owned, gold, equipped }: { owned: Record<string, string>; gold: number; equipped: Record<string, { id: string } | null | undefined> }) {
@@ -32,7 +32,7 @@ export function Backpack({ owned, gold, equipped }: { owned: Record<string, stri
           <motion.div key={b.key} layout className="flex items-center gap-3 rounded-2xl border border-white/10 bg-[#0c0c0f] p-3">
             <span className="relative grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-white/[.05]">
               <Art src={`/mochila/${b.key}.webp`} className="h-12 w-12 object-contain" fallback={<span className="text-3xl">{b.icon}</span>} />
-              {n > 0 && <span className="absolute -right-1.5 -top-1.5 grid h-6 min-w-6 place-items-center rounded-full bg-[#ffb21e] px-1 text-[11px] font-bold text-black">{n}</span>}
+              {n > 0 && <span className="absolute -right-1.5 -top-1.5 grid h-6 min-w-6 place-items-center rounded-full bg-[#fafafa] px-1 text-[11px] font-bold text-black">{n}</span>}
             </span>
             <span className="min-w-0 flex-1"><b className="block text-[14px]">{b.name}</b><span className="block text-[11.5px] leading-snug text-white/55">{b.desc}</span><span className="text-[10.5px] text-white/35">Leva até {b.max} por entrada</span></span>
             <button disabled={pending || !can} className="btn btn-accent shrink-0 !min-h-9 !px-3 text-[12px] disabled:opacity-40"
@@ -47,8 +47,8 @@ export function Backpack({ owned, gold, equipped }: { owned: Record<string, stri
           <button key={k} role="tab" aria-selected={view === k} onClick={() => setView(k)} className={`flex-1 rounded-lg py-2 text-[12.5px] font-semibold ${view === k ? "bg-[#f5f5f7] text-black" : "text-white/65"}`}>{l}</button>))}
       </div>
       {view !== "conjuntos" && <div className="-mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1">
-        <button className={`shrink-0 rounded-full border px-3 py-1 text-[12px] ${slot === "todos" ? "border-[#ffb21e] bg-[#ffb21e] text-black" : "border-white/10 text-white/70"}`} onClick={() => setSlot("todos")}>Todos</button>
-        {SLOTS.map((sl) => <button key={sl.slot} className={`shrink-0 rounded-full border px-3 py-1 text-[12px] ${slot === sl.slot ? "border-[#ffb21e] bg-[#ffb21e] text-black" : "border-white/10 text-white/70"}`} onClick={() => setSlot(sl.slot)}>{sl.label}</button>)}
+        <button className={`shrink-0 rounded-full border px-3 py-1 text-[12px] ${slot === "todos" ? "border-[#fafafa] bg-[#fafafa] text-black" : "border-white/10 text-white/70"}`} onClick={() => setSlot("todos")}>Todos</button>
+        {SLOTS.map((sl) => <button key={sl.slot} className={`shrink-0 rounded-full border px-3 py-1 text-[12px] ${slot === sl.slot ? "border-[#fafafa] bg-[#fafafa] text-black" : "border-white/10 text-white/70"}`} onClick={() => setSlot(sl.slot)}>{sl.label}</button>)}
       </div>}
       {view === "meus" && (mine.length === 0 ? <p className="mt-3 text-[13px] text-white/50">Nada ainda. Vença chefes ou compre na Loja.</p> : (
         <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-7">
@@ -94,6 +94,6 @@ function Tile({ g, on, onClick }: { g: Gear; on: boolean; onClick: () => void })
       <GearArt item={g} size={52} />
       <span className="mt-1 line-clamp-1 text-[10.5px] text-white/70">{g.name}</span>
       <span className="text-[9.5px]" style={{ color: TIER[g.tier].color }}>{gearVariant(g).name}</span>
-      {on && <span className="absolute right-1 top-1 rounded bg-[#ffb21e] px-1 text-[9px] font-bold text-black">EQUIP.</span>}
+      {on && <span className="absolute right-1 top-1 rounded bg-[#fafafa] px-1 text-[9px] font-bold text-black">EQUIP.</span>}
     </button>);
 }

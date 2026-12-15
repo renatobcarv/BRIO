@@ -39,9 +39,9 @@ export function ChallengesView({ data, today, earned = [] }: { data: ChallengesP
     <div className="pb-8 min-w-0 overflow-x-clip">
       {/* Abertura */}
       <header className="relative -mx-4 -mt-8 md:mx-0 md:mt-0 md:rounded-[14px] overflow-hidden" style={{ minHeight: 300 }}>
-        <div className="absolute inset-0 bg-[radial-gradient(80%_70%_at_75%_10%,#3a2200,transparent_60%),linear-gradient(180deg,#111,#050505)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(80%_70%_at_75%_10%,#3a2200,transparent_60%),linear-gradient(180deg,#111,#09090b)]" />
         {hero && <motion.img src={hero} alt="" className="absolute inset-0 h-full w-full object-cover" initial={{ opacity: 0, scale: 1.08 }} animate={{ opacity: 0.85, scale: 1 }} transition={{ duration: 1.4, ease: EASE }} />}
-        <span aria-hidden className="absolute inset-0 bg-gradient-to-b from-black/10 via-black/30 to-[#050505]" />
+        <span aria-hidden className="absolute inset-0 bg-gradient-to-b from-black/10 via-black/30 to-[#09090b]" />
         <Film />
         <div className="relative flex min-h-[300px] flex-col justify-end px-5 pb-6 pt-16">
           <motion.p className="text-[10px] font-bold tracking-[.5em] text-white/55" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }}>DESAFIOS</motion.p>
@@ -103,7 +103,7 @@ export function ChallengesView({ data, today, earned = [] }: { data: ChallengesP
                   <li key={k.id} className="w-[230px] shrink-0 rounded-[12px] border border-white/[.07] bg-white/[.02] p-3">
                     <p className="font-semibold text-[15px]">{k.name}</p>
                     <p className="text-[12px] text-white/50 mt-0.5 line-clamp-2">{k.desc}</p>
-                    <p className="text-[11.5px] mt-2" style={{ color: "#ffb21e" }}>{k.ids.map((id) => def(id)?.name).join(" · ")}</p>
+                    <p className="text-[11.5px] mt-2" style={{ color: "#fafafa" }}>{k.ids.map((id) => def(id)?.name).join(" · ")}</p>
                     <button className="mt-3 w-full min-h-10 rounded-[8px] bg-white text-[12.5px] font-semibold text-black disabled:opacity-40" disabled={pending}
                       onClick={() => start(async () => { const e = await startKit(k.id, dur, remind); if (e) setKitMsg(e); else { setKitMsg(""); setTab("ativos"); } })}>Começar kit · {dur} dias</button>
                   </li>))}
@@ -247,7 +247,7 @@ function Trailer({ c, level, initial, best, isActive, full, pending, onClose, on
   const t = tierOf(days), color = CATS[c.cat].color;
   if (!mounted) return null;
   return createPortal(
-    <motion.div role="dialog" aria-modal aria-label={c.name} className="fixed inset-0 z-[80] overflow-y-auto bg-[#050505]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+    <motion.div role="dialog" aria-modal aria-label={c.name} className="fixed inset-0 z-[80] overflow-y-auto bg-[#09090b]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
       <motion.div layoutId={`poster-${c.id}`} className="relative h-[62vh] min-h-[380px] overflow-hidden" transition={spring}>
         <PosterArt id={c.id} cat={c.cat} />
         <Film />
@@ -313,7 +313,7 @@ function FullSheet({ title, onClose, children }: { title: string; onClose: () =>
   useEffect(() => { setMounted(true); const k = (e: KeyboardEvent) => e.key === "Escape" && onClose(); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [onClose]);
   if (!mounted) return null;
   return createPortal(
-    <motion.div role="dialog" aria-modal aria-label={title} className="fixed inset-0 z-[80] overflow-y-auto bg-[#050505]" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 30 }} transition={spring}>
+    <motion.div role="dialog" aria-modal aria-label={title} className="fixed inset-0 z-[80] overflow-y-auto bg-[#09090b]" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 30 }} transition={spring}>
       <div className="mx-auto max-w-xl px-5 pt-[calc(env(safe-area-inset-top)+16px)] pb-[calc(env(safe-area-inset-bottom)+28px)]">
         <div className="flex items-center justify-between"><p className="text-[10px] font-bold tracking-[.4em] text-[#bf8cff]">MEU DESAFIO</p><button onClick={onClose} aria-label="Fechar" className="grid h-10 w-10 place-items-center rounded-full bg-white/[.06]">✕</button></div>
         <h2 className="poster-title text-5xl mt-2 mb-6">{title}</h2>

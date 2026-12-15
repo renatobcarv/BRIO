@@ -107,13 +107,13 @@ export function Explore({ map, d, s, seed, species, stage, onEngage, onPick, onS
               {d.rooms[i].boss && <span className="absolute -top-2 text-[12px]">👑</span>}
             </motion.span>))}
           {choiceTiles.map((c) => (
-            <motion.span key={c.k} className="absolute grid place-items-center rounded-[6px] border" style={{ left: c.p.x * tile, top: c.p.y * tile, width: tile, height: tile, fontSize: tile * 0.6, borderColor: "#ffb21e", background: "#ffb21e22", boxShadow: "0 0 12px #ffb21e88" }}
+            <motion.span key={c.k} className="absolute grid place-items-center rounded-[6px] border" style={{ left: c.p.x * tile, top: c.p.y * tile, width: tile, height: tile, fontSize: tile * 0.6, borderColor: "#fafafa", background: "#fafafa22", boxShadow: "0 0 12px #fafafa88" }}
               initial={{ scale: 0 }} animate={{ scale: [1, 1.1, 1] }} transition={{ repeat: Infinity, duration: 1.4 }} title={CHOICES.find((x) => x.key === c.k)?.name}>
               {ICON[c.k]}
             </motion.span>))}
           {dust.map((p) => <motion.i key={p.id} className="pointer-events-none absolute rounded-full bg-[#c9b79c]" style={{ left: (p.p.x + 0.5) * tile - 4, top: (p.p.y + 0.8) * tile - 4, width: 8, height: 8 }} initial={{ opacity: 0.6, scale: 0.6 }} animate={{ opacity: 0, scale: 2.2, y: -6 }} transition={{ duration: 0.5 }} />)}
           <motion.span className="absolute z-10 grid place-items-center" animate={{ left: pos.x * tile, top: pos.y * tile }} transition={{ type: "tween", duration: 0.14 }} style={{ width: tile, height: tile }}>
-            <span className="absolute inset-[-120%] rounded-full" style={{ background: "radial-gradient(circle, #ffb21e22, transparent 60%)" }} />
+            <span className="absolute inset-[-120%] rounded-full" style={{ background: "radial-gradient(circle, #fafafa22, transparent 60%)" }} />
             <PetPortrait species={species} stage={STAGES[stage]} size={Math.round(tile * 1.15)} />
           </motion.span>
         </motion.div>

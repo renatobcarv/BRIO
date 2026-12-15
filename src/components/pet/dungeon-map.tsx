@@ -3,7 +3,7 @@ import { motion } from "motion/react";
 import { CHOICES, offers, type ChoiceKey } from "@/lib/combat";
 import type { Dungeon } from "@/lib/dungeon";
 
-const A = "#ffb21e";
+const A = "#fafafa";
 const ICON: Record<ChoiceKey, string> = Object.fromEntries(CHOICES.map((c) => [c.key, c.icon])) as Record<ChoiceKey, string>;
 
 /** Mapa da masmorra: salas de luta ligadas por encruzilhadas (sorteadas a cada entrada). O caminho feito brilha; o futuro fica na névoa. */

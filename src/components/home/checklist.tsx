@@ -20,11 +20,11 @@ import { questToday, type QuestPrefs } from "@/lib/quest";
 import { status } from "@/lib/challenges";
 import { AnimatePresence, motion } from "motion/react";
 
-const GOLD = "#ffb21e";
+const GOLD = "#fafafa";
 
 /** Ícone e cor de cada missão pelo texto (funciona com missões personalizadas). */
 const MISSIONS: [RegExp, string, string][] = [
-  [/ora[cç][aã]o|estudo pessoal|devocional/i, "#ffb21e", "M3 6c3-1.5 6-1.5 9 0v13c-3-1.5-6-1.5-9 0zM21 6c-3-1.5-6-1.5-9 0v13c3-1.5 6-1.5 9 0z"],
+  [/ora[cç][aã]o|estudo pessoal|devocional/i, "#fafafa", "M3 6c3-1.5 6-1.5 9 0v13c-3-1.5-6-1.5-9 0zM21 6c-3-1.5-6-1.5-9 0v13c3-1.5 6-1.5 9 0z"],
   [/b[ií]blia|leitura|livro/i, "#ffcc66", "M4 5a2 2 0 0 1 2-2h6v17H6a2 2 0 0 0-2 2zM20 5a2 2 0 0 0-2-2h-6v17h6a2 2 0 0 1 2 2z"],
   [/faculdade|aula|curso|estud/i, "#ff9f0a", "M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5"],
   [/treino|cardio|academia|corrida/i, "#30d158", "M4 9v6M8 6v12M16 6v12M20 9v6M8 12h8"],
@@ -108,7 +108,7 @@ export function Checklist({ date, items, done, streak = 0, best = 0, agenda = []
   const T = run >= 60 ? { n: "RUBI", a: "#ffd60a", heat: 5 }
     : run >= 30 ? { n: "FOGO DE GUERRA", a: "#ffd60a", heat: 5 }
     : run >= 14 ? { n: "INFERNO", a: "#ff9f0a", heat: 4 }
-    : run >= 7 ? { n: "FOGUEIRA", a: "#ffb21e", heat: 3 }
+    : run >= 7 ? { n: "FOGUEIRA", a: "#fafafa", heat: 3 }
     : run >= 3 ? { n: "CHAMA", a: "#ffcc66", heat: 2 }
     : run >= 1 ? { n: "AURORA", a: "#ffd28a", heat: 1 }
     : { n: "LUZ", a: "#f5f5f7", heat: 0 };
@@ -198,7 +198,7 @@ export function Checklist({ date, items, done, streak = 0, best = 0, agenda = []
           {ordered.map((it) => {
             const on = opt.has(it.key), m = missionStyle(it.label), main = it === primary;
             return (
-              <li key={it.key} className="bg-[#080808]">
+              <li key={it.key} className="bg-[#121214]">
                 <button onClick={() => toggle(it.key)} aria-pressed={on}
                   className={`press w-full flex items-center gap-3 text-left px-3 min-h-[54px] py-2 transition-colors ${popped === it.key ? "sys-hit" : ""}`}
                   style={{ background: on ? `linear-gradient(90deg, ${SYS}1f, transparent 70%)` : undefined }}>
@@ -210,7 +210,7 @@ export function Checklist({ date, items, done, streak = 0, best = 0, agenda = []
                     {main && <span className="label !text-[9px] block" style={{ color: on ? undefined : SYS }}>Principal</span>}
                     <span className={`block text-[14px] leading-snug ${on ? "text-[#6b6b70] line-through decoration-1" : "text-[#f5f5f7]"}`}>{it.label}</span>
                   </span>
-                  <span className="font-mono text-[11px] shrink-0 tabular-nums" style={{ color: on ? "#ffb21e" : "#6b6b70" }}>{on ? "+10" : "10"} XP</span>
+                  <span className="font-mono text-[11px] shrink-0 tabular-nums" style={{ color: on ? "#fafafa" : "#6b6b70" }}>{on ? "+10" : "10"} XP</span>
                 </button>
               </li>
             );
@@ -256,7 +256,7 @@ export function Checklist({ date, items, done, streak = 0, best = 0, agenda = []
             </form>
           </li>
                 </ul>
-                {agErr && <p className="text-[12px] mt-1.5" style={{ color: "#ffb21e" }}>{agErr}</p>}
+                {agErr && <p className="text-[12px] mt-1.5" style={{ color: "#fafafa" }}>{agErr}</p>}
               </div>
             )}
           </motion.div>
@@ -264,7 +264,7 @@ export function Checklist({ date, items, done, streak = 0, best = 0, agenda = []
 
         <div className="flex items-start justify-between gap-3 mt-4 text-[12px]">
           <p className="text-white/60 leading-snug">{full ? `${streak} ${streak === 1 ? "dia" : "dias"} 100% seguidos · recorde ${best}` : `Hábitos incompletos à meia-noite zeram a sequência de ${streak} ${streak === 1 ? "dia" : "dias"}.`}</p>
-          {!full && <p className="font-mono shrink-0" style={{ color: "#ffb21e" }}>+{(items.length - doneCount) * 10 + 50} XP</p>}
+          {!full && <p className="font-mono shrink-0" style={{ color: "#fafafa" }}>+{(items.length - doneCount) * 10 + 50} XP</p>}
         </div>
       </div>
       <Sheet open={editing} onClose={() => setEditing(false)} title="Editar hábitos do dia"><Editor items={items} onClose={() => setEditing(false)} /></Sheet>

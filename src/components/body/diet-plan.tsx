@@ -9,7 +9,7 @@ import { HI, Ico } from "@/components/hunt-icons";
 import { Sheet } from "@/components/kit";
 import { useXp } from "@/components/game/xp";
 
-const R = "#ffb21e", A = "#ffb21e";
+const R = "#fafafa", A = "#fafafa";
 const COMMON_SUPS = ["Whey protein", "Creatina", "Multivitamínico", "Ômega 3", "Vitamina D", "Magnésio", "Cafeína", "Colágeno"];
 
 /** Card do plano alimentar no topo da Dieta: sem plano → definir; com plano → seguir o dia. */
@@ -21,7 +21,7 @@ export function DietPlanCard({ plan, ready, date, doneSlots, intakes, phase }: {
   const [err, setErr] = useState<string | null>(null);
   const [taken, setTaken] = useState(new Set(intakes.map((x) => `${x.kind}|${x.name}`)));
 
-  if (!ready) return <section className="hunt-card p-5 mb-4 span-all text-sm">Rode a migração <code className="text-[#ffb21e]">20261124000000_plano_dieta.sql</code> no Supabase para ativar o plano alimentar.</section>;
+  if (!ready) return <section className="hunt-card p-5 mb-4 span-all text-sm">Rode a migração <code className="text-[#fafafa]">20261124000000_plano_dieta.sql</code> no Supabase para ativar o plano alimentar.</section>;
   if (!plan) return (
     <section className="hunt-card relative isolate mb-4 overflow-hidden p-5 text-left span-all sm:p-7">
       <Image src="/cards/dieta/diario.webp" fill alt="" unoptimized className="-z-20 object-cover object-right sm:object-[right_45%]" />
@@ -45,7 +45,7 @@ export function DietPlanCard({ plan, ready, date, doneSlots, intakes, phase }: {
 
   return (
     <section className="hunt-card relative p-5 lg:p-6 mb-4 span-all">
-      <span aria-hidden className="absolute left-0 top-0 bottom-0 w-[2px] bg-[#ffb21e]" style={{ boxShadow: "0 0 18px #ffb21e" }} />
+      <span aria-hidden className="absolute left-0 top-0 bottom-0 w-[2px] bg-[#fafafa]" style={{ boxShadow: "0 0 18px #fafafa" }} />
       <div className="flex flex-wrap items-start gap-3">
         <div className="flex-1 min-w-0">
           <p className="label flex items-center gap-1.5"><Ico d={HI.list} size={13} />Plano do dia · {GOALS[plan.goal].label}</p>
@@ -69,7 +69,7 @@ export function DietPlanCard({ plan, ready, date, doneSlots, intakes, phase }: {
                 <p className="mt-1 text-xs text-white/75">{m.time ? `${m.time} · ` : ""}{kc} kcal · {pr} g proteína</p>
               </div>
             </div>
-            <ul className="mt-2 grid gap-0.5">{m.items.map((x, i) => <li key={i} className="text-[13px] text-white/70 flex gap-2"><span className="text-[#ffb21e]">▪</span><span className="flex-1">{x.name}{x.qty ? <span className="text-white/40"> · {x.qty}</span> : null}</span></li>)}</ul>
+            <ul className="mt-2 grid gap-0.5">{m.items.map((x, i) => <li key={i} className="text-[13px] text-white/70 flex gap-2"><span className="text-[#fafafa]">▪</span><span className="flex-1">{x.name}{x.qty ? <span className="text-white/40"> · {x.qty}</span> : null}</span></li>)}</ul>
             {on ? <p className="text-[12px] mt-3" style={{ color: "#30d158" }}>✓ Feita</p>
               : <button className="btn btn-accent w-full mt-3 !min-h-10" disabled={pending} onClick={() => start(async () => { const e = await eatPlannedMeal(date, m.key); if (e) setErr(e); else { gain(10, `${m.label} no plano`, R); router.refresh(); } })}>Comi o planejado</button>}
           </li>); })}
@@ -79,7 +79,7 @@ export function DietPlanCard({ plan, ready, date, doneSlots, intakes, phase }: {
         <p className="label !text-[9px] mt-5 mb-2">Suplementos e remédios de hoje</p>
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
           {checks.map((s) => { const on = taken.has(`${s.kind}|${s.name}`); return (
-            <button key={s.kind + s.name} onClick={() => toggle(s.kind, s.name)} aria-pressed={on} className={`flex items-center gap-3 text-left border px-3 py-2.5 rounded-[6px] ${on ? "border-[#30d15866] bg-[#30d15810]" : "border-white/10 bg-[#080808]"}`}>
+            <button key={s.kind + s.name} onClick={() => toggle(s.kind, s.name)} aria-pressed={on} className={`flex items-center gap-3 text-left border px-3 py-2.5 rounded-[6px] ${on ? "border-[#30d15866] bg-[#30d15810]" : "border-white/10 bg-[#121214]"}`}>
               <span className="h-5 w-5 grid place-items-center border shrink-0" style={{ borderColor: on ? "#30d158" : "rgba(255,255,255,.25)", background: on ? "#30d158" : "transparent" }}>{on && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="3" aria-hidden><path d="M5 12l5 5L20 7" /></svg>}</span>
               <span className="min-w-0"><span className="block text-[13.5px] truncate">{s.name}{s.dose ? <span className="text-white/45"> · {s.dose}</span> : null}</span><span className="block text-[10.5px] font-mono text-white/40">{s.kind === "remedio" ? "remédio" : "suplemento"}{s.time ? ` · ${s.time}` : ""}</span></span>
             </button>); })}
@@ -109,12 +109,12 @@ function DietQuiz({ open, onClose, onSaved, initial }: { open: boolean; onClose:
   const t = targets({ sex: d.sex, kg: d.kg, cm: d.cm, age: d.age, activity: d.activity, goal: d.goal });
   const set = (p: Partial<Draft>) => setD({ ...d, ...p });
   const STEPS = ["Objetivo", "Seu corpo", "Rotina", "Refeições", "Alimentos", "Suplementos", "Remédios", "Água"];
-  const opt = (on: boolean) => `text-left border px-3 py-3 rounded-[6px] ${on ? "border-[#ffb21e] bg-[#ffb21e12] text-white" : "border-white/10 bg-[#080808] text-white/75 hover:text-white"}`;
+  const opt = (on: boolean) => `text-left border px-3 py-3 rounded-[6px] ${on ? "border-[#fafafa] bg-[#fafafa12] text-white" : "border-white/10 bg-[#121214] text-white/75 hover:text-white"}`;
   const num = (k: "age" | "cm" | "kg", l: string, u: string) => <label className="grid gap-1"><span className="label !text-[9px]">{l}</span><div className="flex items-center gap-2"><input className="field num text-lg" inputMode="decimal" value={String(d[k])} onChange={(e) => set({ [k]: Number(e.target.value.replace(",", ".")) || 0 } as Partial<Draft>)} /><span className="text-white/45 text-sm">{u}</span></div></label>;
 
   const body = plan ? (
     <div className="grid gap-4">
-      {!ai && <p className="text-[12.5px] text-[#ffb21e]">A IA não respondeu; montei um cardápio base com as suas metas. Você pode salvar e ajustar, ou tentar gerar de novo.</p>}
+      {!ai && <p className="text-[12.5px] text-[#fafafa]">A IA não respondeu; montei um cardápio base com as suas metas. Você pode salvar e ajustar, ou tentar gerar de novo.</p>}
       <div className="hunt-card p-4"><p className="num text-4xl">{plan.kcal} <span className="text-base text-white/45">kcal</span></p><p className="font-mono text-[12px] text-white/55 mt-1">P {plan.protein_g} · C {plan.carbs_g} · G {plan.fat_g} · água {plan.water_ml} ml · gasto estimado {String((plan.profile as Record<string, unknown>).tdee ?? "")} kcal</p></div>
       {plan.meals.map((m, mi) => (
         <div key={m.key} className="border border-white/10 rounded-[8px] p-3">
@@ -126,7 +126,7 @@ function DietQuiz({ open, onClose, onSaved, initial }: { open: boolean; onClose:
       {(plan.supplements.length > 0 || plan.meds.length > 0) && <p className="text-[12.5px] text-white/60">Também no plano: {[...plan.supplements, ...plan.meds].map((s) => s.name).join(", ")}.</p>}
       <p className="text-[11.5px] text-white/40">Estimativa educativa, não substitui nutricionista ou médico. Remédios ficam só como lembrete: siga a orientação de quem prescreveu.</p>
       {err && <p className="text-[12.5px] text-[#ff453a]" role="alert">{err}</p>}
-      <div className="flex gap-2 sticky bottom-0 bg-[#0b0b0b] pt-2">
+      <div className="flex gap-2 sticky bottom-0 bg-[#121214] pt-2">
         <button className="btn" onClick={() => setPlan(null)}>Voltar</button>
         <button className="btn" disabled={pending} onClick={() => start(async () => { const r = await generateDietPlan(d).catch(() => ({ error: "Sem conexão.", ai: false }) as { plan?: DietPlan; error?: string; ai: boolean }); if (r.plan) { setPlan(r.plan); setAi(r.ai); } else setErr(r.error ?? "Erro."); })}>Gerar de novo</button>
         <button className="btn btn-accent flex-1" disabled={pending} onClick={() => start(async () => { const e = await saveDietPlan(plan); if (e) setErr(e); else onSaved(); })}>Salvar plano</button>

@@ -27,7 +27,7 @@ export function BodyToday(props: {
   const slept = props.sleep7.filter((s) => s.hours != null).map((s) => s.hours!);
   const avg = slept.length ? slept.reduce((a, b) => a + b, 0) / slept.length : null;
 
-  const R = "#ffb21e";
+  const R = "#fafafa";
   const clamp = (x: number) => Math.max(0, Math.min(1, x || 0));
   const parts = [
     { k: "Água", v: clamp(ml / props.waterGoal) },
@@ -67,8 +67,8 @@ export function BodyToday(props: {
       <Link href="/dieta?sub=alimentacao" className="glass rise block p-5 mt-4">
         <div className="flex items-center justify-between"><p className="label flex items-center gap-1.5"><Ico d={HI.flame} size={13} />Combustível</p><span className="label !text-[10px]">dieta ›</span></div>
         <div className="grid grid-cols-2 gap-px bg-white/[.08] mt-3 border border-white/[.08]">
-          <div className="bg-[#0b0b0b] p-3"><div className="flex items-center gap-2"><Ico d={HI.flame} size={13} /><span className="label !text-[9px]">Calorias</span></div><p className="num text-3xl mt-2">{props.food.kcal}<span className="text-sm text-white/40"> / {props.food.kcalGoal}</span></p><div className="mt-2"><Seg v={clamp(props.food.kcal / props.food.kcalGoal)} /></div></div>
-          <div className="bg-[#0b0b0b] p-3"><div className="flex items-center gap-2"><Ico d={HI.protein} size={13} /><span className="label !text-[9px]">Proteína</span></div><p className="num text-3xl mt-2">{Math.round(props.food.protein)}<span className="text-sm text-white/40"> / {props.food.proteinGoal} g</span></p><div className="mt-2"><Seg v={clamp(props.food.protein / props.food.proteinGoal)} /></div></div>
+          <div className="bg-[#121214] p-3"><div className="flex items-center gap-2"><Ico d={HI.flame} size={13} /><span className="label !text-[9px]">Calorias</span></div><p className="num text-3xl mt-2">{props.food.kcal}<span className="text-sm text-white/40"> / {props.food.kcalGoal}</span></p><div className="mt-2"><Seg v={clamp(props.food.kcal / props.food.kcalGoal)} /></div></div>
+          <div className="bg-[#121214] p-3"><div className="flex items-center gap-2"><Ico d={HI.protein} size={13} /><span className="label !text-[9px]">Proteína</span></div><p className="num text-3xl mt-2">{Math.round(props.food.protein)}<span className="text-sm text-white/40"> / {props.food.proteinGoal} g</span></p><div className="mt-2"><Seg v={clamp(props.food.protein / props.food.proteinGoal)} /></div></div>
         </div>
       </Link>
 
@@ -109,12 +109,12 @@ export function BodyToday(props: {
             <div key={w.date} className="flex flex-col items-center gap-1 h-full justify-end" title={`${L(w.ml)} L · ${fmt(sl)} h`}>
               <div className="flex items-end gap-[3px] h-full w-full justify-center">
                 <i className="w-2.5" style={{ height: `${(w.ml / max7) * 100}%`, minHeight: 2, background: w.ml >= props.waterGoal ? R : R + "55" }} />
-                <i className="w-2.5" style={{ height: `${(sl / 10) * 100}%`, minHeight: 2, background: sl >= 7 ? "#ffb21e" : "#ffb21e44" }} />
+                <i className="w-2.5" style={{ height: `${(sl / 10) * 100}%`, minHeight: 2, background: sl >= 7 ? "#fafafa" : "#fafafa44" }} />
               </div>
               <span className="text-[10px] text-muted">{weekdayShort[dow(w.date)]}</span>
             </div>); })}
         </div>
-        <div className="flex gap-4 mt-3 text-[11px] text-muted"><span className="flex items-center gap-1.5"><i className="h-2 w-2" style={{ background: R }} />água (meta batida)</span><span className="flex items-center gap-1.5"><i className="h-2 w-2 bg-[#ffb21e]" />sono 7h+</span></div>
+        <div className="flex gap-4 mt-3 text-[11px] text-muted"><span className="flex items-center gap-1.5"><i className="h-2 w-2" style={{ background: R }} />água (meta batida)</span><span className="flex items-center gap-1.5"><i className="h-2 w-2 bg-[#fafafa]" />sono 7h+</span></div>
       </section>
 
       <Sheet open={goalSheet} onClose={() => setGoalSheet(false)} title="Meta de água" accent={G}>

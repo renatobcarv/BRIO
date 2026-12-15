@@ -21,7 +21,7 @@ const mondayOf = (iso: string) => { const d = new Date(D(iso)); d.setUTCDate(d.g
 export const PHYS = {
   strength: { label: "Strength", pt: "Força", color: "#ff453a", hint: "1RM estimado dos três levantamentos ÷ peso corporal" },
   endurance: { label: "Endurance", pt: "Resistência", color: "#ffcc66", hint: "Minutos de cardio nos últimos 28 dias" },
-  power: { label: "Power", pt: "Potência", color: "#ffb21e", hint: "Séries pesadas (1–5 reps a 80%+ do seu melhor) em 8 semanas" },
+  power: { label: "Power", pt: "Potência", color: "#fafafa", hint: "Séries pesadas (1–5 reps a 80%+ do seu melhor) em 8 semanas" },
   mobility: { label: "Mobility", pt: "Mobilidade", color: "#f5f5f7", hint: "Minutos de mobilidade e alongamento em 28 dias" },
   conditioning: { label: "Conditioning", pt: "Condicionamento", color: "#30d158", hint: "Sessões de cardio por semana (últimas 4)" },
   consistency: { label: "Consistency", pt: "Consistência", color: "#ff9f0a", hint: "Treinos feitos ÷ planejados (últimas 4 semanas)" },

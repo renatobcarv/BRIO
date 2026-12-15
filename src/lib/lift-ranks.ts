@@ -13,7 +13,7 @@ export const TIERS = [
   { key: "prata", name: "Prata", color: "#d7dbe0" },
   { key: "ouro", name: "Ouro", color: "#ffcc4d" },
   { key: "epico", name: "Épico", color: "#ff9f0a" },
-  { key: "lendario", name: "Lendário", color: "#ffb21e" },
+  { key: "lendario", name: "Lendário", color: "#fafafa" },
   { key: "mitico", name: "Mítico", color: "#ff5a36" },
 ] as const;
 // Limites (× peso corporal) para subir de Recruta → Ferro → … → Mítico (homens). Mulheres: fator abaixo.

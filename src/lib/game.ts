@@ -5,10 +5,10 @@ import { cleanXpByDay } from "./clean.ts";
 export const ATTRS = {
   forca: { label: "Força", color: "#30d158", hint: "Volume de treino e recordes" },
   vigor: { label: "Vigor", color: "#f5f5f7", hint: "Água, sono e cardio" },
-  sabedoria: { label: "Sabedoria", color: "#ffb21e", hint: "Estudo, Bíblia e livros" },
+  sabedoria: { label: "Sabedoria", color: "#fafafa", hint: "Estudo, Bíblia e livros" },
   servico: { label: "Serviço", color: "#409cff", hint: "Horas de pioneiro" },
   disciplina: { label: "Disciplina", color: "#ff9f0a", hint: "Checklist e dias completos" },
-  ordem: { label: "Ordem", color: "#ffb21e", hint: "Finanças em dia" },
+  ordem: { label: "Ordem", color: "#fafafa", hint: "Finanças em dia" },
 } as const;
 export type Attr = keyof typeof ATTRS;
 
@@ -146,7 +146,7 @@ export function xpEvents(g: GameInput): XpEvent[] {
 
 export const RARITY = {
   comum: { label: "Comum", color: "#8e8e93" }, rara: { label: "Rara", color: "#f5f5f7" },
-  epica: { label: "Épica", color: "#ff9f0a" }, lendaria: { label: "Lendária", color: "#ffb21e" },
+  epica: { label: "Épica", color: "#ff9f0a" }, lendaria: { label: "Lendária", color: "#fafafa" },
 } as const;
 export type Rarity = keyof typeof RARITY;
 export type Achievement = { id: string; title: string; desc: string; source?: string; attr: Attr; rarity: Rarity; done: boolean; progress: number; value: number; target: number };

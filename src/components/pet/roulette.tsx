@@ -26,7 +26,7 @@ export function PetRoulette({ result, onDone }: { result: string; onDone: () => 
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div ref={box} className="relative w-full overflow-hidden rounded-[18px] border border-white/10 bg-[#0a0a0b] py-4" aria-label="Roleta do sorteio" role="img">
-      <div aria-hidden className="pointer-events-none absolute inset-y-0 left-1/2 z-10 w-[3px] -translate-x-1/2 bg-[#ffb21e] shadow-[0_0_18px_#ffb21e]" />
+      <div aria-hidden className="pointer-events-none absolute inset-y-0 left-1/2 z-10 w-[3px] -translate-x-1/2 bg-[#fafafa] shadow-[0_0_18px_#fafafa]" />
       <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-[#0a0a0b] to-transparent" />
       <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-[#0a0a0b] to-transparent" />
       <div className="flex" style={{ gap: GAP, transform: `translateX(${-x}px)`, transition: x ? "transform 5s cubic-bezier(.08,.6,.12,1)" : "none" }}>

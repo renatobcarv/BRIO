@@ -44,4 +44,4 @@ export function medalState(m: Medal, v: number) {
   const prevN = got.at(-1)?.n ?? 0;
   return { tier: got.at(-1)?.name ?? null, level: got.length, next, value: v, progress: next ? Math.max(0, Math.min(1, (v - prevN) / (next.n - prevN))) : 1, maxed: !next };
 }
-export const TIER_COLOR: Record<string, string> = { Bronze: "#c8875a", Prata: "#cfd3da", Ouro: "#ffb21e", Diamante: "#7dd3fc", Lenda: "#ff2800" };
+export const TIER_COLOR: Record<string, string> = { Bronze: "#c8875a", Prata: "#cfd3da", Ouro: "#fafafa", Diamante: "#7dd3fc", Lenda: "#ff2800" };

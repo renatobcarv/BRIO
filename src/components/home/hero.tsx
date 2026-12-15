@@ -98,7 +98,7 @@ export function QuickActions({ today, contacts, waterMl, waterGoal }: { today: s
             : <button key={a.key} type="button" className={cls} aria-label={a.accessibleLabel} aria-describedby={a.key === "agua" ? "quick-water-progress" : undefined} onClick={() => (a.key === "agua" ? water() : setSheet(a.key as "estudo" | "campo"))}>{inner}</button>;
         })}
       </div>
-      <Sheet accent="#ffb21e" open={sheet === "estudo"} onClose={() => setSheet(null)} title="Estudo">{sheet === "estudo" && <StudyQuiz today={today} onClose={() => setSheet(null)} />}</Sheet>
+      <Sheet accent="#fafafa" open={sheet === "estudo"} onClose={() => setSheet(null)} title="Estudo">{sheet === "estudo" && <StudyQuiz today={today} onClose={() => setSheet(null)} />}</Sheet>
       <Sheet accent="#f5f5f7" open={sheet === "campo"} onClose={() => setSheet(null)} title="Serviço de hoje">{sheet === "campo" && <FieldQuiz today={today} contacts={contacts} onClose={() => setSheet(null)} />}</Sheet>
     </>
   );

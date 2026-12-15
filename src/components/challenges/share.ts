@@ -9,7 +9,7 @@ export async function shareMedal(name: string, days: number) {
   const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
   const g = cv.getContext("2d")!;
   const bg = await load("/cinema/cerimonia.webp");
-  g.fillStyle = "#050505"; g.fillRect(0, 0, W, H);
+  g.fillStyle = "#09090b"; g.fillRect(0, 0, W, H);
   if (bg) { g.globalAlpha = 0.5; const s = Math.max(W / bg.width, H / bg.height); g.drawImage(bg, (W - bg.width * s) / 2, (H - bg.height * s) / 2, bg.width * s, bg.height * s); g.globalAlpha = 1; }
   const glow = g.createRadialGradient(W / 2, 560, 0, W / 2, 560, 520); glow.addColorStop(0, t.color + "66"); glow.addColorStop(1, "transparent");
   g.fillStyle = glow; g.fillRect(0, 0, W, H);

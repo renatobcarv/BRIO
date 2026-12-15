@@ -20,7 +20,7 @@ export function TrainingToday({ today, plan, program, workouts, color }: { today
         <p className="label !text-[9px]">Treino do dia{ctx ? ` · semana ${ctx.weekNo}${ctx.phase ? ` · ${ctx.phase}` : ""}` : ""}</p>
         <Link href="/treino" className="label !text-[9px] underline underline-offset-4">treino</Link>
       </div>
-      <Link href="/treino" className="press block overflow-hidden rounded-[10px] border border-white/[.08] bg-[#080808]">
+      <Link href="/treino" className="press block overflow-hidden rounded-[10px] border border-white/[.08] bg-[#121214]">
         <div className="flex items-center gap-3 px-3 py-3">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[8px]" style={{ background: done ? color : `${color}1f`, color: done ? "#000" : color }}>
             {done ? <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>

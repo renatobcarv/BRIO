@@ -6,7 +6,7 @@ import { Sheet } from "@/components/kit";
 import { brl } from "@/lib/date";
 import type { FinCategory } from "@/lib/settings";
 
-const A = "#ffb21e";
+const A = "#fafafa";
 
 /** Importar extrato (OFX/CSV exportado pelo app do banco): revisa, ajusta categoria e salva. */
 export function ImportStatement({ cats }: { cats: FinCategory[] }) {

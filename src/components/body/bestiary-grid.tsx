@@ -44,7 +44,7 @@ export function BeastSheet({ sel, rec, onClose }: { sel: BeastId | null; rec: Re
     <Sheet tone="war" accent={b?.color} open={!!sel} onClose={() => { setPose(null); onClose(); }} title={known && b ? b.name : "???"}>
         {b && r && (
           <div className="text-center">
-            <div className="relative mx-auto w-full max-w-[320px] aspect-square rounded-[8px] overflow-hidden" style={{ background: `radial-gradient(80% 70% at 50% 45%, ${b.color}33, #050505 75%)` }}>
+            <div className="relative mx-auto w-full max-w-[320px] aspect-square rounded-[8px] overflow-hidden" style={{ background: `radial-gradient(80% 70% at 50% 45%, ${b.color}33, #09090b 75%)` }}>
               <div className="absolute inset-0 grid place-items-center" style={{ filter: known ? `drop-shadow(0 0 18px ${b.color}99)` : "grayscale(1) brightness(.16)" }}>
                 <CreaturePortrait id={sel!} encounter={pose === sel} className="w-[92%] h-[92%]" />
               </div>

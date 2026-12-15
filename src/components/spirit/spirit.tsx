@@ -71,7 +71,7 @@ export function StudyTab({ today, studies }: { today: string; studies: Study[] }
 
 export { BibleTab } from "./bible";
 
-const KCOLOR: Record<keyof typeof KINDS, string> = { oracao: "#64d2ff", gratidao: "#ffb21e", reflexao: "#bf5af2" };
+const KCOLOR: Record<keyof typeof KINDS, string> = { oracao: "#64d2ff", gratidao: "#fafafa", reflexao: "#bf5af2" };
 const KICON: Record<keyof typeof KINDS, string> = { oracao: "🙏", gratidao: "💛", reflexao: "💭" };
 const plain = (t: string) => t.replace(/<[^>]+>/g, " ").replace(/[#*_>`[\]]/g, "").replace(/\s+/g, " ").trim();
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -122,7 +122,7 @@ export function JournalTab({ entries }: { entries: Journal[] }) {
             {["S", "T", "Q", "Q", "S", "S", "D"].map((d, i) => <span key={i} className="text-[10px] text-faint">{d}</span>)}
             {cells.map((c, i) => { if (!c) return <span key={i} />; const es = written.get(c) ?? [], on = day === c;
               return <button key={c} onClick={() => setDay(on ? null : c)} className="relative grid h-9 place-items-center rounded-lg text-sm num"
-                style={{ background: on ? "#f5f5f7" : es.length ? KCOLOR[es[0].kind] + "33" : "transparent", color: on ? "#000" : c === today ? "#ffb21e" : undefined, fontWeight: c === today ? 700 : undefined }}>
+                style={{ background: on ? "#f5f5f7" : es.length ? KCOLOR[es[0].kind] + "33" : "transparent", color: on ? "#000" : c === today ? "#fafafa" : undefined, fontWeight: c === today ? 700 : undefined }}>
                 {+c.slice(8)}{es.length > 0 && !on && <span className="absolute bottom-1 flex gap-0.5">{es.slice(0, 3).map((e) => <i key={e.id} className="h-1 w-1 rounded-full" style={{ background: KCOLOR[e.kind] }} />)}</span>}
               </button>; })}
           </div>
@@ -155,7 +155,7 @@ export function JournalTab({ entries }: { entries: Journal[] }) {
       </div>
 
       {/* Ler / editar */}
-      <Sheet open={!!open} onClose={() => { setOpen(null); setEditing(null); }} title={open ? `${KICON[open.kind]} ${KINDS[open.kind]}` : ""} accent={open ? KCOLOR[open.kind] : "#ffb21e"}>
+      <Sheet open={!!open} onClose={() => { setOpen(null); setEditing(null); }} title={open ? `${KICON[open.kind]} ${KINDS[open.kind]}` : ""} accent={open ? KCOLOR[open.kind] : "#fafafa"}>
         {open && (editing ? (
           <div className="grid gap-3">
             <div className="flex flex-wrap gap-2">{(Object.keys(KINDS) as (keyof typeof KINDS)[]).map((k) => <button key={k} className="chip" aria-pressed={editing.kind === k} onClick={() => setEditing({ ...editing, kind: k })}>{KICON[k]} {KINDS[k]}</button>)}</div>

@@ -9,7 +9,7 @@ import { dayTitle, programPosition, type PlannedEx, type Program } from "@/lib/t
 
 import { loadFor, nextSetKg, setLoads, starterLoad, suggestLoad, type Suggestion } from "@/lib/progression";
 
-export const G = "#ffb21e";
+export const G = "#fafafa";
 export type DbSet = { exercise: string; set_no: number; reps: number; kg: number; rpe?: number | null };
 export type Workout = { id: string; date: string; split_label: string | null; notes: string | null; duration_min: number | null; sets: DbSet[]; planned?: PlannedEx[] | null; program_id?: string | null; week_no?: number | null; phase?: string | null };
 /** auto: a carga veio do app (pode ser reajustada ao vivo); vira false quando você digita. */

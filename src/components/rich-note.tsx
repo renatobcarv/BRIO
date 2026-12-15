@@ -37,7 +37,7 @@ export function RichNote({ value, onChange, placeholder, minRows = 6, onImage, i
     requestAnimationFrame(() => { el.focus(); el.setSelectionRange(a + ins.length, a + ins.length); });
   };
   return (
-    <div className="rich-note border border-white/10 rounded-[8px] overflow-hidden focus-within:border-[var(--accent,#ffb21e)]">
+    <div className="rich-note border border-white/10 rounded-[8px] overflow-hidden focus-within:border-[var(--accent,#fafafa)]">
       <div className="flex items-center gap-0.5 overflow-x-auto bg-white/[.03] border-b border-white/[.06] px-1.5 py-1" role="toolbar" aria-label="Formatação">
         {TOOLS.map(([ic, label, fn, cls]) => <button key={label} type="button" title={label} aria-label={label} disabled={view} onClick={() => apply(fn)} className={`shrink-0 h-9 min-w-9 px-2 text-[14px] text-white/75 hover:text-white hover:bg-white/[.06] disabled:opacity-30 ${cls ?? ""}`}>{ic}</button>)}
         {onImage && <><button type="button" title="Imagem" aria-label="Inserir imagem" disabled={view || busy} onClick={() => fileRef.current?.click()} className="shrink-0 h-9 px-2 text-[12px] text-white/75 hover:text-white hover:bg-white/[.06] disabled:opacity-30">{busy ? "Enviando…" : "Imagem"}</button>
@@ -59,7 +59,7 @@ export function NoteRead({ text, clamp = 0, images }: { text: string; clamp?: nu
   return (
     <div className="note-read">
       <Md images={images} text={long && !open ? text.slice(0, clamp).trimEnd() + "…" : text} />
-      {long && <button className="text-xs underline mt-2 text-[var(--accent,#ffb21e)]" onClick={() => setOpen(!open)}>{open ? "mostrar menos" : "ler tudo"}</button>}
+      {long && <button className="text-xs underline mt-2 text-[var(--accent,#fafafa)]" onClick={() => setOpen(!open)}>{open ? "mostrar menos" : "ler tudo"}</button>}
     </div>
   );
 }

@@ -23,7 +23,7 @@ export default async function Page() {
   if (d.error || p.error) return (
     <section className="hunt-card p-6 max-w-xl">
       <p className="label">Mascote</p>
-      <h1 className="font-display text-3xl mt-2">Falta rodar o SQL do mascote<span className="text-[#ffb21e]">.</span></h1>
+      <h1 className="font-display text-3xl mt-2">Falta rodar o SQL do mascote<span className="text-[#fafafa]">.</span></h1>
       <p className="text-white/65 mt-2 text-[14px]">No Supabase, abra o SQL Editor e rode o <b>supabase/TUDO.sql</b> (ou só o <b>20261125000000_mascote.sql</b>). Depois recarregue esta página.</p>
       <p className="font-mono text-[11px] text-white/40 mt-3">Detalhe: {(d.error ?? p.error)?.message}</p>
     </section>);

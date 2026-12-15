@@ -6,7 +6,7 @@ export type Category = "calistenia" | "militar" | "condicionamento" | "forca" | 
 export type ChallengeDef = { id: string; n: number; name: string; cat: Category; desc: string; items: CItem[]; intense?: boolean; goal?: string };
 
 export const CATS: Record<Category, { label: string; color: string; group: "Físico" | "Estudos" | "Alimentação" | "Leitura" | "Vida" }> = {
-  calistenia: { label: "Calistenia", color: "#ffb21e", group: "Físico" },
+  calistenia: { label: "Calistenia", color: "#fafafa", group: "Físico" },
   militar: { label: "Preparação militar", color: "#c9a227", group: "Físico" },
   condicionamento: { label: "Condicionamento", color: "#30d158", group: "Físico" },
   forca: { label: "Força e estética", color: "#ff9f0a", group: "Físico" },

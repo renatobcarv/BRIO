@@ -111,18 +111,18 @@ export async function CorpoView({ sp, base = "/status?aba=corpo&sub=", only, top
       <div className={tab === "treino" ? `war ${onFire ? "war-fire" : ""}` : undefined}>
       {tab === "treino" && onFire && <FireLayer />}
       <header className="rise mb-4">
-        <p className="label flex items-center gap-2" style={{ color: "#ffb21e" }}><span className="h-1.5 w-1.5 war-pulse" style={{ background: "#ffb21e", boxShadow: "0 0 10px #ffb21e" }} />Corpo · setor {cur.n}</p>
+        <p className="label flex items-center gap-2" style={{ color: "#fafafa" }}><span className="h-1.5 w-1.5 war-pulse" style={{ background: "#fafafa", boxShadow: "0 0 10px #fafafa" }} />Corpo · setor {cur.n}</p>
         <h1 className="font-display text-5xl mt-2">{cur.title}</h1>
         <p className="text-sm text-muted mt-2">{cur.line}</p>
       </header>
-      <nav aria-label="Setores do corpo" className="sticky top-0 z-30 -mx-4 px-4 py-2 mb-5 bg-[#050505]/90 backdrop-blur-xl md:static md:mx-0 md:px-0 md:bg-transparent md:backdrop-blur-none">
+      <nav aria-label="Setores do corpo" className="sticky top-0 z-30 -mx-4 px-4 py-2 mb-5 bg-[#09090b]/90 backdrop-blur-xl md:static md:mx-0 md:px-0 md:bg-transparent md:backdrop-blur-none">
         <div className={`grid ${TABS_.length === 2 ? "grid-cols-2" : TABS_.length === 3 ? "grid-cols-3" : "grid-cols-4"} gap-px bg-white/[.08] border border-white/[.08] rounded-[8px] overflow-hidden`}>
           {TABS_.map(([k]) => { const x = SECT[k], on = tab === k; return (
             <Link key={k} href={`${base}${k}`} aria-current={on ? "page" : undefined}
-              className={`relative min-w-0 px-2 py-2.5 sm:px-3 sm:py-3 transition-colors ${on ? "bg-[#140303]" : "bg-[#080808] hover:bg-[#0e0e0e]"}`}>
-              {on && <span aria-hidden className="absolute left-0 right-0 top-0 h-[2px]" style={{ background: "#ffb21e", boxShadow: "0 0 12px #ffb21e" }} />}
+              className={`relative min-w-0 px-2 py-2.5 sm:px-3 sm:py-3 transition-colors ${on ? "bg-[#27272a]" : "bg-[#121214] hover:bg-[#0e0e0e]"}`}>
+              {on && <span aria-hidden className="absolute left-0 right-0 top-0 h-[2px]" style={{ background: "#fafafa", boxShadow: "0 0 12px #fafafa" }} />}
               <span className="flex items-center gap-1.5">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={on ? "#ffb21e" : "#8a8a8f"} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="shrink-0"><path d={x.icon} /></svg>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={on ? "#fafafa" : "#8a8a8f"} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="shrink-0"><path d={x.icon} /></svg>
                 <span className={`label !text-[9px] !tracking-[.14em] truncate ${on ? "!text-white" : ""}`}>{k === "treino" ? "Treino" : x.title}</span>
               </span>
               <span className={`num block text-lg sm:text-2xl leading-none mt-2 truncate ${on ? "text-white" : "text-white/70"}`}>{x.stat}</span>

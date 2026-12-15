@@ -14,7 +14,7 @@ export const useXp = () => useContext(XpCtx);
 
 export function haptic(pattern: number | number[] = 12) { try { navigator.vibrate?.(pattern); } catch { /* sem suporte */ } }
 
-const CONFETTI = ["#ffb21e", "#ffd28a", "#30d158", "#f5f5f7", "#ff9f0a", "#ff453a"];
+const CONFETTI = ["#fafafa", "#ffd28a", "#30d158", "#f5f5f7", "#ff9f0a", "#ff453a"];
 
 /** Guarda o XP no cliente para a barra reagir na hora; o servidor recalcula no próximo carregamento. */
 export function XpProvider({ initialTotal, initialToday, children, trackLevel = true }: { initialTotal: number; initialToday: number; children: React.ReactNode; trackLevel?: boolean }) {
@@ -33,7 +33,7 @@ export function XpProvider({ initialTotal, initialToday, children, trackLevel = 
     setTimeout(() => setBanner(null), insignia != null ? 3600 : 2600);
   }, []);
 
-  const gain = useCallback((xp: number, label?: string, color = "#ffb21e") => {
+  const gain = useCallback((xp: number, label?: string, color = "#fafafa") => {
     setTotal((t) => {
       const next = Math.max(0, t + xp);
       if (trackLevel && xp > 0 && levelOf(next).level > levelOf(t).level) {
@@ -75,12 +75,12 @@ export function XpProvider({ initialTotal, initialToday, children, trackLevel = 
           <div className="absolute inset-0 bg-black/60 sheet-fade" />
           <div className="relative grid place-items-center">
             <div className="absolute h-[420px] w-[420px] rays" aria-hidden />
-            <div className="level-pop relative text-center rounded-[8px] px-10 py-8 border border-[#ffb21e]/40 bg-[#111113]" style={{ animationDuration: banner.insignia != null ? "3.6s" : undefined, boxShadow: "0 0 0 1px rgba(255,178,30,.15), 0 0 90px -10px rgba(255,178,30,.65)" }}>
+            <div className="level-pop relative text-center rounded-[8px] px-10 py-8 border border-[#fafafa]/40 bg-[#111113]" style={{ animationDuration: banner.insignia != null ? "3.6s" : undefined, boxShadow: "0 0 0 1px rgba(250,250,250,.15), 0 0 90px -10px rgba(250,250,250,.65)" }}>
               {banner.insignia != null
                 ? <div className="mx-auto w-fit emblem-spin mb-2"><Insignia index={banner.insignia} size={120} /></div>
                 : <Image src="/painel/xp.webp" width={72} height={72} alt="" unoptimized className="emblem-spin mx-auto mb-2 object-contain" />}
-              <p className="label" style={{ color: "#ffb21e" }}>{banner.insignia != null ? "Nova patente · Ascension" : "Conquista"}</p>
-              <p className="font-display text-6xl mt-2 text-glow" style={{ ["--glow" as string]: "#ffb21e" }}>{banner.title}</p>
+              <p className="label" style={{ color: "#fafafa" }}>{banner.insignia != null ? "Nova patente · Ascension" : "Conquista"}</p>
+              <p className="font-display text-6xl mt-2 text-glow" style={{ ["--glow" as string]: "#fafafa" }}>{banner.title}</p>
               {banner.sub && <p className="text-muted mt-2">{banner.sub}</p>}
             </div>
           </div>

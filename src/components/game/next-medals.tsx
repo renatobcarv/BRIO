@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Medal } from "./medal";
 import { ATTRS, RARITY, type Achievement } from "@/lib/game";
 
-const KEY = "brio:meta-medalha", A = "#ffb21e";
+const KEY = "brio:meta-medalha", A = "#fafafa";
 const RANK = { comum: 0, rara: 1, epica: 2, lendaria: 3 } as const;
 
 /**
@@ -65,7 +65,7 @@ export function NextMedals({ list }: { list: Achievement[] }) {
           </div>
         </div>) : <p className="mt-3 text-[14px]">Você conquistou todas as medalhas. Lendário. 🏆</p>}
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        {main && pin !== main.id && <button onClick={() => fix(main.id)} className="rounded-full bg-[#ffb21e] px-3 py-1.5 text-[12px] font-bold text-black">📌 Fixar como minha meta</button>}
+        {main && pin !== main.id && <button onClick={() => fix(main.id)} className="rounded-full bg-[#fafafa] px-3 py-1.5 text-[12px] font-bold text-black">📌 Fixar como minha meta</button>}
         {pin && <button onClick={() => fix(null)} className="rounded-full border border-white/15 px-3 py-1.5 text-[12px] text-white/70">Tirar meta fixada</button>}
         <button onClick={() => setOpen(!open)} className="rounded-full border border-white/15 px-3 py-1.5 text-[12px] text-white/70">{open ? "Fechar" : "Escolher outra medalha"}</button>
       </div>

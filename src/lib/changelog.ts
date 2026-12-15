@@ -1,6 +1,7 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-15-ajustes", date: "2026-12-15", title: "Correções do Sistema e do visual", items: ["Missões do Sistema voltam a aparecer: a IA e o Google não travam mais a tela", "Cores antigas (dourado e fundos avermelhados) trocadas pela paleta nova em todo o app", "Celular: topo não corta mais e nada estoura a largura", "Perfil com uma navegação só"] },
   { id: "2026-12-13-vigia-contexto", date: "2026-12-13", title: "Sistema com noção de hora, agenda e treino", items: ["O Sistema sabe a hora atual e não sugere prazos que já passaram", "Lê a agenda do dia, inclusive o Google (trabalho e compromissos), e sugere as janelas livres", "Sabe se hoje é dia de treino ou descanso no seu plano e qual treino é"] },
   { id: "2026-12-13-vigia-servidor", date: "2026-12-13", title: "O Sistema analisa sozinho", items: ["Às 7h30, 16h30 e 19h30 o Sistema reavalia tudo no servidor, mesmo com o app fechado, e manda a cobrança atualizada"] },
   { id: "2026-12-13-vigia", date: "2026-12-13", title: "O Sistema agora vigia e cobra", items: ["Novo bloco \"O Sistema diz\": o Gemini lê todas as áreas (treino, estudo, leitura, Bíblia, sono, água, finanças) e cobra o que está parado", "Reavalia sozinho a cada 3 horas, com missões em risco e áreas esquecidas", "Nova notificação às 16h30 com a cobrança mais urgente"] },

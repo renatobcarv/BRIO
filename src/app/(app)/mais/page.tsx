@@ -25,13 +25,13 @@ const INFO: Record<string, { sub: string; art?: CardArtName }> = {
 };
 const EXTRA: { href: string; label: string; color: string; sub: string; art?: CardArtName }[] = [
   { href: "/treino?aba=ferramentas", label: "Vestiário", color: "#b98add", sub: "Ferramentas de treino", art: "vestiario" },
-  { href: "/bestiario", label: "Bestiário", color: "#ffb21e", sub: "Feras, anjos e a Clareira" },
+  { href: "/bestiario", label: "Bestiário", color: "#fafafa", sub: "Feras, anjos e a Clareira" },
 ];
 
 export default async function Mais() {
   const { data: me } = await (await createClient()).auth.getUser();
   const owner = isOwner(me.user?.email);
-  const items = [...MENU.map(([href, label]) => ({ href, label, color: "#ffb21e", ...INFO[href] })), ...EXTRA].filter((it) => owner || !isFutureRoute(it.href));
+  const items = [...MENU.map(([href, label]) => ({ href, label, color: "#fafafa", ...INFO[href] })), ...EXTRA].filter((it) => owner || !isFutureRoute(it.href));
   return (
     <>
       <PageHeader eyebrow="Mais" title="Outras áreas" />

@@ -12,11 +12,11 @@ import { brl, monthLabel, shortDate, weekdayShort, dow } from "@/lib/date";
 import type { FinCategory } from "@/lib/settings";
 import { ImportStatement } from "./import";
 
-const A = "#ffb21e", IN = "#ffb21e", OUT = "#ff453a", GREY = "#8e8e93";
+const A = "#fafafa", IN = "#fafafa", OUT = "#ff453a", GREY = "#8e8e93";
 export type Tx = { id: string; kind: "receita" | "fixo" | "variavel"; name: string; amount: number; category: string | null; date: string | null; paid: boolean; recurring: boolean; note: string | null; month: string; inst_group?: string | null; inst_no?: number | null; inst_total?: number | null };
 export type InstGroup = { id: string; name: string; total: number; n: number; paidN: number; left: number; next: string | null; last: string };
 const isOut = (t: Tx) => t.kind !== "receita";
-const COLORS = ["#30d158", "#f5f5f7", "#ffb21e", "#ffb21e", "#ff9f0a", "#ff453a", "#3a7bd5", "#d49bff", "#7ee2a0", "#9a978f"];
+const COLORS = ["#30d158", "#f5f5f7", "#fafafa", "#fafafa", "#ff9f0a", "#ff453a", "#3a7bd5", "#d49bff", "#7ee2a0", "#9a978f"];
 const slug = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "_").slice(0, 30) || "cat";
 
 function useCats(cats: FinCategory[]) {
@@ -101,7 +101,7 @@ export function TxForm({ tx, month, cats, onDone }: { tx?: Tx; month: string; ca
       )}
       {(!tx || !tx.inst_group) && type === "despesa" && (
         <div className="rounded-[8px] border p-3 grid gap-3" style={{ borderColor: inst.on ? A + "66" : "rgba(255,255,255,.08)", background: inst.on ? A + "0d" : "transparent" }}>
-          <label className="flex items-center gap-3 min-h-10"><input type="checkbox" className="h-5 w-5 accent-[#ffb21e]" checked={inst.on} onChange={(e) => setInst({ ...inst, on: e.target.checked })} />
+          <label className="flex items-center gap-3 min-h-10"><input type="checkbox" className="h-5 w-5 accent-[#fafafa]" checked={inst.on} onChange={(e) => setInst({ ...inst, on: e.target.checked })} />
             <span>💳 Parcelado</span></label>
           {inst.on && <>
             <div className="grid grid-cols-[6rem_1fr] gap-2 items-end">
@@ -117,11 +117,11 @@ export function TxForm({ tx, month, cats, onDone }: { tx?: Tx; month: string; ca
           </>}
         </div>
       )}
-      {!inst.on && <label className="flex items-center gap-3 min-h-11"><input type="checkbox" className="h-5 w-5 accent-[#ffb21e]" checked={f.recurring} onChange={(e) => setF({ ...f, recurring: e.target.checked })} />
+      {!inst.on && <label className="flex items-center gap-3 min-h-11"><input type="checkbox" className="h-5 w-5 accent-[#fafafa]" checked={f.recurring} onChange={(e) => setF({ ...f, recurring: e.target.checked })} />
         <span>Repete todo mês <span className="text-faint text-sm">(entra automaticamente nos próximos meses)</span></span></label>}
       {changedCat && (
         <div className="rounded-[8px] border p-3 grid gap-2" style={{ borderColor: A + "55", background: A + "0d" }}>
-          <label className="flex items-center gap-3 min-h-10"><input type="checkbox" className="h-5 w-5 accent-[#ffb21e]" checked={learn.on} onChange={(e) => setLearn({ ...learn, on: e.target.checked })} />
+          <label className="flex items-center gap-3 min-h-10"><input type="checkbox" className="h-5 w-5 accent-[#fafafa]" checked={learn.on} onChange={(e) => setLearn({ ...learn, on: e.target.checked })} />
             <span className="text-[14px]">Sempre categorizar assim</span></label>
           {learn.on && <>
             <input className="field !min-h-10" value={learn.match} onChange={(e) => setLearn({ ...learn, match: e.target.value })} aria-label="Trecho da regra" maxLength={60} />

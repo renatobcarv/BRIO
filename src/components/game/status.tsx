@@ -15,10 +15,10 @@ function Radar({ values }: { values: Record<Attr, number> }) {
   const poly = KEYS.map((k, i) => pt(i, values[k] / max).join(",")).join(" ");
   return (
     <svg viewBox={`0 0 ${S} ${S}`} className="w-full max-w-[360px] mx-auto" role="img" aria-label="Radar de atributos">
-      <defs><radialGradient id="rg"><stop offset="0" stopColor="#ffd28a" stopOpacity=".55" /><stop offset="1" stopColor="#ffb21e" stopOpacity=".15" /></radialGradient></defs>
+      <defs><radialGradient id="rg"><stop offset="0" stopColor="#ffd28a" stopOpacity=".55" /><stop offset="1" stopColor="#fafafa" stopOpacity=".15" /></radialGradient></defs>
       {[0.25, 0.5, 0.75, 1].map((f) => <polygon key={f} points={KEYS.map((_, i) => pt(i, f).join(",")).join(" ")} fill="none" stroke="rgba(255,255,255,.07)" />)}
       {KEYS.map((_, i) => { const [x, y] = pt(i, 1); return <line key={i} x1={C} y1={C} x2={x} y2={y} stroke="rgba(255,255,255,.06)" />; })}
-      <polygon points={poly} fill="url(#rg)" stroke="#ffb21e" strokeWidth="2" strokeLinejoin="round" className="radar-in" />
+      <polygon points={poly} fill="url(#rg)" stroke="#fafafa" strokeWidth="2" strokeLinejoin="round" className="radar-in" />
       {KEYS.map((k, i) => { const [x, y] = pt(i, values[k] / max); return <circle key={k} cx={x} cy={y} r="4" fill={ATTRS[k].color} stroke="#07080b" strokeWidth="2" />; })}
       {KEYS.map((k, i) => { const [x, y] = pt(i, 1.24); return <text key={k} x={x} y={y} textAnchor="middle" dominantBaseline="middle" fontSize="11" fill="#9a978f">{ATTRS[k].label} <tspan fill="#ece8df" fontWeight="600">{values[k]}</tspan></text>; })}
     </svg>
@@ -118,7 +118,7 @@ export function StatusSheet({ g }: { g: Game }) {
           {g.week.map((w) => (
             <div key={w.date} className="flex-1 flex flex-col items-center gap-1 h-full justify-end">
               {w.xp > 0 && <span className="text-[10px] num text-muted">{w.xp}</span>}
-              <div className="w-full rounded-md grow-up" style={{ height: `${(w.xp / maxWeek) * 80}%`, minHeight: 3, background: w.date === g.week.at(-1)!.date ? "linear-gradient(180deg,#ffd28a,#ffb21e)" : "rgba(255,178,30,.35)" }} />
+              <div className="w-full rounded-md grow-up" style={{ height: `${(w.xp / maxWeek) * 80}%`, minHeight: 3, background: w.date === g.week.at(-1)!.date ? "linear-gradient(180deg,#ffd28a,#fafafa)" : "rgba(250,250,250,.35)" }} />
               <span className="text-[10px] text-muted">{weekdayShort[dow(w.date)]}</span>
             </div>
           ))}

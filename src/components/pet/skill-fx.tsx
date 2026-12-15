@@ -7,10 +7,10 @@ const PET = "25%", FOE = "75%";
 type Spec = { at: string; kind: "slash" | "multi" | "ring" | "shield" | "spark" | "bubbles" | "flash" | "lunge" | "aura" | "shadow"; color: string; label: string };
 const FX: Record<ActKey, Spec> = {
   atacar: { at: FOE, kind: "slash", color: "#ffffff", label: "" },
-  investida: { at: FOE, kind: "lunge", color: "#ffb21e", label: "INVESTIDA" },
+  investida: { at: FOE, kind: "lunge", color: "#fafafa", label: "INVESTIDA" },
   garras: { at: FOE, kind: "multi", color: "#ff453a", label: "GARRAS" },
   rajada: { at: FOE, kind: "multi", color: "#ffd60a", label: "RAJADA" },
-  rugido: { at: FOE, kind: "ring", color: "#ffb21e", label: "RUGIDO" },
+  rugido: { at: FOE, kind: "ring", color: "#fafafa", label: "RUGIDO" },
   sombra: { at: PET, kind: "shadow", color: "#8e7bff", label: "SOMBRA" },
   lendario: { at: FOE, kind: "flash", color: "#ffe9a8", label: "GOLPE LENDÁRIO" },
   defender: { at: PET, kind: "shield", color: "#78aaff", label: "DEFESA" },

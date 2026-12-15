@@ -57,7 +57,7 @@ export function StudyCenter({ today, ready, tracks, items, logs }: { today: stri
 
       {/* Revisões de hoje (todas as trilhas) */}
       {dueAll.length > 0 && (
-        <section className="rise mt-4 rounded-[18px] p-4 border" style={{ borderColor: "rgba(255,178,30,.35)", background: "linear-gradient(160deg, rgba(255,178,30,.10), #0d0b08 70%)" }}>
+        <section className="rise mt-4 rounded-[18px] p-4 border" style={{ borderColor: "rgba(250,250,250,.35)", background: "linear-gradient(160deg, rgba(250,250,250,.10), #0d0b08 70%)" }}>
           <p className="text-[10px] font-bold tracking-[.3em] text-[#B794F6]">↻ REVISÕES DE HOJE · {dueAll.length}</p>
           <ul className="grid gap-2 mt-2">{dueAll.slice(0, 6).map((i) => <ReviewRow key={i.id} i={i} track={tracks.find((t) => t.id === i.track_id)} />)}</ul>
         </section>

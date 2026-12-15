@@ -6,7 +6,7 @@ import { ATTRS, type Attr } from "@/lib/game";
 import { Sheet } from "@/components/kit";
 import { GearArt, Glyph, StatChips } from "./gear-ui";
 
-const A = "#ffb21e";
+const A = "#fafafa";
 const RANK: Record<Tier, number> = { comum: 0, raro: 1, epico: 2, lendario: 3 };
 type Sort = "preco" | "preco-desc" | "raridade" | "nome";
 
@@ -31,7 +31,7 @@ export function Shop({ owned, levels, gold, equipped, ready, onMsg }: { owned: R
     if (equip) { const e2 = await equipItem(x.slot, x.id); if (e2) return onMsg(e2); }
     onMsg(`${x.name} ${equip ? "comprado e equipado" : "comprado"}!`); setOpen(null);
   });
-  const chip = (on: boolean) => `shrink-0 rounded-full border px-3 py-1.5 text-[12px] font-semibold transition ${on ? "border-[#ffb21e] bg-[#ffb21e] text-black" : "border-white/10 bg-white/[.04] text-white/70 hover:bg-white/[.08]"}`;
+  const chip = (on: boolean) => `shrink-0 rounded-full border px-3 py-1.5 text-[12px] font-semibold transition ${on ? "border-[#fafafa] bg-[#fafafa] text-black" : "border-white/10 bg-white/[.04] text-white/70 hover:bg-white/[.08]"}`;
 
   const Card = ({ x }: { x: Gear }) => {
     const c = TIER[x.tier].color, mine = has(x.id), can = gold >= PRICE[x.tier], on = equipped[x.slot]?.id === x.id;
@@ -45,7 +45,7 @@ export function Shop({ owned, levels, gold, equipped, ready, onMsg }: { owned: R
         <span className="relative mt-0.5 line-clamp-2 text-[11.5px] leading-snug text-white/55">{gearEffect(x, 1)}</span>
         <span className="relative mt-auto pt-2.5">
           {mine ? <span className="block rounded-full bg-white/[.06] py-1.5 text-center text-[12px] text-white/60">{on ? "✓ Equipado" : "✓ No arsenal"}</span>
-            : <span className={`block rounded-full py-1.5 text-center text-[12.5px] font-bold ${can ? "bg-[#ffb21e] text-black" : "bg-white/[.05] text-white/45"}`}>◉ {PRICE[x.tier]}{!can && <span className="font-normal"> · faltam {PRICE[x.tier] - gold}</span>}</span>}
+            : <span className={`block rounded-full py-1.5 text-center text-[12.5px] font-bold ${can ? "bg-[#fafafa] text-black" : "bg-white/[.05] text-white/45"}`}>◉ {PRICE[x.tier]}{!can && <span className="font-normal"> · faltam {PRICE[x.tier] - gold}</span>}</span>}
         </span>
       </button>);
   };
@@ -54,7 +54,7 @@ export function Shop({ owned, levels, gold, equipped, ready, onMsg }: { owned: R
   return (
     <div className="mt-4">
       {/* Carteira */}
-      <div className="flex items-center justify-between gap-3 rounded-[16px] border border-[#ffb21e33] bg-[linear-gradient(135deg,#ffb21e14,transparent)] p-3">
+      <div className="flex items-center justify-between gap-3 rounded-[16px] border border-[#fafafa33] bg-[linear-gradient(135deg,#fafafa14,transparent)] p-3">
         <div><p className="text-[11px] text-white/50">Seu ouro</p><p className="text-2xl font-bold" style={{ color: A }}>◉ {gold.toLocaleString("pt-BR")}</p></div>
         <p className="max-w-[55%] text-right text-[11.5px] leading-snug text-white/55">{left.length === 0 ? "Você tem todos os itens da loja." : cheapest && gold < PRICE[cheapest.tier] ? `Faltam ◉ ${PRICE[cheapest.tier] - gold} para o próximo item. Masmorras e treinos rendem ouro.` : `${left.length} itens que você ainda não tem.`}</p>
       </div>
@@ -65,12 +65,12 @@ export function Shop({ owned, levels, gold, equipped, ready, onMsg }: { owned: R
           <GearArt item={featured} size={64} />
           <span className="min-w-0 flex-1"><span className="block text-[10px] font-bold tracking-[.25em]" style={{ color: TIER[featured.tier].color }}>DESTAQUE DO DIA</span>
             <span className="block truncate text-[15px] font-semibold">{featured.name}</span><span className="block truncate text-[12px] text-white/55">{gearEffect(featured, 1)}</span></span>
-          <span className="shrink-0 rounded-full bg-[#ffb21e] px-3 py-1.5 text-[12px] font-bold text-black">◉ {PRICE[featured.tier]}</span>
+          <span className="shrink-0 rounded-full bg-[#fafafa] px-3 py-1.5 text-[12px] font-bold text-black">◉ {PRICE[featured.tier]}</span>
         </button>)}
 
       {/* Busca e filtros */}
       <div className="mt-4 flex gap-2">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar item ou efeito…" aria-label="Buscar na loja" className="min-w-0 flex-1 rounded-full border border-white/10 bg-white/[.04] px-4 py-2 text-[13px] outline-none focus:border-[#ffb21e88]" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar item ou efeito…" aria-label="Buscar na loja" className="min-w-0 flex-1 rounded-full border border-white/10 bg-white/[.04] px-4 py-2 text-[13px] outline-none focus:border-[#fafafa88]" />
         <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Ordenar" className="rounded-full border border-white/10 bg-[#141418] px-3 text-[12px]">
           <option value="preco">Mais barato</option><option value="preco-desc">Mais caro</option><option value="raridade">Raridade</option><option value="nome">Nome</option>
         </select>
@@ -84,8 +84,8 @@ export function Shop({ owned, levels, gold, equipped, ready, onMsg }: { owned: R
         {(Object.keys(TIER) as Tier[]).map((t) => <button key={t} className={chip(tier === t)} style={tier === t ? undefined : { color: TIER[t].color }} onClick={() => setTier(t)}>{TIER[t].label} · ◉{PRICE[t]}</button>)}
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-white/65">
-        <label className="flex items-center gap-1.5"><input type="checkbox" className="accent-[#ffb21e]" checked={afford} onChange={(e) => setAfford(e.target.checked)} /> Só o que dá pra comprar</label>
-        <label className="flex items-center gap-1.5"><input type="checkbox" className="accent-[#ffb21e]" checked={hide} onChange={(e) => setHide(e.target.checked)} /> Esconder os que já tenho</label>
+        <label className="flex items-center gap-1.5"><input type="checkbox" className="accent-[#fafafa]" checked={afford} onChange={(e) => setAfford(e.target.checked)} /> Só o que dá pra comprar</label>
+        <label className="flex items-center gap-1.5"><input type="checkbox" className="accent-[#fafafa]" checked={hide} onChange={(e) => setHide(e.target.checked)} /> Esconder os que já tenho</label>
         <span className="ml-auto text-white/40">{list.length} {list.length === 1 ? "item" : "itens"}</span>
       </div>
 

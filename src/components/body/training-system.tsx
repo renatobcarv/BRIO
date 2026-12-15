@@ -46,8 +46,8 @@ export function TrainingSystem({ sessions, today, bodyweight, plannedPerWeek, pr
         </div>
         {review.prs.length > 0 && (
           <ul className="mt-3 grid gap-1.5">
-            {review.prs.map((p, i) => <li key={i} className="flex items-center gap-2 rounded-xl px-3 min-h-10 text-sm" style={{ background: "#ffb21e14" }}>
-              <span>🏆</span><span className="flex-1">{p.exercise}</span><span className="num" style={{ color: "#ffb21e" }}>{p.kg} × {p.reps}</span><span className="text-xs text-muted num">1RM ~{p.e1rm}</span></li>)}
+            {review.prs.map((p, i) => <li key={i} className="flex items-center gap-2 rounded-xl px-3 min-h-10 text-sm" style={{ background: "#fafafa14" }}>
+              <span>🏆</span><span className="flex-1">{p.exercise}</span><span className="num" style={{ color: "#fafafa" }}>{p.kg} × {p.reps}</span><span className="text-xs text-muted num">1RM ~{p.e1rm}</span></li>)}
           </ul>
         )}
       </section>

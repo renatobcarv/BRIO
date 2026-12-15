@@ -36,8 +36,8 @@ export function SkillAndCombo({ dash, onCast }: { dash: React.RefObject<DashApi 
     <>
       <AnimatePresence>{h.combo >= 3 && (
         <motion.div key="combo" className="pointer-events-none absolute right-4 top-24 z-20 text-right" initial={{ x: 40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ opacity: 0, x: 20 }}>
-          <motion.p key={h.combo} initial={{ scale: 1.6 }} animate={{ scale: 1 }} className="font-display text-4xl leading-none drop-shadow-[0_0_12px_#ffb21e]" style={{ color: h.combo >= 30 ? "#ff453a" : h.combo >= 15 ? "#ffd60a" : "#fff" }}>{h.combo}</motion.p>
-          <p className="text-[10px] font-bold tracking-[.3em] text-[#ffb21e]">COMBO</p>
+          <motion.p key={h.combo} initial={{ scale: 1.6 }} animate={{ scale: 1 }} className="font-display text-4xl leading-none drop-shadow-[0_0_12px_#fafafa]" style={{ color: h.combo >= 30 ? "#ff453a" : h.combo >= 15 ? "#ffd60a" : "#fff" }}>{h.combo}</motion.p>
+          <p className="text-[10px] font-bold tracking-[.3em] text-[#fafafa]">COMBO</p>
         </motion.div>)}</AnimatePresence>
       <p className="pointer-events-none absolute right-4 top-16 z-20 font-mono text-[11px] text-white/60">☠ {h.kills}</p>
       <button aria-label="Usar habilidade" onPointerDown={(e) => { e.preventDefault(); onCast(); }}

@@ -11,7 +11,7 @@ const CAT: Record<string, { label: string; e: string }> = {
   espiritual: { label: "Espiritual", e: "📖" }, saude: { label: "Saúde", e: "💪" }, financas: { label: "Finanças", e: "💰" }, experiencia: { label: "Experiência", e: "✨" },
 };
 // Fundo quando não há foto: degradês da paleta
-const FALLBACK = ["linear-gradient(150deg,#ff9f0a,#3a0505 70%)", "linear-gradient(150deg,#b7791f,#1a0508 70%)", "linear-gradient(150deg,#ffb21e,#2a0512 70%)", "linear-gradient(150deg,#f5f5f7 -40%,#b7791f 60%,#0a0a0a)"];
+const FALLBACK = ["linear-gradient(150deg,#ff9f0a,#3a0505 70%)", "linear-gradient(150deg,#b7791f,#1a0508 70%)", "linear-gradient(150deg,#fafafa,#2a0512 70%)", "linear-gradient(150deg,#f5f5f7 -40%,#b7791f 60%,#0a0a0a)"];
 const daysTo = (iso: string, today: string) => Math.round((Date.parse(iso) - Date.parse(today)) / 864e5);
 const br = (iso: string) => iso.split("-").reverse().join("/");
 
@@ -21,7 +21,7 @@ export function DreamBoard({ today, dreams, ready, special }: { today: string; d
   return (
     <div className="dream-board">
       <header className="rise mb-6 flex items-end justify-between gap-3">
-        <div><p className="label" style={{ color: "#ffb21e" }}>Quadro de sonhos</p><h1 className="font-display text-5xl mt-2">Por quem e para onde<span className="text-[#ffb21e]">.</span></h1></div>
+        <div><p className="label" style={{ color: "#fafafa" }}>Quadro de sonhos</p><h1 className="font-display text-5xl mt-2">Por quem e para onde<span className="text-[#fafafa]">.</span></h1></div>
         <button className="btn btn-accent shrink-0" onClick={() => setForm({ category: "experiencia" })}>+ Sonho</button>
       </header>
       {!ready && <p className="glass p-4 mb-4 text-sm text-[#ff6961]">Rode a migração <b>supabase/migrations/20261120000000_sonhos.sql</b> no Supabase.</p>}
@@ -54,7 +54,7 @@ export function DreamBoard({ today, dreams, ready, special }: { today: string; d
         ))}
 
         <button onClick={() => setForm({ category: "experiencia" })} className="rise press rounded-[8px] border border-dashed border-[#ff9f0a77] grid place-items-center text-center p-4 hover:bg-white/[.03]">
-          <span><span className="block text-3xl text-[#ffb21e]">+</span><span className="block text-sm mt-1">Novo sonho</span><span className="block text-[11px] text-muted">com foto, prazo e porquê</span></span>
+          <span><span className="block text-3xl text-[#fafafa]">+</span><span className="block text-sm mt-1">Novo sonho</span><span className="block text-[11px] text-muted">com foto, prazo e porquê</span></span>
         </button>
       </div>
 

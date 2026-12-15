@@ -46,7 +46,7 @@ export function Weight({ today, logs, goal, startKg, rate }: { today: string; lo
   const openLog = (l: Log | "new") => { setSheet(l); setF(l === "new" ? { date: today, kg: "" } : { date: l.date, kg: fmt(l.kg) }); };
   const editing = sheet && typeof sheet === "object" ? sheet : null;
 
-  const R = "#ffb21e";
+  const R = "#fafafa";
   const pctPath = Math.round(Math.max(0, Math.min(1, progress)) * 100);
   const onTrack = perWeek != null && rate > 0 ? (losing ? -perWeek >= rate * 0.8 : perWeek >= rate * 0.8) : null;
   const last7 = sorted.at(-2) ? cur - sorted.at(-2)!.kg : null;
@@ -77,13 +77,13 @@ export function Weight({ today, logs, goal, startKg, rate }: { today: string; lo
           <SectionTitle><span className="inline-flex items-center gap-1.5"><Ico d={HI.chart} size={14} />Trajetória</span></SectionTitle>
           <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Gráfico do peso com a linha do plano e a meta">
             {[0, 0.5, 1].map((t) => { const v = min + (max - min) * t; return <g key={t}><line x1={P} x2={W - P} y1={py(v)} y2={py(v)} stroke="rgba(255,255,255,.06)" /><text x={4} y={py(v) + 4} fontSize="11" fill="#6b6b70" fontFamily="monospace">{fmt(v, 0)}</text></g>; })}
-            <line x1={P} x2={W - P} y1={py(goal)} y2={py(goal)} stroke="#ffb21e" strokeDasharray="4 6" opacity=".6" />
-            {planEta && <line x1={px(t0)} y1={py(startKg)} x2={px(planEta)} y2={py(goal)} stroke="#ffb21e" strokeDasharray="2 5" opacity=".7" />}
+            <line x1={P} x2={W - P} y1={py(goal)} y2={py(goal)} stroke="#fafafa" strokeDasharray="4 6" opacity=".6" />
+            {planEta && <line x1={px(t0)} y1={py(startKg)} x2={px(planEta)} y2={py(goal)} stroke="#fafafa" strokeDasharray="2 5" opacity=".7" />}
             <path d={`${path} L${px(sorted.at(-1)!.date)},${H - P} L${px(t0)},${H - P} Z`} fill={R} opacity=".1" />
             <path d={path} fill="none" stroke={R} strokeWidth="2.5" strokeLinejoin="miter" />
-            {sorted.map((l) => <rect key={l.id} x={px(l.date) - 3} y={py(l.kg) - 3} width="6" height="6" fill="#050505" stroke={R} strokeWidth="2" />)}
+            {sorted.map((l) => <rect key={l.id} x={px(l.date) - 3} y={py(l.kg) - 3} width="6" height="6" fill="#09090b" stroke={R} strokeWidth="2" />)}
           </svg>
-          <div className="flex flex-wrap gap-4 mt-2 text-[11px] text-muted"><span className="flex items-center gap-1.5"><i className="h-0.5 w-4" style={{ background: R }} />seu peso</span><span className="flex items-center gap-1.5"><i className="h-0 w-4 border-t border-dashed border-[#ffb21e]" />plano e meta</span></div>
+          <div className="flex flex-wrap gap-4 mt-2 text-[11px] text-muted"><span className="flex items-center gap-1.5"><i className="h-0.5 w-4" style={{ background: R }} />seu peso</span><span className="flex items-center gap-1.5"><i className="h-0 w-4 border-t border-dashed border-[#fafafa]" />plano e meta</span></div>
         </section>
       )}
 

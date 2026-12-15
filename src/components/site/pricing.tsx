@@ -17,8 +17,8 @@ export function Pricing() {
       <div className="grid md:grid-cols-3 gap-4 mt-8 items-stretch">
         {PLANS.map((p, i) => (
           <div key={p.id} data-i={i} className={`in tilt relative rounded-[10px] p-6 border flex flex-col ${p.highlight ? "md:-translate-y-3" : ""}`}
-            style={{ borderColor: p.highlight ? "#ff9f0a" : "rgba(255,255,255,.1)", background: p.highlight ? "radial-gradient(120% 80% at 50% 0%, rgba(255,178,30,.24), #0d0707 70%)" : "linear-gradient(170deg, rgba(255,255,255,.06), #0b0b0d 60%)", boxShadow: p.highlight ? "0 30px 80px -40px #ff9f0a" : "none" }}>
-            {p.highlight && <span className="absolute -top-3 left-1/2 -translate-x-1/2 text-[11px] font-bold tracking-[.2em] rounded-full px-3 py-1 text-black" style={{ background: "linear-gradient(90deg,#ffb21e,#ff9f0a)" }}>MAIS ESCOLHIDO</span>}
+            style={{ borderColor: p.highlight ? "#ff9f0a" : "rgba(255,255,255,.1)", background: p.highlight ? "radial-gradient(120% 80% at 50% 0%, rgba(250,250,250,.24), #0d0707 70%)" : "linear-gradient(170deg, rgba(255,255,255,.06), #0b0b0d 60%)", boxShadow: p.highlight ? "0 30px 80px -40px #ff9f0a" : "none" }}>
+            {p.highlight && <span className="absolute -top-3 left-1/2 -translate-x-1/2 text-[11px] font-bold tracking-[.2em] rounded-full px-3 py-1 text-black" style={{ background: "linear-gradient(90deg,#fafafa,#ff9f0a)" }}>MAIS ESCOLHIDO</span>}
             <p className="font-display text-2xl">{p.name}</p>
             <p className="text-sm text-muted mt-1">{p.tagline}</p>
             <p className="mt-5 flex items-baseline gap-1">

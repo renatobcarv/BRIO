@@ -18,7 +18,7 @@ export default async function Page() {
   const earned = past.map((e) => (e.stage === "vitoria" ? e.glory : e.scar));
   return (
     <div className="war">
-      <header className="rise mb-6"><p className="text-[11px] font-semibold tracking-[.32em]" style={{ color: "#ffb21e" }}>ASCENSION</p>
+      <header className="rise mb-6"><p className="text-[11px] font-semibold tracking-[.32em]" style={{ color: "#fafafa" }}>ASCENSION</p>
         <h1 className="font-display text-5xl mt-2 leading-none tracking-tight uppercase">Event Center</h1>
         <p className="text-sm text-muted mt-2">Eventos nascem da sua periodização. Vencer dá XP extra e uma insígnia de glória; falhar deixa uma cicatriz.</p></header>
 

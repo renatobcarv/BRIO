@@ -45,7 +45,7 @@ export function PosterArt({ id, cat, className = "" }: { id: string; cat: Catego
   const c = CATS[cat].color;
   return (
     <div className={`absolute inset-0 ${className}`}>
-      <div className="absolute inset-0" style={{ background: `radial-gradient(90% 70% at 70% 20%, ${c}55, transparent 60%), linear-gradient(180deg, #1a1a1c, #050505)` }} />
+      <div className="absolute inset-0" style={{ background: `radial-gradient(90% 70% at 70% 20%, ${c}55, transparent 60%), linear-gradient(180deg, #1a1a1c, #09090b)` }} />
       <AnimatePresence>{src && <motion.img key={src} src={src} alt="" className="absolute inset-0 h-full w-full object-cover" initial={{ opacity: 0, scale: 1.06 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }} />}</AnimatePresence>
       <span aria-hidden className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(0,0,0,.15) 0%, rgba(0,0,0,.05) 35%, rgba(0,0,0,.92) 100%)" }} />
     </div>

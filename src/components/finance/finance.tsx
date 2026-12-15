@@ -5,7 +5,7 @@ import { copyPrevMonth, deleteRow, depositBox, linkBoxGoal, saveBoxExtra, saveRo
 import { Card, Empty } from "@/components/ui";
 import { brl, monthLabel } from "@/lib/date";
 
-const ACC = "#ffb21e";
+const ACC = "#fafafa";
 type Row = { id: string; name: string; amount: number; kind?: string };
 const parseMoney = (s: string) => Number(s.replace(/[^\d,.-]/g, "").replace(/\./g, "").replace(",", ".")) || 0;
 const fmtIn = (n: number) => n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -112,7 +112,7 @@ type Box = { id: string; name: string; target: number; monthly: number; saved: n
 type GoalLink = { id: string; title: string; target: number; boxId: string | null };
 type BoxExtra = { deadline: string | null; yieldPct: number };
 type Move = { d: string; v: number };
-const BOX_COLORS = ["#ffb21e", "#30d158", "#64d2ff", "#bf5af2", "#ff6482", "#ff9f0a", "#5e5ce6", "#f5f5f7"];
+const BOX_COLORS = ["#fafafa", "#30d158", "#64d2ff", "#bf5af2", "#ff6482", "#ff9f0a", "#5e5ce6", "#f5f5f7"];
 /** Meses até chegar no objetivo, com aporte mensal e rendimento (% a.a.) compostos. */
 function monthsToGoal(saved: number, target: number, monthly: number, yieldPct: number) {
   if (saved >= target) return 0; const r = Math.pow(1 + yieldPct / 100, 1 / 12) - 1; let v = saved;
@@ -201,7 +201,7 @@ function BoxForm({ box, goals, extra, onDone }: { box: Box; goals: GoalLink[]; e
   const need = f.deadline && left > 0 ? left / monthsUntil(f.deadline) : 0;
   const fld = (k: "target" | "monthly" | "saved", label: string, hint: string) => (
     <label className="grid min-w-0 gap-1"><span className="label">{label}</span>
-      <span className="flex min-w-0 items-center rounded-[10px] border border-white/10 bg-white/[.04] focus-within:border-[#ffb21e88]">
+      <span className="flex min-w-0 items-center rounded-[10px] border border-white/10 bg-white/[.04] focus-within:border-[#fafafa88]">
         <span className="pl-3 text-sm text-muted">R$</span>
         <input className="w-full min-w-0 bg-transparent px-2 py-2.5 num text-[15px] outline-none" inputMode="decimal" value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
       </span>

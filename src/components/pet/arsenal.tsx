@@ -13,7 +13,7 @@ import type { Training } from "@/lib/upgrades";
 import { STAGES } from "@/lib/pet";
 import { ALL, type BeastId } from "@/lib/bestiary";
 
-const A = "#ffb21e";
+const A = "#fafafa";
 /** Símbolo simples de cada espaço (SVG próprio, preto e âmbar). */
 type Props = { owned: Record<string, string>; levels: Record<string, number>; gold: number; drops: { date: string; beast: BeastId; item: string; dup: boolean }[]; kills: number;
   equipped: Equipped; trophies: { id: BeastId; won: number }[]; ready: boolean; petName: string;

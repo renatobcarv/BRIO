@@ -4,7 +4,7 @@ import { CreaturePortrait } from "@/components/body/creature-portrait";
 import { ALL, type BeastId } from "@/lib/bestiary";
 import { sealDifficulty } from "@/lib/items";
 
-const A = "#ffb21e";
+const A = "#fafafa";
 const R = 120, C = 140;
 const arc = (a0: number, a1: number, r = R) => {
   const p = (a: number) => [C + r * Math.cos(((a - 90) * Math.PI) / 180), C + r * Math.sin(((a - 90) * Math.PI) / 180)];

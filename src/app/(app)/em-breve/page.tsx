@@ -13,7 +13,7 @@ export default function EmBreve() {
         {FUTURE.map((f) => (
           <li key={f.href} className="glass p-5 flex items-center justify-between gap-3">
             <div><p className="font-semibold">{f.label}</p><p className="text-sm text-muted mt-0.5">{f.hint}</p></div>
-            <span className="tag shrink-0" style={{ color: "#ffb21e" }}>Restrita</span>
+            <span className="tag shrink-0" style={{ color: "#fafafa" }}>Restrita</span>
           </li>
         ))}
       </ul>

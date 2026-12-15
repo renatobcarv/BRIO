@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { CARDIO, cardioSummary, kcalOf, kindOf, pace, speed, type CardioKind, type Run } from "@/lib/cardio";
 
-const A = "#ffb21e";
+const A = "#fafafa";
 /** Mobilidade, alongamento e aquecimento: só duração (sem distância, ritmo ou calorias). */
 export const isMobility = (name: string) => /mobilidad|alongament|aquecimento|warm.?up|yoga|libera[cç][aã]o|foam|rolo|stretch|respira/i.test(name);
 const n = (v: string) => Number(String(v).replace(",", ".")) || 0;

@@ -30,7 +30,7 @@ import { artKey, speciesOf } from "@/lib/pet";
 import { PetWithGear, type WornGear } from "./gear-on-pet";
 
 const SKILL_NAME: Record<string, string> = { investida: "investida", nova: "explosão", projeteis: "projéteis", laminas: "lâminas", raio: "raio" };
-const A = "#ffb21e", RED = "#ff453a", GREEN = "#30d158", BLUE = "#78aaff";
+const A = "#fafafa", RED = "#ff453a", GREEN = "#30d158", BLUE = "#78aaff";
 type Run = { id: number; seed: number; hp: number; stage: number; stats: Stats; ally?: boolean; skills?: string[]; mode?: "normal" | "heroico"; date?: string; helper?: string; bag?: Record<string, number>; meta?: string[]; map?: MapItem; dashSkill?: string };
 type Pop = { id: number; side: "pet" | "foe"; text: string; color: string; big?: boolean };
 const INTENT_ICON: Record<string, string> = { ataque: "⚔️", pesado: "🪓", rapido: "⚡", defesa: "🛡️", veneno: "☠️", carga: "⏳" };
@@ -42,7 +42,7 @@ function RoomChoices({ choices, disabled, onChoose }: { choices: ChoiceKey[]; di
         const choice = CHOICES.find((item) => item.key === key)!;
         return (
           <motion.button key={key} type="button" whileTap={{ scale: 0.96 }} disabled={disabled} onClick={() => onChoose(key)}
-            className="group flex min-w-0 basis-[calc(50%-4px)] flex-col items-center rounded-xl border border-white/15 bg-[#121016] p-2 text-center hover:border-[#ffb21e]/60 focus-visible:outline-2 focus-visible:outline-[#ffb21e] disabled:opacity-40 sm:basis-[calc(25%-6px)]">
+            className="group flex min-w-0 basis-[calc(50%-4px)] flex-col items-center rounded-xl border border-white/15 bg-[#121016] p-2 text-center hover:border-[#fafafa]/60 focus-visible:outline-2 focus-visible:outline-[#fafafa] disabled:opacity-40 sm:basis-[calc(25%-6px)]">
             <span aria-hidden="true" className="relative grid size-14 place-items-center overflow-hidden rounded-lg bg-black sm:size-16">
               <Art src={`/cards/caminhos/${key}.webp`} className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-105 motion-reduce:transition-none" fallback={<span className="text-xl">{choice.icon}</span>} />
             </span>
@@ -305,7 +305,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
               <motion.div className="w-full max-w-sm rounded-3xl border border-white/15 bg-[#0d0d10f0] p-5 text-center" initial={{ y: 30, scale: 0.95 }} animate={{ y: 0, scale: 1 }}>
                 <p className="text-5xl">{evOut.icon}</p>
                 <h3 className="mt-2 font-display text-2xl">{evOut.title}</h3>
-                {evOut.lines.map((l, i) => <p key={i} className={i === 0 ? "mt-3 text-[15px] italic leading-relaxed text-white/90" : "mt-1 text-[13px] font-bold text-[#ffb21e]"}>{l}</p>)}
+                {evOut.lines.map((l, i) => <p key={i} className={i === 0 ? "mt-3 text-[15px] italic leading-relaxed text-white/90" : "mt-1 text-[13px] font-bold text-[#fafafa]"}>{l}</p>)}
                 <p className="mt-3 text-[11px] text-white/40">Guardado no 📖 diário de descobertas</p>
                 <button className="mt-4 w-full rounded-2xl bg-white/10 py-3 font-bold" onClick={() => setEvOut(null)}>Continuar</button>
               </motion.div>
@@ -471,7 +471,7 @@ export function Battle({ run, pet, gear = [], onClose }: { run: Run; pet: { name
             {available(s, run.stage).filter((a) => a.key !== "cobrar").map((a) => (
               <motion.button key={a.key} whileTap={{ scale: 0.96 }} disabled={busy || !a.ready} onClick={() => act(a.key)} title={a.desc}
                 aria-label={`${a.name}. ${a.desc}${a.left ? ` Recarga: ${a.left} turnos.` : ""}`}
-                className="group relative isolate flex min-h-14 items-end justify-center overflow-hidden rounded-lg border border-white/15 bg-[#101014] px-1 pb-1.5 text-center hover:border-[#ffb21e] focus-visible:outline-2 focus-visible:outline-[#ffb21e] disabled:opacity-60 sm:min-h-[70px]">
+                className="group relative isolate flex min-h-14 items-end justify-center overflow-hidden rounded-lg border border-white/15 bg-[#101014] px-1 pb-1.5 text-center hover:border-[#fafafa] focus-visible:outline-2 focus-visible:outline-[#fafafa] disabled:opacity-60 sm:min-h-[70px]">
                 <SkillArt pixel res={32} skill={a.key} icon={a.icon} className="!absolute inset-0 -z-20 rounded-none transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none" />
                 <span aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-black via-black/35 to-transparent" />
                 <span className="text-[10.5px] font-semibold leading-tight drop-shadow-sm">{a.name}</span>

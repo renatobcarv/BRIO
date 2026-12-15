@@ -28,7 +28,7 @@ export function UpdatesBell() {
       <button onClick={toggle} aria-label={`Novidades${unread ? `: ${unread} não lidas` : ""}`} aria-expanded={open}
         className="relative grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-black/60 backdrop-blur-xl">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg>
-        {unread > 0 && <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-[#ffb21e] px-1 text-[11px] font-bold text-black">{unread}</motion.span>}
+        {unread > 0 && <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-[#fafafa] px-1 text-[11px] font-bold text-black">{unread}</motion.span>}
       </button>
       <AnimatePresence>
         {open && (
@@ -36,9 +36,9 @@ export function UpdatesBell() {
             className="absolute right-0 mt-2 max-h-[70vh] w-[min(360px,calc(100vw-32px))] overflow-y-auto rounded-2xl border border-white/10 bg-[#0d0d10f5] p-3 shadow-2xl backdrop-blur-xl">
             <p className="px-1 pb-2 text-[11px] font-bold tracking-[.25em] text-white/50">NOVIDADES</p>
             {UPDATES.map((u) => { const isNew = seen && !seen.includes(u.id); return (
-              <div key={u.id} className="mb-2 rounded-xl border p-3" style={{ borderColor: isNew ? "#ffb21e55" : "rgba(255,255,255,.06)", background: isNew ? "#ffb21e0d" : "transparent" }}>
-                <div className="flex items-baseline justify-between gap-2"><b className="text-[14px]">{u.title}</b><span className="shrink-0 text-[11px] text-white/40">{isNew && <span className="mr-1 font-bold text-[#ffb21e]">NOVO</span>}{fmt(u.date)}</span></div>
-                <ul className="mt-1.5 space-y-1">{u.items.map((t, i) => <li key={i} className="flex gap-2 text-[12.5px] leading-snug text-white/70"><span className="text-[#ffb21e]">•</span>{t}</li>)}</ul>
+              <div key={u.id} className="mb-2 rounded-xl border p-3" style={{ borderColor: isNew ? "#fafafa55" : "rgba(255,255,255,.06)", background: isNew ? "#fafafa0d" : "transparent" }}>
+                <div className="flex items-baseline justify-between gap-2"><b className="text-[14px]">{u.title}</b><span className="shrink-0 text-[11px] text-white/40">{isNew && <span className="mr-1 font-bold text-[#fafafa]">NOVO</span>}{fmt(u.date)}</span></div>
+                <ul className="mt-1.5 space-y-1">{u.items.map((t, i) => <li key={i} className="flex gap-2 text-[12.5px] leading-snug text-white/70"><span className="text-[#fafafa]">•</span>{t}</li>)}</ul>
               </div>); })}
           </motion.div>)}
       </AnimatePresence>

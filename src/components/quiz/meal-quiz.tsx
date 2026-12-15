@@ -10,7 +10,7 @@ type Food = { id: string; name: string; portion: string | null; kcal: number; pr
 type Pick = { name: string; kcal: number; protein_g: number; carbs_g: number; fat_g: number; favorite?: boolean };
 
 const slotStyle = (label: string) =>
-  /caf[eé]|manh/i.test(label) ? { color: "#ffb21e", icon: "M5 8h11v6a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5zM16 10h2a2 2 0 0 1 0 4h-2M8 3v2M11 3v2" }
+  /caf[eé]|manh/i.test(label) ? { color: "#fafafa", icon: "M5 8h11v6a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5zM16 10h2a2 2 0 0 1 0 4h-2M8 3v2M11 3v2" }
   : /almo/i.test(label) ? { color: "#30d158", icon: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8a4 4 0 1 0 0 8" }
   : /lanche/i.test(label) ? { color: "#ffcc66", icon: "M12 7c-3-3-8-1-8 4 0 5 4 9 8 9s8-4 8-9c0-5-5-7-8-4zM12 7c0-2 1-4 3-4" }
   : /jant/i.test(label) ? { color: "#ff9f0a", icon: "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" }
@@ -97,11 +97,11 @@ export function MealQuiz({ date, slots, foods, saved = [], planned = {}, doneSlo
           <div className="grid gap-4">
             <div className="grid grid-cols-2 gap-2.5">
               <div className="rounded-[8px] bg-[#141416] p-4 text-center"><p className="num text-4xl">{kcal}</p><p className="text-xs text-muted">kcal</p></div>
-              <div className="rounded-[8px] p-4 text-center" style={{ background: "#ffb21e18" }}><p className="num text-4xl" style={{ color: "#ffb21e" }}>{Math.round(prot)}</p><p className="text-xs text-muted">g de proteína</p></div>
+              <div className="rounded-[8px] p-4 text-center" style={{ background: "#fafafa18" }}><p className="num text-4xl" style={{ color: "#fafafa" }}>{Math.round(prot)}</p><p className="text-xs text-muted">g de proteína</p></div>
             </div>
             <div>
               <div className="flex justify-between text-xs text-muted mb-1"><span>Proteína do dia</span><span className="num">{Math.round(proteinSoFar + prot)} / {proteinGoal} g</span></div>
-              <div className="h-2.5 rounded-full bg-white/[.08] overflow-hidden"><div className="h-full rounded-full bar-grow" style={{ width: `${Math.min(100, ((proteinSoFar + prot) / proteinGoal) * 100)}%`, background: "#ffb21e", boxShadow: "0 0 12px #ffb21e" }} /></div>
+              <div className="h-2.5 rounded-full bg-white/[.08] overflow-hidden"><div className="h-full rounded-full bar-grow" style={{ width: `${Math.min(100, ((proteinSoFar + prot) / proteinGoal) * 100)}%`, background: "#fafafa", boxShadow: "0 0 12px #fafafa" }} /></div>
               {reachesGoal && <p className="text-sm mt-2 font-semibold" style={{ color: "#30d158" }}>Esta refeição fecha sua meta de proteína: +25 XP extra</p>}
             </div>
           </div>) },

@@ -8,7 +8,7 @@ import { MESTRE } from "@/lib/personas";
 import { MUSCLES, type PlannedEx } from "@/lib/training";
 import { Sheet } from "@/components/kit";
 
-const A = "#ffb21e";
+const A = "#fafafa";
 const WD = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const altsFor = (e: PlannedEx) => [...new Set(Object.values(POOL).flatMap((p) => p[e.muscle] ?? []))].filter((x) => x !== e.name);
 

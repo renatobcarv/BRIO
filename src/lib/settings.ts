@@ -44,7 +44,7 @@ export const DEFAULT_CATEGORIES: FinCategory[] = [
   cat("moradia", "Moradia", "fixo", "#f5f5f7"), cat("contas", "Contas da casa", "fixo", "#3a7bd5"),
   cat("transporte", "Transporte", "fixo", "#5aa9ff"), cat("faculdade", "Faculdade", "fixo", "#2f6fd6"),
   cat("assinaturas", "Assinaturas", "fixo", "#8ec5ff"),
-  cat("alimentacao", "Alimentação", "variavel", "#f5f5f7"), cat("ofertas", "Ofertas (Congregação)", "variavel", "#ffb21e"),
+  cat("alimentacao", "Alimentação", "variavel", "#f5f5f7"), cat("ofertas", "Ofertas (Congregação)", "variavel", "#fafafa"),
   cat("saude", "Saúde", "variavel", "#ff9f0a"), cat("lazer", "Lazer", "variavel", "#d49bff"),
   cat("roupas", "Roupas", "variavel", "#ffcc66"), cat("outros", "Outros", "variavel", "#9a978f"),
 ];

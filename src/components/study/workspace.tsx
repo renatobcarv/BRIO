@@ -218,7 +218,7 @@ export function Workspace({ session, initial, notes, evidence, providers, links 
         {!closed && (
           <form className="sticky bottom-0 bg-[#100C18]/80 pt-2 pb-[max(env(safe-area-inset-bottom),8px)] border-t border-white/[.06]" onSubmit={(e) => { e.preventDefault(); send(text); }}>
             <div className="flex gap-1.5 overflow-x-auto pb-2 -mx-1 px-1" role="toolbar" aria-label="Ações rápidas">
-              {QUICK.map((q) => <button key={q[0]} type="button" disabled={busy} onClick={() => quick(q)} className="shrink-0 min-h-9 px-3 border border-white/10 bg-[#0b0b0b] text-[12px] text-white/70 hover:text-white hover:border-[#8B5CF666] disabled:opacity-40">{q[0]}</button>)}
+              {QUICK.map((q) => <button key={q[0]} type="button" disabled={busy} onClick={() => quick(q)} className="shrink-0 min-h-9 px-3 border border-white/10 bg-[#121214] text-[12px] text-white/70 hover:text-white hover:border-[#8B5CF666] disabled:opacity-40">{q[0]}</button>)}
             </div>
             <div className="flex items-end gap-2">
               <textarea ref={taRef} rows={1} className="field flex-1 !min-h-12 max-h-48 py-3 !resize-none leading-relaxed" placeholder={mode === "socratico" || mode === "avaliar" || mode === "revisar" ? "Sua resposta, com suas palavras…" : "Pergunte, responda ou cole seu código…"}

@@ -6,7 +6,7 @@ import { feedPet } from "@/app/(app)/mascote-actions";
 import { FOODS, hunger, type Care, type Mood } from "@/lib/pet-care";
 import { sfx } from "@/lib/sfx";
 
-const A = "#ffb21e";
+const A = "#fafafa";
 
 /** Cuidar do mascote: humor (fome + sua constância), fome e comida comprada com Ouro. */
 export function PetCare({ name, mood, care, gold, hp, maxHp }: { name: string; mood: Mood; care: Care; gold: number; hp: number; maxHp: number }) {

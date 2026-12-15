@@ -15,7 +15,7 @@ export type PetView = { id: string; name: string; species: string; adopted_on: s
   todayBuff: { label: string; pct: number } | null; buffs: { date: string; label: string }[]; feedToday: number; fed: { date: string; xp: number; label: string }[]; bonusTotal: number };
 
 const MOOD: Record<string, { t: string; c: string }> = {
-  alimentado: { t: "Alimentado hoje", c: "#30d158" }, satisfeito: { t: "Satisfeito", c: "#ffb21e" }, "com fome": { t: "Com fome", c: "#ffd28a" }, faminto: { t: "Faminto", c: "#ff453a" },
+  alimentado: { t: "Alimentado hoje", c: "#30d158" }, satisfeito: { t: "Satisfeito", c: "#fafafa" }, "com fome": { t: "Com fome", c: "#ffd28a" }, faminto: { t: "Faminto", c: "#ff453a" },
 };
 
 export function PetArt({ p, size = 260 }: { p: Pick<PetView, "name" | "species" | "mood" | "stage">; size?: number }) {
@@ -81,7 +81,7 @@ export function PetPage({ p, ready, draws, month, today, hud }: { p: PetView | n
     }
   }, [petId, stageFrom]);
 
-  if (!ready) return <p className="hunt-card p-5 text-sm">Rode a migração <code className="text-[#ffb21e]">20261125000000_mascote.sql</code> no Supabase.</p>;
+  if (!ready) return <p className="hunt-card p-5 text-sm">Rode a migração <code className="text-[#fafafa]">20261125000000_mascote.sql</code> no Supabase.</p>;
   const owned = new Set(draws.map((d) => d.species));
   const used = draws.filter((d) => d.month === month && !d.free).length, firstFree = draws.length === 0;
   const left = firstFree ? 1 : Math.max(0, DRAWS_PER_MONTH - used);
@@ -103,13 +103,13 @@ export function PetPage({ p, ready, draws, month, today, hud }: { p: PetView | n
           <div className="grid place-items-center"><PetArt p={p} size={300} /></div>
           <div>
             <p className="label">{speciesOf(p.species).name} · {p.stage.name} · <span style={{ color: m.c }}>{m.t}</span></p>
-            <button className="font-display text-6xl mt-1 text-left hover:text-[#ffb21e]" title="Renomear" onClick={() => { const n = prompt("Novo nome", p.name)?.trim(); if (n) start(async () => { await renamePet(n); router.refresh(); }); }}>{p.name}</button>
+            <button className="font-display text-6xl mt-1 text-left hover:text-[#fafafa]" title="Renomear" onClick={() => { const n = prompt("Novo nome", p.name)?.trim(); if (n) start(async () => { await renamePet(n); router.refresh(); }); }}>{p.name}</button>
             <p className="text-white/55 mt-2 text-[14px]">{speciesOf(p.species).trait} Desde {p.adopted_on.split("-").reverse().join("/")} · {p.essence.toLocaleString("pt-BR")} de essência · {p.bonusTotal.toLocaleString("pt-BR")} XP de bônus que ele já te deu.</p>
-            <div className="mt-5 flex justify-between label !text-[9px]"><span>{p.stage.name}</span><span style={{ color: "#ffb21e" }}>{p.next ? `${p.next.name} em ${(p.next.from - p.essence).toLocaleString("pt-BR")}` : "Fase máxima"}</span></div>
+            <div className="mt-5 flex justify-between label !text-[9px]"><span>{p.stage.name}</span><span style={{ color: "#fafafa" }}>{p.next ? `${p.next.name} em ${(p.next.from - p.essence).toLocaleString("pt-BR")}` : "Fase máxima"}</span></div>
             <div className="flex gap-[3px] mt-1.5" aria-hidden>{Array.from({ length: 20 }, (_, i) => <i key={i} className="h-[6px] flex-1" style={{ background: i < Math.round(p.progress * 20) ? p.stage.aura : "rgba(255,255,255,.08)" }} />)}</div>
-            <div className={`mt-5 border p-4 rounded-[8px] ${p.todayBuff ? "border-[#ffb21e66] bg-[#ffb21e10]" : "border-white/10"}`}>
+            <div className={`mt-5 border p-4 rounded-[8px] ${p.todayBuff ? "border-[#fafafa66] bg-[#fafafa10]" : "border-white/10"}`}>
               <p className="label !text-[9px]">Bônus de hoje</p>
-              <p className="font-display text-3xl mt-1" style={{ color: p.todayBuff ? "#ffb21e" : "#8a8a90" }}>{p.todayBuff ? p.todayBuff.label : "Nenhum hoje"}</p>
+              <p className="font-display text-3xl mt-1" style={{ color: p.todayBuff ? "#fafafa" : "#8a8a90" }}>{p.todayBuff ? p.todayBuff.label : "Nenhum hoje"}</p>
               <p className="text-[12.5px] text-white/55 mt-1">{p.todayBuff ? "Vale para todo XP que você ganhar hoje. Aproveite." : hungry ? "Com fome ele não dá bônus. Faça algo hoje para alimentá-lo." : `Chance diária na fase ${p.stage.name}: ${Math.round(p.stage.buffChance * 100)}%. Não é sempre: volte amanhã.`}</p>
             </div>
             <p className="text-[12.5px] mt-3 text-white/60">Comeu hoje: <b className="text-white">{p.feedToday} de essência</b></p>
@@ -120,7 +120,7 @@ export function PetPage({ p, ready, draws, month, today, hud }: { p: PetView | n
       <section className="hunt-card relative overflow-hidden p-6 lg:p-8 grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-6 items-center">
         <div>
           <p className="label">Sorteio</p>
-          <h2 className="font-display text-4xl mt-1">{p ? "Tente a sorte" : "Sorteie seu primeiro mascote"}<span className="text-[#ffb21e]">.</span></h2>
+          <h2 className="font-display text-4xl mt-1">{p ? "Tente a sorte" : "Sorteie seu primeiro mascote"}<span className="text-[#fafafa]">.</span></h2>
           <p className="text-white/60 text-[14px] mt-2">{firstFree ? "O primeiro sorteio é grátis." : `${left} de ${DRAWS_PER_MONTH} sorteios restantes em ${month.split("-").reverse().join("/")}.`} Repetido vira +{DUPLICATE_ESSENCE} de essência para o mascote ativo. O dragão sai em cerca de 1 a cada 100.</p>
           <button className="btn btn-accent mt-5 !min-h-14 !px-8" disabled={pending || left <= 0} onClick={doDraw}>{rolling ? "Sorteando…" : left > 0 ? "Sortear" : "Sem sorteios este mês"}</button>
           {err && <p className="text-[12.5px] text-[#ff453a] mt-3" role="alert">{err}</p>}
@@ -142,15 +142,15 @@ export function PetPage({ p, ready, draws, month, today, hud }: { p: PetView | n
 
       {/* Coleção */}
       <section className="hunt-card p-5">
-        <div className="flex items-baseline justify-between mb-3"><p className="label">Coleção</p><span className="font-mono text-[12px] text-[#ffb21e]">{owned.size}/{SPECIES.length}</span></div>
+        <div className="flex items-baseline justify-between mb-3"><p className="label">Coleção</p><span className="font-mono text-[12px] text-[#fafafa]">{owned.size}/{SPECIES.length}</span></div>
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
           {SPECIES.map((s) => { const has = owned.has(s.key), r = RARITY[s.rarity], active = p?.species === s.key; return (
             <button key={s.key} disabled={!has || active} onClick={() => { setPick(s.key); setName(p?.name ?? ""); }}
-              className={`relative text-center border rounded-[8px] p-3 transition-colors ${active ? "border-[#ffb21e] bg-[#ffb21e10]" : has ? "border-white/10 hover:border-white/30" : "border-white/[.05]"}`}>
+              className={`relative text-center border rounded-[8px] p-3 transition-colors ${active ? "border-[#fafafa] bg-[#fafafa10]" : has ? "border-white/10 hover:border-white/30" : "border-white/[.05]"}`}>
               <PetPortrait species={s.key} stage={active && p ? p.stage : STAGES[0]} size={64} className={`mx-auto ${has ? "" : "brightness-[.17] grayscale"}`} />
               <span className="block text-[13px] font-semibold mt-2">{has ? s.name : "???"}</span>
               <span className="block text-[10px] font-mono mt-0.5" style={{ color: r.color }}>{r.label} · {s.exclusive ? "Só em eventos" : `${chance(s.key).toFixed(1).replace(".", ",")}%`}</span>
-              {active && <span className="absolute top-1.5 right-1.5 text-[9px] uppercase tracking-wider text-[#ffb21e]">ativo</span>}
+              {active && <span className="absolute top-1.5 right-1.5 text-[9px] uppercase tracking-wider text-[#fafafa]">ativo</span>}
             </button>); })}
         </div>
         <p className="text-[11.5px] text-white/45 mt-2">Toque num mascote que você já tem para torná-lo o ativo. A essência e a fase continuam: o vínculo é seu.</p>
@@ -162,14 +162,14 @@ export function PetPage({ p, ready, draws, month, today, hud }: { p: PetView | n
             <p className="label mb-3">Fases</p>
             <ol className="grid gap-px bg-white/[.06] border border-white/[.06]">
               {STAGES.map((s) => { const on = s.key === p.stage.key, done = p.essence >= s.from; return (
-                <li key={s.key} className={`flex items-center gap-3 px-3 py-2.5 ${on ? "bg-[#140303]" : "bg-[#080808]"} ${done ? "" : "opacity-55"}`}>
-                  <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left hover:text-[#ffb21e]"
+                <li key={s.key} className={`flex items-center gap-3 px-3 py-2.5 ${on ? "bg-[#27272a]" : "bg-[#121214]"} ${done ? "" : "opacity-55"}`}>
+                  <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left hover:text-[#fafafa]"
                     onClick={() => setEvolution(s)} aria-current={on ? "step" : undefined} aria-label={`Ver evolução: ${s.name}`}>
                     <PetPortrait species={p.species} stage={s} size={40} />
                     <span className="font-semibold">{s.name}</span>
                   </button>
                   <span className="font-mono text-[11px] text-white/50">{s.from.toLocaleString("pt-BR")}</span>
-                  <span className="font-mono text-[11px] text-[#ffb21e] w-28 text-right">{Math.round(s.buffChance * 100)}% · até +{Math.round(s.buffMax * 100)}%</span>
+                  <span className="font-mono text-[11px] text-[#fafafa] w-28 text-right">{Math.round(s.buffChance * 100)}% · até +{Math.round(s.buffMax * 100)}%</span>
                 </li>); })}
             </ol>
             <p className="text-[11.5px] text-white/45 mt-2">Toque numa fase para ver a evolução. À direita estão a chance de bônus por dia e o bônus máximo.</p>
@@ -177,7 +177,7 @@ export function PetPage({ p, ready, draws, month, today, hud }: { p: PetView | n
           <section className="hunt-card p-5">
             <p className="label mb-3">Do que ele se alimentou</p>
             {p.fed.length === 0 ? <p className="text-[13px] text-white/50">Ainda nada. Registre um treino, estudo ou leitura.</p> : (
-              <ul className="divide-y divide-white/[.06]">{p.fed.map((f, i) => <li key={i} className="flex items-center gap-3 py-2 text-[13px]"><span className="font-mono text-[11px] text-white/40 w-12">{f.date.slice(8)}/{f.date.slice(5, 7)}</span><span className="flex-1 truncate">{f.label}</span><span className="num" style={{ color: "#ffb21e" }}>+{f.xp}</span></li>)}</ul>)}
+              <ul className="divide-y divide-white/[.06]">{p.fed.map((f, i) => <li key={i} className="flex items-center gap-3 py-2 text-[13px]"><span className="font-mono text-[11px] text-white/40 w-12">{f.date.slice(8)}/{f.date.slice(5, 7)}</span><span className="flex-1 truncate">{f.label}</span><span className="num" style={{ color: "#fafafa" }}>+{f.xp}</span></li>)}</ul>)}
             {p.buffs.length > 0 && <><p className="label mt-5 mb-2">Últimos bônus</p><ul className="grid gap-1">{p.buffs.slice(0, 5).map((b) => <li key={b.date} className="text-[12.5px] text-white/65"><span className="font-mono text-white/40 mr-2">{b.date.slice(8)}/{b.date.slice(5, 7)}</span>{b.label}</li>)}</ul></>}
           </section>
         </div>)}

@@ -49,7 +49,7 @@ export function ChallengeToday({ a: a0, today, compact = false, custom = [] }: {
         {c.items.map((raw) => {
           const it = scaled(raw, a.days), v = a.log[today]?.[it.key] ?? 0, done = v >= it.target, pct = Math.min(1, v / it.target);
           return (
-            <li key={it.key} className="relative bg-[#080808] px-3 py-2 overflow-hidden">
+            <li key={it.key} className="relative bg-[#121214] px-3 py-2 overflow-hidden">
               <motion.span aria-hidden className="absolute inset-y-0 left-0" style={{ background: `${color}1a` }} initial={false} animate={{ width: `${pct * 100}%` }} transition={spring} />
               <div className="relative flex items-center gap-3 min-h-[38px]">
                 {it.check ? (

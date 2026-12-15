@@ -8,7 +8,7 @@ import { MESTRE } from "@/lib/personas";
 import { absence } from "@/lib/mestre";
 import type { Program } from "@/lib/training";
 
-const A = "#ffb21e";
+const A = "#fafafa";
 const ORDERS = {
   treino: ["Cumpra o combinado.", "Abra o treino de hoje. Comece pelo aquecimento e execute uma série de cada vez.", "Abrir treino de hoje"],
   andamento: ["Termine o que começou.", "Retome a sessão e mantenha a técnica até a última série.", "Retomar sessão"],
@@ -44,7 +44,7 @@ export function MasterCard({ program, workouts, today, nutrition, day, onViewDay
       </header>
       <div className="grid gap-4 px-4 pb-5 sm:px-6 lg:grid-cols-2 lg:items-start">
         <div className="space-y-4 min-w-0">
-        <div className="rounded-xl border border-[#ffb21e55] border-l-[3px] border-l-[#ffb21e] bg-[linear-gradient(125deg,#2b200f,#141311_70%)] p-4">
+        <div className="rounded-xl border border-[#fafafa55] border-l-[3px] border-l-[#fafafa] bg-[linear-gradient(125deg,#2b200f,#141311_70%)] p-4">
           <p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#ffcb68]">{returning ? "Ordem de retorno" : "Ordem do dia"}</p>
           <p className="mt-1.5 font-display text-2xl font-bold uppercase leading-tight text-white">{command}</p>
           <p className="mt-1.5 max-w-prose text-sm leading-snug text-white/80">{returning || instruction}</p>
@@ -61,7 +61,7 @@ export function MasterCard({ program, workouts, today, nutrition, day, onViewDay
             </div>
             {percent !== null && (
               <div aria-hidden="true" className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
-                <div className="h-full rounded-full bg-[#ffb21e]" style={{ width: `${Math.min(100, Math.max(0, percent))}%` }} />
+                <div className="h-full rounded-full bg-[#fafafa]" style={{ width: `${Math.min(100, Math.max(0, percent))}%` }} />
               </div>
             )}
           </section>

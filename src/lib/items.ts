@@ -7,7 +7,7 @@ export type Tier = "comum" | "raro" | "epico" | "lendario";
 export type Gear = { id: string; name: string; slot: Attr; tier: Tier; pct: number; from: string; how: string; lore: string; source: "conquista" | "saque" | "evento" };
 export const TIER: Record<Tier, { label: string; color: string; pct: number }> = {
   comum: { label: "Comum", color: "#9ea3aa", pct: 4 }, raro: { label: "Raro", color: "#f5f5f7", pct: 6 },
-  epico: { label: "Épico", color: "#ff9f0a", pct: 8 }, lendario: { label: "Lendário", color: "#ffb21e", pct: 10 },
+  epico: { label: "Épico", color: "#ff9f0a", pct: 8 }, lendario: { label: "Lendário", color: "#fafafa", pct: 10 },
 };
 export const SLOTS: { slot: Attr; label: string }[] = [
   { slot: "forca", label: "Garras" }, { slot: "vigor", label: "Coração" }, { slot: "sabedoria", label: "Olhar" },

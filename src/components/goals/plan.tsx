@@ -5,7 +5,7 @@ import { deleteGoalDoc, goalDocUrl, saveGoalPlan, setPlanDeposit, uploadGoalDoc 
 import { planFromSheet, schedule, type GoalPlan } from "@/lib/goal-plan";
 import type { GoalRow } from "@/lib/goals";
 
-const A = "#ffb21e", IN = "#30d158", RED = "#ff453a";
+const A = "#fafafa", IN = "#30d158", RED = "#ff453a";
 const MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const lab = (m: string) => `${MES[+m.slice(5, 7) - 1]}/${m.slice(2, 4)}`;
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
@@ -115,7 +115,7 @@ export function GoalPlanView({ goal, today }: { goal: GoalRow; today: string }) 
               <div className="grid grid-cols-[64px_1fr_1fr_1fr] gap-2 bg-white/[.04] px-3 py-2 text-[10px] font-bold tracking-[.1em] text-white/45"><span>MÊS</span><span>MÍNIMO</span><span>REAL</span><span className="text-right">SALDO</span></div>
               <ul className="max-h-[420px] overflow-y-auto">
                 {s.rows.map((r) => (
-                  <li key={r.m} className={`grid grid-cols-[64px_1fr_1fr_1fr] items-center gap-2 border-t border-white/[.05] px-3 py-1.5 text-[13px] ${r.isNow ? "bg-[#ffb21e14]" : ""}`}>
+                  <li key={r.m} className={`grid grid-cols-[64px_1fr_1fr_1fr] items-center gap-2 border-t border-white/[.05] px-3 py-1.5 text-[13px] ${r.isNow ? "bg-[#fafafa14]" : ""}`}>
                     <span className="num" style={{ color: r.isNow ? A : undefined }}>{lab(r.m)}</span>
                     <span className="num text-white/60">{brl(r.min)}</span>
                     <input inputMode="decimal" aria-label={`Depósito real de ${lab(r.m)}`} defaultValue={r.real ?? ""} placeholder={r.past ? "—" : ""} onBlur={(e) => { if (e.target.value !== String(r.real ?? "")) setReal(r.m, e.target.value); }}

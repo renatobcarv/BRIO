@@ -22,7 +22,7 @@ export function SpaceSkillPicker() {
       <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
         {SPACE_SKILLS.map((k) => (
           <button key={k.key} disabled={pending} onClick={() => start(async () => { const e = await setDashSkill(k.key); if (!e) setCur(k.key); })}
-            className="rounded-xl border p-2.5 text-left transition" style={{ borderColor: cur === k.key ? "#ffb21e" : "rgba(255,255,255,.08)", background: cur === k.key ? "#ffb21e18" : "rgba(0,0,0,.3)" }}>
+            className="rounded-xl border p-2.5 text-left transition" style={{ borderColor: cur === k.key ? "#fafafa" : "rgba(255,255,255,.08)", background: cur === k.key ? "#fafafa18" : "rgba(0,0,0,.3)" }}>
             <span className="text-xl">{k.icon}</span><span className="block text-[13px] font-semibold">{k.name}</span><span className="block text-[10.5px] leading-snug text-white/55">{k.desc}</span>
           </button>))}
       </div>

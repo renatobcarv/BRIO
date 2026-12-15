@@ -9,7 +9,7 @@ import { GREET, GREET_DIET, HANDOFF, reactTo } from "@/lib/consult-talk";
 import { MESTRE, NUTRI } from "@/lib/personas";
 import { GOALS, MUSCLES, PHASE_KINDS, type Goal, type Muscle } from "@/lib/training";
 
-const A = "#ffb21e";
+const A = "#fafafa";
 type Diet = { sex: "m" | "f"; age: number; cm: number; kg: number; meals: number; likes: string; dislikes: string; restrictions: string; budget: "economico" | "normal" | "livre"; cook: "pouco" | "medio" | "muito"; dietGoal?: "perder" | "manter" | "ganhar" | "recomp"; targetKg?: number; weeks?: number };
 type Opt<T> = { v: T; l: string; d?: string };
 type Q = { who: "treino" | "dieta"; key: string; ask: string; why?: string; opts?: Opt<unknown>[]; multi?: number; input?: "number" | "text"; unit?: string; skip?: boolean; when?: (a: Record<string, unknown>) => boolean };
@@ -164,7 +164,7 @@ export function Consult({ kind = "completo" }: { kind?: "completo" | "dieta" }) 
   return (
     <>
       <button type="button" onClick={() => { setOpen(true); setI(0); setTxt(""); setRes(null); setMsg(""); setChat([]); setDietRes(null); setTyping(first); setTimeout(() => { setTyping(null); setChat([{ id: ++msgId, from: first, text: kind === "dieta" ? GREET_DIET : GREET[first] }]); }, 1300); }}
-        className="press mt-4 flex w-full items-center gap-3 rounded-2xl border border-[#ffb21e55] bg-[linear-gradient(120deg,#2d2111,#111111_72%)] p-4 text-left">
+        className="press mt-4 flex w-full items-center gap-3 rounded-2xl border border-[#fafafa55] bg-[linear-gradient(120deg,#2d2111,#111111_72%)] p-4 text-left">
         <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#ffc369] text-xl font-bold text-[#211400]">+</span>
         <span className="min-w-0"><span className="block font-semibold">{kind === "dieta" ? `Conversar com a ${NUTRI.short}` : "Criar plano com especialistas"}</span><span className="block text-xs text-white/70">{kind === "dieta" ? "Refazer ou ajustar sua dieta numa conversa: objetivo, peso alvo, rotina e gostos" : "Treinador e nutricionista montam seu plano a partir das suas respostas."}</span></span>
         <span aria-hidden="true" className="ml-auto text-xl text-[#ffc369]">↗</span>
@@ -251,7 +251,7 @@ export function Consult({ kind = "completo" }: { kind?: "completo" | "dieta" }) 
             {res && "program" in res && res.program && (
               <div className="mt-6 grid gap-4">
                 <div><p className="text-[12px]" style={{ color: A }}>Treinador · plano proposto <button type="button" className="ml-2 text-white/60 underline underline-offset-2" onClick={() => setRes(null)}>← mudar respostas</button></p><h2 ref={heading} tabIndex={-1} className="font-display text-3xl leading-tight outline-none">{res.program.name}</h2><p className="text-[13px] text-white/55">Começa {res.program.start_date.split("-").reverse().join("/")} · o Mestre ajusta cada semana pelo seu registro</p></div>
-                {"assessment" in res && res.assessment && <p className="chat-in rounded-[14px] border p-3 text-[13.5px]" style={{ borderColor: res.assessment.changed ? "#ffb21e88" : "rgba(255,255,255,.1)", background: res.assessment.changed ? "#ffb21e12" : undefined }}><b className="block text-[11px] uppercase tracking-wider" style={{ color: "#ffb21e" }}>Avaliação do treinador</b>{res.assessment.msg}</p>}
+                {"assessment" in res && res.assessment && <p className="chat-in rounded-[14px] border p-3 text-[13.5px]" style={{ borderColor: res.assessment.changed ? "#fafafa88" : "rgba(255,255,255,.1)", background: res.assessment.changed ? "#fafafa12" : undefined }}><b className="block text-[11px] uppercase tracking-wider" style={{ color: "#fafafa" }}>Avaliação do treinador</b>{res.assessment.msg}</p>}
                 <div className="flex gap-1">{res.program.phases.map((p) => <div key={p.id} className="rounded-[8px] py-2 text-center text-[11px]" style={{ flex: p.weeks, background: PHASE_KINDS[p.kind].color + "22", color: PHASE_KINDS[p.kind].color }}>{p.name}<br />{p.weeks}s</div>)}</div>
                 <div className="min-w-0"><p className="label mb-2">Semana tipo</p><div className="grid min-w-0 gap-3">
                   {Object.entries(res.program.phases[0].days).map(([d, l]) => <WeekDayCard key={d} name={res.program.phases[0].dayNames?.[d] ?? ""} wd={["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"][+d]} list={l} />)}</div></div>

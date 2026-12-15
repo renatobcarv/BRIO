@@ -9,13 +9,13 @@ export function ReadingMedals({ stats }: { stats: Stats }) {
   return (
     <section className="hunt-card p-5 lg:p-6 mb-4 span-all">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><p className="label">Medalhas de leitura</p><p className="font-display text-4xl mt-1">Adquira suas medalhas<span className="text-[#ffb21e]">.</span></p></div>
-        <p className="num text-4xl" style={{ color: "#ffb21e" }}>{earned}<span className="text-lg text-white/40">/{total}</span></p>
+        <div><p className="label">Medalhas de leitura</p><p className="font-display text-4xl mt-1">Adquira suas medalhas<span className="text-[#fafafa]">.</span></p></div>
+        <p className="num text-4xl" style={{ color: "#fafafa" }}>{earned}<span className="text-lg text-white/40">/{total}</span></p>
       </div>
       <div className="grid sm:grid-cols-3 gap-2 mt-4">
         {close.map(({ m, s }) => (
-          <div key={m.id} className="border border-[#ffb21e44] bg-[#ffb21e0a] rounded-[8px] p-3">
-            <p className="label !text-[9px] !text-[#ffb21e]">Quase lá</p>
+          <div key={m.id} className="border border-[#fafafa44] bg-[#fafafa0a] rounded-[8px] p-3">
+            <p className="label !text-[9px] !text-[#fafafa]">Quase lá</p>
             <p className="flex items-center gap-1.5 text-[14px] font-semibold mt-1"><Medal art={`livros/${m.id}`} color={TIER_COLOR[s.next!.name]} earned={!!s.tier} size={30} />{m.how(s.next!.n)}</p>
             <div className="h-[5px] bg-white/10 mt-2"><i className="block h-full" style={{ width: `${s.progress * 100}%`, background: TIER_COLOR[s.next!.name] }} /></div>
             <p className="font-mono text-[11px] text-white/50 mt-1">{s.value.toLocaleString("pt-BR")} / {s.next!.n.toLocaleString("pt-BR")} {m.unit} · {s.next!.name}</p>
@@ -23,7 +23,7 @@ export function ReadingMedals({ stats }: { stats: Stats }) {
       </div>
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2 mt-4">
         {all.map(({ m, s }) => { const c = s.tier ? TIER_COLOR[s.tier] : "#3a3a3c"; return (
-          <div key={m.id} className={`relative rounded-[8px] border p-3 ${s.tier ? "border-white/10 bg-[#0b0b0b]" : "border-white/[.05] bg-[#070707]"}`}>
+          <div key={m.id} className={`relative rounded-[8px] border p-3 ${s.tier ? "border-white/10 bg-[#121214]" : "border-white/[.05] bg-[#070707]"}`}>
             <div className="flex items-center gap-3">
               <Medal art={`livros/${m.id}`} color={c} earned={!!s.tier} size={54} />
               <div className="min-w-0">
