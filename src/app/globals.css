@@ -1034,3 +1034,4 @@ nav > div.gap-px > a { border-radius: 999px; border: 1px solid rgba(255,255,255,
 html, body { overflow-x: clip; }
 .app-shell { min-width: 0; }
 img, video { max-width: 100%; }
+@media (min-width: 1024px) { .hh-cards.hh-four { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; } } .hh-four .hh-card { min-height: 150px; }

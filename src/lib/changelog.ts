@@ -1,6 +1,7 @@
 // Novidades do BRIO: cada atualização entra aqui (a mais nova primeiro) e aparece no sino de notificações.
 export type Update = { id: string; date: string; title: string; items: string[] };
 export const UPDATES: Update[] = [
+  { id: "2026-12-15-home-clean", date: "2026-12-15", title: "Home mais limpa e direta", items: ["Topo com 4 números do dia: missões, hábitos, dias limpos e sobra do mês", "Cartão \"Agora\" com o próximo passo e a cobrança mais urgente do Sistema", "Missões de hoje em lista compacta, atrasadas com ponto vermelho", "Dia (atalhos + texto do dia) e Mês (finanças + metas num cartão só)"] },
   { id: "2026-12-15-ajustes", date: "2026-12-15", title: "Correções do Sistema e do visual", items: ["Missões do Sistema voltam a aparecer: a IA e o Google não travam mais a tela", "Cores antigas (dourado e fundos avermelhados) trocadas pela paleta nova em todo o app", "Celular: topo não corta mais e nada estoura a largura", "Perfil com uma navegação só"] },
   { id: "2026-12-13-vigia-contexto", date: "2026-12-13", title: "Sistema com noção de hora, agenda e treino", items: ["O Sistema sabe a hora atual e não sugere prazos que já passaram", "Lê a agenda do dia, inclusive o Google (trabalho e compromissos), e sugere as janelas livres", "Sabe se hoje é dia de treino ou descanso no seu plano e qual treino é"] },
   { id: "2026-12-13-vigia-servidor", date: "2026-12-13", title: "O Sistema analisa sozinho", items: ["Às 7h30, 16h30 e 19h30 o Sistema reavalia tudo no servidor, mesmo com o app fechado, e manda a cobrança atualizada"] },

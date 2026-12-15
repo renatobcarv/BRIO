@@ -1,22 +1,18 @@
 import { redirect } from "next/navigation";
 import { CardArt } from "@/components/card-art";
 import Link from "next/link";
-import { Hourglass, MiniBottle } from "@/components/meters";
 import { Verse } from "@/components/ui";
 import type { Mission } from "@/components/home/missions";
 import { accessToken, googleReady, list as listGoogle } from "@/lib/google";
 import { DailyText } from "@/components/home/daily-text";
 import { HomeHero } from "@/components/home/home-hero";
 import { rankOf as sisRank, type SistemaPrefs } from "@/lib/sistema";
-import { Partner } from "@/components/home/partner";
-import { Streak } from "@/components/home/streak";
-import type { CleanPrefs } from "@/lib/challenge";
-import { addDays, brl, monthLabel, monthStart, todayISO, toHMM } from "@/lib/date";
+import { addDays, brl, monthLabel, monthStart, todayISO } from "@/lib/date";
 import { getSettings } from "@/lib/settings";
 import { computeStreak } from "@/lib/streak";
 import { cleanDays, cleanStats, type Mark } from "@/lib/clean";
 import { signedPhoto } from "@/lib/storage";
-import { goalStats, AREAS, type GoalRow } from "@/lib/goals";
+import { goalStats, type GoalRow } from "@/lib/goals";
 import { createClient } from "@/lib/supabase/server";
 import { loadGame } from "@/lib/game-data";
 import { XpProvider } from "@/components/game/xp";
@@ -24,27 +20,14 @@ import { QuickActions } from "@/components/home/hero";
 import { isOwner } from "@/lib/edition";
 
 export const dynamic = "force-dynamic";
-const f1 = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
 
-function Mini({ href, image, label, value, sub, color, pct, meter }: { href: string; image?: string; label: string; value: string; sub?: string; color: string; pct?: number; meter?: React.ReactNode }) {
-  return (
-    <Link href={href} className="glass rise group relative isolate block min-h-24 overflow-hidden p-3 hover:border-white/35 sm:p-4">
-      {image && <img src={image} alt="" className="pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover object-center opacity-65 transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none" />}
-      <span aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-black/95 via-black/65 to-black/20" />
-      <div className="flex items-start justify-between gap-1"><p className="label" style={{ color }}>{label}</p>{meter && <span className="-mt-1 -mr-1 shrink-0">{meter}</span>}</div>
-      <p className={`num text-2xl leading-none ${meter ? "-mt-1" : "mt-2"}`}>{value}</p>
-      {sub && <p className="text-xs text-muted mt-1">{sub}</p>}
-      {pct != null && <div className="bar mt-3" style={{ height: 4 }}><i style={{ width: `${Math.min(100, pct * 100)}%`, background: color }} /></div>}
-    </Link>
-  );
-}
 
 export default async function Hoje() {
   const sb = await createClient();
   // Nome de quem está logado (cadastro grava em user_metadata.name); sem nome, usa o começo do e-mail.
   const { data: me } = await sb.auth.getUser();
   // Tudo aberto; só o Pioneiro é da conta do dono.
-  const full = true, owner = isOwner(me.user?.email);
+  const full = true;
   const raw = String(me.user?.user_metadata?.name ?? me.user?.email?.split("@")[0].split(/[._\-\d]/)[0] ?? "").trim().split(/\s+/)[0];
   const firstName = raw ? raw[0].toUpperCase() + raw.slice(1) : "você";
   const today = todayISO();
@@ -142,16 +125,54 @@ export default async function Hoje() {
   const dim = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate();
   const heat = Array.from({ length: dim }, (_, i) => { const d = `${month.slice(0, 8)}${String(i + 1).padStart(2, "0")}`; return { day: i + 1, on: complete.has(d), today: d === today }; });
 
+  const habDone = [...(byDay.get(today) ?? [])].filter((k) => keys.includes(k)).length;
+  const nowHM = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
+  const hmMin = (t: string) => +t.slice(0, 2) * 60 + +t.slice(3, 5);
+  const leftTxt = (t: string) => { const d = hmMin(t) - hmMin(nowHM); return d <= 0 ? "prazo passou" : d >= 60 ? `faltam ${Math.floor(d / 60)}h${String(d % 60).padStart(2, "0")}` : `faltam ${d} min`; };
+  const nextMission = sreq.filter((m) => !sd!.done.includes(m.id)).sort((x, y) => x.deadline.localeCompare(y.deadline))[0];
+  const nextEvent = agendaAll.filter((e) => !e.done && e.start_time && e.start_time.slice(0, 5) >= nowHM).sort((x, y) => x.start_time!.localeCompare(y.start_time!))[0];
+  const agora = nextEvent && (!nextMission || nextEvent.start_time!.slice(0, 5) < nextMission.deadline) && hmMin(nextEvent.start_time!.slice(0, 5)) - hmMin(nowHM) <= 90
+    ? { title: nextEvent.title, when: nextEvent.start_time!.slice(0, 5), left: leftTxt(nextEvent.start_time!.slice(0, 5)), sub: "Na sua agenda", href: "/agenda", cta: "Abrir agenda" }
+    : nextMission ? { title: nextMission.title, when: `até ${nextMission.deadline}`, left: leftTxt(nextMission.deadline), sub: nextMission.detail, href: nextMission.href ?? "/sistema", cta: nextMission.kind === "manual" ? "Abrir no Sistema" : "Registrar" } : null;
+  const vigiaTop = sd?.vigia?.notes.find((n) => n.level === "cobranca") ?? sd?.vigia?.notes[0];
+
   return (
     <XpProvider initialTotal={game.total} initialToday={game.today}>
-      <HomeHero name={firstName} subtitle={sisLine} rank={sisRankLetter} month={monthLabel(month)} grid={heat}
+      <HomeHero name={firstName} subtitle={sisLine} rank={sisRankLetter}
         cards={[
+          { href: "/sistema", label: "Missões", value: `${sok}/${sreq.length}`, sub: sreq.length ? "de hoje" : "abra o Sistema", bars: [{ color: "#fafafa", w: sreq.length ? sok / sreq.length : 0 }, { color: "#27272a", w: sreq.length ? 1 - sok / sreq.length : 1 }] },
+          { href: "/sistema#rotina", label: "Hábitos", value: `${habDone}/${keys.length}`, sub: `sequência ${count}`, bars: [{ color: "#fafafa", w: keys.length ? habDone / keys.length : 0 }, { color: "#27272a", w: keys.length ? 1 - habDone / keys.length : 1 }] },
+          { href: "/desafios", label: "Dias limpos", value: String(clean.count), sub: `recorde ${clean.best}`, bars: [{ color: clean.todayDone ? "#30d158" : "#27272a", w: 1 }] },
           { href: "/financas", label: "Sobra do mês", value: brl(left), sub: `${brl(income)} entrou`, bars: income > 0 ? [{ color: left >= 0 ? "#fafafa" : "#ff453a", w: Math.max(0, left) / income }, { color: "#3f3f46", w: Math.min(spent, income) / income }] : [{ color: "#27272a", w: 1 }] },
-          { href: "/financas", label: `Gastos · ${monthLabel(month).split(" ")[0]}`, value: brl(spent), sub: `${topCats.length} ${topCats.length === 1 ? "categoria" : "categorias"}`, bars: (topCats.length ? topCats : [["", 1]] as [string, number][]).map(([k, v]) => ({ color: catMap.get(k)?.color ?? "#3f3f46", w: spent ? v / spent : 1 })) },
         ]} />
       <div className="stagger home-dash">
       <div className="dash-main min-w-0">
-      {full && <section className="rise mt-2" aria-label="Quadro dos sonhos">
+      {/* Agora: o próximo passo */}
+      <section className="rise" aria-label="Agora">
+        {agora ? <Link href={agora.href} className="glass block p-5">
+          <p className="text-[13px] text-muted">Agora{agora.when ? ` · ${agora.when}` : ""}{agora.left ? ` · ${agora.left}` : ""}</p>
+          <p className="mt-1 text-[22px] font-semibold leading-tight tracking-[-.02em]">{agora.title}</p>
+          {agora.sub && <p className="mt-1 text-[14px] text-muted">{agora.sub}</p>}
+          <span className="mt-4 inline-flex h-11 items-center rounded-full bg-[#fafafa] px-5 text-[14px] font-medium text-[#09090b]">{agora.cta}</span>
+        </Link> : <div className="glass p-5"><p className="text-[13px] text-muted">Agora</p><p className="mt-1 text-[22px] font-semibold tracking-[-.02em]">{sreq.length ? "Tudo feito por hoje." : "Abra o Sistema para receber as missões."}</p></div>}
+        {vigiaTop && <Link href={vigiaTop.href} className="mt-2 flex items-center gap-3 rounded-[16px] border border-white/[.06] bg-[#121214]/70 px-4 py-3 text-[14px]">
+          <span className="h-6 w-1 shrink-0 rounded-full" style={{ background: vigiaTop.level === "cobranca" ? "#ff453a" : vigiaTop.level === "alerta" ? "#ff9f0a" : "#30d158" }} />
+          <span className="min-w-0 flex-1 truncate">{vigiaTop.text}</span><span className="text-muted">›</span></Link>}
+      </section>
+
+      {/* Missões de hoje */}
+      {sreq.length > 0 && <section className="rise glass mt-4 p-2" aria-label="Missões de hoje">
+        <div className="flex items-baseline justify-between px-3 pb-1 pt-3"><h2 className="text-[20px] font-semibold tracking-[-.02em]">Missões de hoje</h2><Link href="/sistema" className="text-[13px] text-muted">Ver no Sistema ›</Link></div>
+        <ul>{[...sreq].sort((x, y) => Number(sd!.done.includes(x.id)) - Number(sd!.done.includes(y.id)) || x.deadline.localeCompare(y.deadline)).map((m) => {
+          const ok = sd!.done.includes(m.id), late = !ok && m.deadline < nowHM;
+          return <li key={m.id}><Link href={m.href ?? "/sistema"} className="flex min-h-14 items-center gap-3 rounded-[14px] px-3 hover:bg-white/[.04]">
+            <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border text-[12px] ${ok ? "border-[#30d158] bg-[#30d158] text-[#09090b]" : "border-white/25"}`}>{ok ? "✓" : ""}</span>
+            <span className={`min-w-0 flex-1 truncate text-[15px] ${ok ? "text-muted line-through" : ""}`}>{m.title}</span>
+            {late && <span className="h-2 w-2 shrink-0 rounded-full bg-[#ff453a]" aria-label="atrasada" />}
+            <span className="shrink-0 text-[13px] text-muted num">{ok ? "feita" : `até ${m.deadline}`}</span></Link></li>; })}</ul>
+      </section>}
+
+      {full && <section className="rise mt-6" aria-label="Quadro dos sonhos">
         <div className="mb-3 flex items-end justify-between"><div><h2 className="text-[20px] font-semibold tracking-[-.02em]">Quadro dos sonhos</h2><p className="text-[13px] text-muted">Por quem você caça</p></div><Link href="/sonhos" className="rounded-full bg-[#18181b] border border-white/[.08] px-4 py-2 text-[13px] font-medium hover:bg-[#27272a]">Ver tudo</Link></div>
         <div className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-2 [scrollbar-width:none]">
           {s.partner_name && <Link href="/sonhos" className="dream-tile snap-start">
@@ -168,66 +189,28 @@ export default async function Hoje() {
           <Link href="/sonhos" className="dream-tile dream-add snap-start"><span className="grid h-11 w-11 place-items-center rounded-full bg-[#27272a] text-xl">+</span><span className="text-[13px] text-muted">Novo sonho</span></Link>
         </div>
       </section>}
-
-      <div className="mt-4"><QuickActions today={today} contacts={contactsQ.error ? [] : contactsQ.data ?? []} waterMl={ml} waterGoal={s.water_goal_ml} /></div>
-      <Link href="/sistema#rotina" className="glass rise mt-4 flex items-center justify-between gap-3 p-5">
-        <span className="min-w-0"><span className="block text-[13px] text-muted">Hábitos e rotina · no Sistema</span>
-          <span className="block text-[17px] font-semibold">{[...(byDay.get(today) ?? [])].filter((k) => keys.includes(k)).length} de {keys.length} hábitos · {agendaAll.filter((a) => a.done).length}/{agendaAll.length} na rotina</span></span>
-        <span className="text-xl text-muted">›</span></Link>
       </div>
       <div className="dash-side min-w-0">
-      {full && <Streak count={clean.count} best={clean.best} todayDone={clean.todayDone} week={week} next={clean.next} ready={!cleanQ.error} started={clean.started} nextAt={clean.nextAt}
-        challenge={((s.prefs as { clean?: CleanPrefs } | undefined)?.clean) ?? {}} history={{ clean: [...cleanSet], relapses: marks.filter((m) => m.kind === "recaida").map((m) => m.date) }} />}
-      <div className={`grid ${owner ? "grid-cols-3" : "grid-cols-2"} gap-3 mt-4`}>
-        {owner && <Mini href="/pioneiro" image="/cards/pioneiro.webp" label="Pioneiro" color="#f5f5f7" value={toHMM(pMin)} sub={`de ${toHMM(pGoalMin)}`} pct={pGoalMin ? pMin / pGoalMin : 0} meter={<Hourglass pct={pGoalMin ? pMin / pGoalMin : 0} size={24} />} />}
-        <Mini href="/status?aba=corpo" image="/atalhos/agua.webp" label="Água" color="#30d158" value={`${f1(ml / 1000)} L`} sub={`de ${f1(s.water_goal_ml / 1000)} L`} pct={ml / s.water_goal_ml} meter={<MiniBottle pct={ml / s.water_goal_ml} size={22} />} />
-        <Mini href="/status?aba=corpo&sub=peso" image="/atalhos/peso.webp" label="Peso" color="#30d158" value={kg ? f1(kg) : "—"} sub={`meta ${f1(s.weight_goal_kg)} kg`} />
-      </div>
+      {/* Dia: atalhos e Texto do dia */}
+      <section className="rise" aria-label="Dia">
+        <h2 className="mb-3 text-[20px] font-semibold tracking-[-.02em]">Dia</h2>
+        <QuickActions today={today} contacts={contactsQ.error ? [] : contactsQ.data ?? []} waterMl={ml} waterGoal={s.water_goal_ml} />
+        {full && <div className="mt-4"><DailyText key={dailyText} initial={dailyText} today={today} reflected={(refl.data ?? []).length > 0} /></div>}
+      </section>
 
-      {/* Relatório financeiro */}
-      <Link href="/financas" className="glass rise relative isolate overflow-hidden block p-5 mt-4" style={{ ["--accent" as string]: "#fafafa" }}>
-        <CardArt name="financas" />
-        <div className="flex items-center justify-between"><p className="label" style={{ color: "#fafafa" }}>Finanças · <span className="capitalize">{monthLabel(month)}</span></p><span className="text-muted text-sm">ver ›</span></div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-3 mt-3">
-          <div><p className="label">Entrou</p><p className="num text-lg md:text-xl" style={{ color: "#30d158" }}>{brl(income)}</p></div>
-          <div><p className="label">Saiu</p><p className="num text-lg md:text-xl">{brl(spent)}</p></div>
-          <div className="col-span-2 sm:col-span-1"><p className="label">Sobra</p><p className="num text-2xl md:text-xl" style={{ color: left >= 0 ? "#f5f5f7" : "#ff453a" }}>{brl(left)}</p></div>
-        </div>
-        <div className="bar mt-4" style={{ height: 6 }}><i style={{ width: `${income ? Math.min(100, (spent / income) * 100) : 0}%`, background: spent > income ? "#ff453a" : "#fafafa" }} /></div>
-        <div className="flex justify-between text-xs text-muted mt-1.5">
-          <span>{income ? `${Math.round((spent / income) * 100)}% da renda usada` : "Sem receitas lançadas"}</span>
-          <span>Poupança {income ? Math.round((left / income) * 100) : 0}%</span>
-        </div>
-        {(topCats.length > 0 || pending > 0) && (
-          <div className="flex flex-wrap gap-2 mt-3">
-            {topCats.map(([k, v]) => <span key={k} className="tag"><i className="h-2 w-2 rounded-full" style={{ background: catMap.get(k)?.color ?? "#9a978f" }} />{catMap.get(k)?.label ?? k} {brl(v)}</span>)}
-            {pending > 0 && <span className="tag" style={{ color: "#ff453a" }}>A pagar {brl(pending)}</span>}
-          </div>
-        )}
-      </Link>
-
-      {/* Metas */}
-      <Link href="/metas" className="glass rise relative isolate overflow-hidden block p-5 mt-4">
-        <CardArt name="metas" />
-        <div className="flex items-center justify-between"><p className="label" style={{ color: "#ff9f0a" }}>Metas</p><span className="text-muted text-sm">ver ›</span></div>
-        {goalList.length === 0 ? <p className="font-display italic text-muted text-lg mt-2">Defina sua primeira meta.</p> : (
-          <ul className="grid gap-4 mt-3">
-            {goalList.map((g) => {
-              const st = goalStats(g, today), c = AREAS[g.area]?.color ?? "#ff9f0a";
-              return (
-                <li key={g.id}>
-                  <div className="flex justify-between gap-3 text-sm"><span className="truncate">{g.title}</span><span className="num shrink-0" style={{ color: c }}>{Math.round(st.pct * 100)}%</span></div>
-                  <div className="bar mt-1.5" style={{ height: 5 }}><i style={{ width: `${st.pct * 100}%`, background: c }} /></div>
-                  <p className="text-xs text-muted mt-1">{st.left > 0 ? `faltam ${f1(st.left)} ${g.unit}` : "concluída"}{st.daysLeft != null && st.left > 0 ? ` · ${st.daysLeft} dias` : ""}{st.late ? " · atrasada" : ""}</p>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Link>
-
-      {full && <div className="mt-4"><DailyText key={dailyText} initial={dailyText} today={today} reflected={(refl.data ?? []).length > 0} /></div>}
-      {s.partner_name && <Partner name={s.partner_name} photo={photo} phrase={s.partner_phrase ?? ""} />}
+      {/* Mês: finanças + metas num cartão */}
+      <section className="rise glass mt-6 p-5" aria-label="Mês">
+        <div className="flex items-baseline justify-between"><h2 className="text-[20px] font-semibold tracking-[-.02em]">Mês</h2><span className="text-[13px] capitalize text-muted">{monthLabel(month)}</span></div>
+        <Link href="/financas" className="mt-4 block">
+          <div className="flex justify-between text-[14px]"><span>Renda usada</span><span className="num text-muted">{brl(spent)} de {brl(income)}</span></div>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#27272a]"><i className="block h-full rounded-full" style={{ width: `${income ? Math.min(100, (spent / income) * 100) : 0}%`, background: spent > income ? "#ff453a" : "#fafafa" }} /></div>
+          {pending > 0 && <p className="mt-1.5 text-[12px] text-[#ff9f0a]">A pagar {brl(pending)}</p>}
+        </Link>
+        {goalList.map((g) => { const st = goalStats(g, today); return <Link key={g.id} href="/metas" className="mt-4 block">
+          <div className="flex justify-between gap-3 text-[14px]"><span className="truncate">{g.title}</span><span className="num shrink-0 text-muted">{Math.round(st.pct * 100)}%</span></div>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#27272a]"><i className="block h-full rounded-full bg-[#fafafa]" style={{ width: `${st.pct * 100}%` }} /></div></Link>; })}
+        {goalList.length === 0 && <Link href="/metas" className="mt-4 block text-[14px] text-muted">Defina sua primeira meta ›</Link>}
+      </section>
       <Verse area="inicio" />
       </div>
       </div>
