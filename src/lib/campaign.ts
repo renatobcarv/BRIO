@@ -102,9 +102,10 @@ export function campaignView(c: Campaign, inp: MeasureInput, today: string): Cam
   const goals: GoalView[] = c.goals.map((g) => {
     const m = METRICS[g.kind];
     if (g.per === "total") {
-      const start = g.start ?? latestKg ?? g.target, current = latestKg;
+      const firstKg = [...inp.weights].sort((a, b) => a.date.localeCompare(b.date))[0]?.kg ?? null;
+      const start = g.start ?? firstKg ?? latestKg ?? g.target, current = latestKg;
       const expected = start + (g.target - start) * Math.min(1, week / weeks);
-      const span = g.target - start, pct = span === 0 ? 1 : clamp01(((current ?? start) - start) / span);
+      const span = g.target - start, pct = current == null ? 0 : span === 0 ? 1 : clamp01((current - start) / span);
       const onTrack = current == null ? null : m.better === "down" ? current <= expected + 0.05 : current >= expected - 0.05;
       return {
         goal: g, pillar: g.pillar, label: g.label || m.label, unit: m.unit, href: m.href, quota: expected, done: current ?? start, pct, left: Math.abs(g.target - (current ?? start)), today: 0,

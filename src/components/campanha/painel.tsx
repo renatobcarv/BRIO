@@ -63,7 +63,7 @@ export function CampanhaPainel({ v, weights, today }: { v: CampaignView; weights
       </section>
 
       {/* Curva do peso */}
-      {peso?.total && <motion.section {...rise(3)} className="glass p-5 sm:p-6"><WeightChart g={peso} weights={weights} v={v} /></motion.section>}
+      {peso?.total && weights.length > 0 && <motion.section {...rise(3)} className="glass p-5 sm:p-6"><WeightChart g={peso} weights={weights} v={v} /></motion.section>}
 
       {/* Rodapé */}
       <section className="flex flex-wrap items-center justify-between gap-3 px-1 text-[13px] text-[#71717a]">

@@ -222,7 +222,9 @@ export async function loadSistema(sb: SupabaseClient, s: Settings, today: string
   if (changed) {
     const { data } = await sb.from("settings").select("prefs").maybeSingle();
     const prefs = (data?.prefs ?? {}) as Record<string, unknown>;
-    await sb.from("settings").update({ prefs: { ...prefs, sistema: next } }).not("id", "is", null);
+    // Lê de novo na hora de gravar: o que outra tela salvou nesse meio tempo (Campanha, push) não se perde.
+    const fresh = (prefs.sistema ?? {}) as SistemaPrefs & { campaign?: unknown; pastCampaigns?: unknown };
+    await sb.from("settings").update({ prefs: { ...prefs, sistema: { ...fresh, ...next, campaign: fresh.campaign, pastCampaigns: fresh.pastCampaigns, push: fresh.push ?? next.push } } }).not("id", "is", null);
   }
   const rank = rankOf(next.days!, today);
   return { profile: p, sp: next, today: next.days![today] ?? null, facts: F(today), rank, streak: streakOf(next.days!, today), rate: completionRate(next.days!, today), difficulty: diff,

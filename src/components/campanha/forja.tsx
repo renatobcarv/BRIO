@@ -1,6 +1,5 @@
 "use client";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { METRICS, PILLARS, PILLAR_ORDER, type Goal, type MetricKind, type Pillar } from "@/lib/campaign";
 import { startCampaign } from "@/app/(app)/sistema/campanha/actions";
@@ -14,7 +13,7 @@ type Draft = { name: string; identity: string; weeks: 12 | 16 | 26; mode: "norma
 
 export function Forja({ kg, initial }: { kg: number | null; initial?: Partial<Draft> }) {
   const reduce = useReducedMotion();
-  const r = useRouter(), [pending, start] = useTransition();
+  const [pending, start] = useTransition();
   const [step, setStep] = useState(0), [dir, setDir] = useState(1), [err, setErr] = useState<string | null>(null), [won, setWon] = useState(false);
   const mk = (kind: MetricKind, extra: Partial<Goal> = {}): Goal => ({ id: kind === "manual" ? `manual${Date.now().toString(36)}` : kind, pillar: METRICS[kind].pillar, kind, label: METRICS[kind].label, target: METRICS[kind].def, per: METRICS[kind].per, ...extra });
   const [d, setD] = useState<Draft>({
@@ -28,7 +27,7 @@ export function Forja({ kg, initial }: { kg: number | null; initial?: Partial<Dr
   const submit = () => start(async () => {
     const e = await startCampaign({ name: d.name, identity: d.identity, weeks: d.weeks, mode: d.mode, goals: d.goals.map((g) => ({ ...g, label: g.label || METRICS[g.kind].label })) });
     if (e) { setErr(e); return; }
-    setWon(true); setTimeout(() => r.replace("/sistema/campanha"), reduce ? 200 : 1900); setTimeout(() => r.refresh(), reduce ? 250 : 2000);
+    setWon(true); setTimeout(() => { window.location.assign("/sistema/campanha"); }, reduce ? 200 : 1700);
   });
 
   return (
@@ -166,8 +165,8 @@ function Hold({ onDone, busy, won }: { onDone: () => void; busy: boolean; won: b
   useEffect(() => () => { if (raf.current) cancelAnimationFrame(raf.current); }, []);
   return (
     <div className="grid place-items-center gap-3">
-      <button onPointerDown={begin} onPointerUp={stop} onPointerLeave={stop} onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && !raf.current) begin(); }} onKeyUp={stop}
-        className="cp-hold relative grid h-[120px] w-[120px] select-none place-items-center rounded-full" aria-label="Segure para começar a Campanha" style={{ touchAction: "none" }}>
+      <button type="button" onPointerDown={(e) => { e.preventDefault(); begin(); }} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop} onContextMenu={(e) => e.preventDefault()} onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && !raf.current) begin(); }} onKeyUp={stop}
+        className="cp-hold relative grid h-[120px] w-[120px] select-none place-items-center rounded-full" aria-label="Segure para começar a Campanha" style={{ touchAction: "none", WebkitTouchCallout: "none", WebkitUserSelect: "none", userSelect: "none" }}>
         <svg width="120" height="120" className="absolute inset-0 -rotate-90" aria-hidden>
           <circle cx="60" cy="60" r={R} fill="none" stroke="#27272a" strokeWidth="6" />
           <circle cx="60" cy="60" r={R} fill="none" stroke="#fafafa" strokeWidth="6" strokeLinecap="round" strokeDasharray={L} strokeDashoffset={L * (1 - p)} />

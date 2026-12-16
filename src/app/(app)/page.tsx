@@ -12,6 +12,8 @@ import { rankOf as sisRank, type SistemaPrefs } from "@/lib/sistema";
 import { addDays, brl, monthLabel, monthStart, todayISO } from "@/lib/date";
 import { getSettings } from "@/lib/settings";
 import { computeStreak } from "@/lib/streak";
+import { Streak } from "@/components/home/streak";
+import type { CleanPrefs } from "@/lib/challenge";
 import { cleanDays, cleanStats, type Mark } from "@/lib/clean";
 import { signedPhoto } from "@/lib/storage";
 import { goalStats, type GoalRow } from "@/lib/goals";
@@ -144,7 +146,7 @@ export default async function Hoje() {
         cards={[
           { href: "/sistema", label: "Missões", value: `${sok}/${sreq.length}`, sub: sreq.length ? "de hoje" : "abra o Sistema", bars: [{ color: "#fafafa", w: sreq.length ? sok / sreq.length : 0 }, { color: "#27272a", w: sreq.length ? 1 - sok / sreq.length : 1 }] },
           { href: "/sistema#rotina", label: "Hábitos", value: `${habDone}/${keys.length}`, sub: `sequência ${count}`, bars: [{ color: "#fafafa", w: keys.length ? habDone / keys.length : 0 }, { color: "#27272a", w: keys.length ? 1 - habDone / keys.length : 1 }] },
-          { href: "/desafios", label: "Dias limpos", value: String(clean.count), sub: `recorde ${clean.best}`, bars: [{ color: clean.todayDone ? "#30d158" : "#27272a", w: 1 }] },
+          { href: "#dias-limpos", label: "Dias limpos", value: String(clean.count), sub: `recorde ${clean.best}`, bars: [{ color: clean.todayDone ? "#30d158" : "#27272a", w: 1 }] },
           { href: "/financas", label: "Sobra do mês", value: brl(left), sub: `${brl(income)} entrou`, bars: income > 0 ? [{ color: left >= 0 ? "#fafafa" : "#ff453a", w: Math.max(0, left) / income }, { color: "#3f3f46", w: Math.min(spent, income) / income }] : [{ color: "#27272a", w: 1 }] },
         ]} />
       <div className="stagger home-dash">
@@ -197,6 +199,8 @@ export default async function Hoje() {
       {/* Dia: atalhos e Texto do dia */}
       <section className="rise" aria-label="Dia">
         <h2 className="mb-3 text-[20px] font-semibold tracking-[-.02em]">Dia</h2>
+        {full && <div id="dias-limpos" className="mb-4 scroll-mt-6"><Streak count={clean.count} best={clean.best} todayDone={clean.todayDone} week={week} next={clean.next} ready={!cleanQ.error} started={clean.started} nextAt={clean.nextAt}
+          challenge={((s.prefs as { clean?: CleanPrefs } | undefined)?.clean) ?? {}} history={{ clean: [...cleanSet], relapses: marks.filter((m) => m.kind === "recaida").map((m) => m.date) }} /></div>}
         <QuickActions today={today} contacts={contactsQ.error ? [] : contactsQ.data ?? []} waterMl={ml} waterGoal={s.water_goal_ml} />
         {full && <div className="mt-4"><DailyText key={dailyText} initial={dailyText} today={today} reflected={(refl.data ?? []).length > 0} /></div>}
       </section>

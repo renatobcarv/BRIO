@@ -26,13 +26,13 @@ export function CampaignRings({ pillars, score, size = 260, stroke = 16, label =
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden>
         <defs>{rings.map((p) => <filter key={p} id={`glow-${p}`} x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3" /></filter>)}</defs>
         {rings.map((p, i) => {
-          const r = c - stroke / 2 - i * (stroke + gap), len = 2 * Math.PI * r, v = Math.max(0.0001, pillars[p] ?? 0), col = PILLARS[p].color;
+          const r = c - stroke / 2 - i * (stroke + gap), len = 2 * Math.PI * r, v = pillars[p] ?? 0, col = PILLARS[p].color;
           return <g key={p}>
             <circle cx={c} cy={c} r={r} fill="none" stroke={col} strokeOpacity={0.14} strokeWidth={stroke} />
-            <motion.circle cx={c} cy={c} r={r} fill="none" stroke={col} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={len} filter={`url(#glow-${p})`} opacity={0.55}
+            {v > 0.005 && <><motion.circle cx={c} cy={c} r={r} fill="none" stroke={col} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={len} filter={`url(#glow-${p})`} opacity={0.55}
               initial={{ strokeDashoffset: len }} animate={{ strokeDashoffset: len * (1 - Math.min(1, v)) }} transition={{ duration: reduce ? 0 : 1.6, delay: reduce ? 0 : 0.15 + i * 0.12, ease: EASE }} />
             <motion.circle cx={c} cy={c} r={r} fill="none" stroke={col} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={len}
-              initial={{ strokeDashoffset: len }} animate={{ strokeDashoffset: len * (1 - Math.min(1, v)) }} transition={{ duration: reduce ? 0 : 1.6, delay: reduce ? 0 : 0.15 + i * 0.12, ease: EASE }} />
+              initial={{ strokeDashoffset: len }} animate={{ strokeDashoffset: len * (1 - Math.min(1, v)) }} transition={{ duration: reduce ? 0 : 1.6, delay: reduce ? 0 : 0.15 + i * 0.12, ease: EASE }} /></>}
           </g>;
         })}
       </svg>
@@ -51,7 +51,7 @@ export function WeekTrack({ history, week }: { history: { n: number; score: numb
     <div className="flex items-end gap-[5px]" role="img" aria-label={`Semana ${week} de ${history.length}`}>
       {history.map((h, i) => {
         const cur = h.n === week, past = h.n < week, v = h.score ?? 0, hgt = 10 + Math.round((past || cur ? v : 0) * 34);
-        const tone = !past && !cur ? "#27272a" : v >= 0.85 ? "#fafafa" : v >= 0.6 ? "#a1a1aa" : "#ff453a";
+        const tone = cur ? "#fafafa" : !past ? "#27272a" : v >= 0.85 ? "#fafafa" : v >= 0.6 ? "#a1a1aa" : "#ff453a";
         return <div key={h.n} className="flex flex-1 flex-col items-center gap-1.5" title={h.score == null ? `Semana ${h.n}` : `Semana ${h.n}: ${Math.round(v * 100)}%`}>
           <motion.span className={`block w-full rounded-full ${cur ? "cp-pulse" : ""}`} style={{ background: tone, minWidth: 4 }}
             initial={{ height: 4, opacity: 0 }} animate={{ height: hgt, opacity: 1 }} transition={{ duration: reduce ? 0 : 0.9, delay: reduce ? 0 : i * 0.035, ease: EASE }} />
